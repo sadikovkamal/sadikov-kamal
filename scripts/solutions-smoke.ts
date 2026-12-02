@@ -10,11 +10,11 @@ import "../src/db/load-env";
 
 // getProblemsForPrint builds public URLs; a placeholder base is enough
 // (no R2 request is made here).
-process.env.R2_ACCOUNT_ID ??= "smoke";
-process.env.R2_ACCESS_KEY_ID ??= "smoke";
-process.env.R2_SECRET_ACCESS_KEY ??= "smoke";
-process.env.R2_BUCKET_NAME ??= "smoke";
-process.env.R2_PUBLIC_URL ??= "https://r2.invalid";
+process.env.R2_ACCOUNT_ID = "smoke";
+process.env.R2_ACCESS_KEY_ID = "smoke";
+process.env.R2_SECRET_ACCESS_KEY = "smoke";
+process.env.R2_BUCKET_NAME = "smoke";
+process.env.R2_PUBLIC_URL = "https://r2.invalid";
 
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";

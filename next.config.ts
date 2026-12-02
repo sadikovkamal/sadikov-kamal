@@ -20,7 +20,8 @@ if (r2PublicUrl) {
 const csp = (scriptSrc: string, frameAncestors: string) =>
   [
     "default-src 'self'",
-    `script-src ${scriptSrc}`,
+    // Dev only: webpack/React dev tooling evaluates code; prod stays strict.
+    `script-src ${scriptSrc}${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${r2Hostname ? `https://${r2Hostname}` : "https:"}`,
     "font-src 'self'",
