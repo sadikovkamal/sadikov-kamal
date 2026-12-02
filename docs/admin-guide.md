@@ -215,7 +215,8 @@ Daily at 02:00 UTC, the GitHub Actions workflow at
 1. Runs `pg_dump --no-owner --no-privileges` against `PROD_DATABASE_URL`.
 2. Gzips the dump.
 3. Uploads to `R2_BUCKET_NAME/backups/backup-YYYY-MM-DD.sql.gz`.
-4. Prunes backups older than 30 days.
+4. Keeps the newest 30 backups and deletes the rest (by count, not age,
+   so a long pause in backups never wipes them all).
 
 Required GitHub secrets in **Settings → Secrets and variables →
 Actions**:
