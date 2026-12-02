@@ -69,14 +69,16 @@ function buildNumberPrefix(
   index: number,
   style: PrintConfig["numberStyle"],
 ): string {
+  // Escaped: an unescaped "1. " / "1) " at the start of the markdown
+  // becomes an ordered list, whose marker the preview CSS hides.
   switch (style) {
     case "paren":
-      return `${index + 1}) `;
+      return `${index + 1}\\) `;
     case "masala":
       return `Masala ${index + 1}. `;
     case "dot":
     default:
-      return `${index + 1}. `;
+      return `${index + 1}\\. `;
   }
 }
 
