@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users, type User } from "@/db/schema";
 import { getCurrentUser, homePathFor } from "./index";
+import { READ_ONLY_DIGEST, READ_ONLY_MESSAGE } from "./read-only";
 
 /**
  * Whose data the current request works on.
@@ -76,7 +77,9 @@ export const getOwnerScope = cache(async (): Promise<OwnerScope> => {
   return { user, ownerId: user.id, readOnly: false };
 });
 
-export const READ_ONLY_MESSAGE = "Ko'rish rejimida o'zgartirish mumkin emas";
+function readOnlyError(): Error {
+  return Object.assign(new Error(READ_ONLY_MESSAGE), { digest: READ_ONLY_DIGEST });
+}
 
 /**
  * Write scope for every mutating server action / route handler. Returns
@@ -86,7 +89,7 @@ export const READ_ONLY_MESSAGE = "Ko'rish rejimida o'zgartirish mumkin emas";
  */
 export async function requireWriteOwner(): Promise<string> {
   const scope = await getOwnerScope();
-  if (scope.readOnly) throw new Error(READ_ONLY_MESSAGE);
+  if (scope.readOnly) throw readOnlyError();
   return scope.ownerId;
 }
 
@@ -95,6 +98,6 @@ export async function requireAdminWrite(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!user.isAdmin) redirect(homePathFor(user));
-  if (await getViewedTeacher()) throw new Error(READ_ONLY_MESSAGE);
+  if (await getViewedTeacher()) throw readOnlyError();
   return user;
 }

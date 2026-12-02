@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { TopicTreePicker } from "@/components/problem-form-pickers/topic-tree-picker";
 import { AgeCategoryGridPicker } from "@/components/problem-form-pickers/age-category-grid-picker";
 import { cn } from "@/lib/utils";
+import { isReadOnlyError, READ_ONLY_MESSAGE } from "@/lib/auth/read-only";
 import type { Topic, AgeCategory } from "@/db/schema";
 import type { TestInputRaw } from "@/lib/tests/validate";
 import { createTestAction, updateTestAction } from "./_actions";
@@ -121,7 +122,13 @@ export function TestForm({
     } catch (err) {
       // redirect() after create surfaces as a thrown NEXT_REDIRECT.
       if ((err as { digest?: unknown })?.digest?.toString().startsWith("NEXT_REDIRECT")) throw err;
-      setError(err instanceof Error ? err.message : "Saqlab bo'lmadi");
+      setError(
+        isReadOnlyError(err)
+          ? READ_ONLY_MESSAGE
+          : err instanceof Error
+            ? err.message
+            : "Saqlab bo'lmadi"
+      );
     } finally {
       setSaving(false);
     }
