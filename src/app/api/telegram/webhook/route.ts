@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkWebhookSecret, replyForUpdate } from "@/lib/telegram/webhook";
+import { markBotStarted } from "@/lib/students/mutations";
 
 /**
  * Telegram bot webhook (registered by scripts/telegram-setup.ts).
@@ -24,7 +25,14 @@ export async function POST(request: Request) {
 
   try {
     const reply = replyForUpdate(await request.json(), process.env.APP_URL);
-    if (reply) return NextResponse.json({ method: "sendMessage", ...reply });
+    if (reply) {
+      // Private /start or /help: the bot can message this user from now on
+      // (private chat id = user id). Never let the DB block the reply.
+      await markBotStarted(Number(reply.chat_id)).catch((err) =>
+        console.error("[telegram webhook] markBotStarted:", err instanceof Error ? err.message : err)
+      );
+      return NextResponse.json({ method: "sendMessage", ...reply });
+    }
   } catch (err) {
     // Message only: never log headers or the raw update (user data).
     console.error(

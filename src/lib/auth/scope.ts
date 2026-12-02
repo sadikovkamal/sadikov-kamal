@@ -37,6 +37,7 @@ export const VIEW_AS_COOKIE =
 export interface ViewedTeacher {
   id: string;
   fullName: string;
+  telegramId: number | null;
 }
 
 export const getViewedTeacher = cache(
@@ -54,7 +55,7 @@ export async function findViewableTeacher(
   id: string
 ): Promise<ViewedTeacher | null> {
   const [t] = await db
-    .select({ id: users.id, fullName: users.fullName })
+    .select({ id: users.id, fullName: users.fullName, telegramId: users.telegramId })
     .from(users)
     .where(and(eq(users.id, id), eq(users.isTeacher, true), isNull(users.disabledAt)))
     .limit(1);

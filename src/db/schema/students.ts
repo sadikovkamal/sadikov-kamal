@@ -1,0 +1,74 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  bigint,
+  integer,
+  index,
+  primaryKey,
+} from "drizzle-orm/pg-core";
+import { users } from "./users";
+
+/** A Telegram-only account (Mini App). One row per Telegram user. */
+export const students = pgTable("students", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  telegramId: bigint("telegram_id", { mode: "number" }).notNull().unique(),
+  /** Telegram profile; null until the student opens the Mini App. */
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  tgUsername: text("tg_username"),
+  /** Set once the bot may message them (/start or Mini App write access). */
+  botStartedAt: timestamp("bot_started_at", { withTimezone: true }),
+  /** Last delivery got 403 "blocked by the user"; cleared by /start. */
+  botBlockedAt: timestamp("bot_blocked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Teacher's group. `fullName` is what the teacher calls the student.
+ * Removal sets `removedAt` (history stays linked); re-adding clears it.
+ */
+export const teacherStudents = pgTable(
+  "teacher_students",
+  {
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.teacherId, t.studentId] }),
+    index("teacher_students_student_id_idx").on(t.studentId),
+  ]
+);
+
+/** `https://t.me/<bot>?startapp=<token>` links that join a teacher's group. */
+export const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    token: text("token").notNull().unique(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** FK to courses is added in Phase 5.1.1. */
+    courseId: uuid("course_id"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    maxUses: integer("max_uses").notNull(),
+    useCount: integer("use_count").notNull().default(0),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("invites_teacher_id_idx").on(t.teacherId)]
+);
+
+export type Student = typeof students.$inferSelect;
+export type Invite = typeof invites.$inferSelect;

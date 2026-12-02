@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
+import { findTelegramRoles, type TelegramRoles } from "@/lib/students/queries";
 import { verifyInitData, type InitDataResult } from "./init-data";
 
 type Verified = Extract<InitDataResult, { ok: true }>;
@@ -13,9 +14,6 @@ export function telegramUnauthorized(): NextResponse {
  * Verify `Authorization: tma <initData>` against TELEGRAM_BOT_TOKEN.
  * Fails closed: without the token the route answers 503, never "allow".
  * The failure reason is not echoed to the client (no validation oracle).
- *
- * Phase 4.1.4 builds `requireTelegramUser(role)` on top of this: look up
- * `users.telegram_id` / students by `data.user.id` and check `disabled_at`.
  */
 export async function requireTelegramInitData(
   request: Pick<Request, "headers">
@@ -39,4 +37,30 @@ export async function requireTelegramInitData(
   const result = await verifyInitData(auth.slice(4), token);
   if (!result.ok) return { ok: false, response: telegramUnauthorized() };
   return { ok: true, data: result };
+}
+
+export type TelegramRole = "teacher" | "student";
+
+/**
+ * Mini App auth for a role-specific /api/tg/* route: valid initData AND
+ * the Telegram account currently holds `role` (teacher: is_teacher, not
+ * blocked; student: has a students row). Re-checked on every request, so
+ * the role picked in the Mini App is never trusted on its own.
+ * 401 = bad initData, 403 = no such role. `account.id` is the users /
+ * students id.
+ */
+export async function requireTelegramUser<R extends TelegramRole>(
+  request: Pick<Request, "headers">,
+  role: R
+): Promise<
+  | { ok: true; data: Verified; account: NonNullable<TelegramRoles[R]> }
+  | { ok: false; response: NextResponse }
+> {
+  const auth = await requireTelegramInitData(request);
+  if (!auth.ok) return auth;
+  const account = (await findTelegramRoles(auth.data.user.id))[role];
+  if (!account) {
+    return { ok: false, response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  }
+  return { ok: true, data: auth.data, account };
 }

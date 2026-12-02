@@ -5,7 +5,6 @@
  *
  * TELEGRAM_API_BASE overrides https://api.telegram.org (local mocks).
  */
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export type BotResult<T> =
   | { ok: true; result: T }
@@ -14,7 +13,7 @@ export type BotResult<T> =
       /** HTTP status; 0 = not sent (no token / network error). */
       status: number;
       description: string;
-      /** 403 "bot was blocked by the user" — Phase 4.3 sets bot_blocked_at. */
+      /** 403 "bot was blocked by the user" — notify() sets bot_blocked_at. */
       blocked: boolean;
       retryAfter?: number;
     };
@@ -117,36 +116,6 @@ export function sendMessage(
   opts?: SendMessageOptions
 ) {
   return callApi<unknown>("sendMessage", sendMessagePayload(chatId, text, opts));
-}
-
-/**
- * Fire-and-forget delivery. On Workers the send runs in `ctx.waitUntil`
- * so the response isn't held; elsewhere (next dev, scripts) it is awaited.
- * `onResult` is the Phase 4.3 hook for persisting `blocked` (bot_blocked_at).
- */
-export async function notify(
-  chatId: number | string,
-  text: string,
-  opts?: SendMessageOptions & {
-    onResult?: (result: BotResult<unknown>) => unknown;
-  }
-): Promise<void> {
-  const task = sendMessage(chatId, text, opts).then(async (result) => {
-    if (!result.ok && !result.blocked) {
-      console.error(`[telegram] sendMessage failed: ${result.status} ${result.description}`);
-    }
-    await opts?.onResult?.(result);
-  });
-
-  let waitUntil: ((p: Promise<unknown>) => void) | undefined;
-  try {
-    const { ctx } = getCloudflareContext();
-    waitUntil = ctx.waitUntil.bind(ctx);
-  } catch {
-    // Not running inside a Worker request.
-  }
-  if (waitUntil) waitUntil(task);
-  else await task;
 }
 
 export function setWebhook(params: {

@@ -17,6 +17,7 @@ import {
   TeacherConflictError,
 } from "@/lib/teachers/mutations";
 import { createPasswordToken } from "@/lib/teachers/password-tokens";
+import { notify } from "@/lib/telegram/notify";
 
 const idSchema = z.string().uuid();
 
@@ -38,6 +39,17 @@ export type LinkActionResult = { error: string } | { success: true; path: string
 const linkPath = (token: string) =>
   `/set-password?token=${encodeURIComponent(token)}`;
 
+/** 4.3.6: the bot also delivers the link when the teacher has a Telegram ID. */
+async function sendLinkViaBot(telegramId: number | null, path: string) {
+  const appUrl = process.env.APP_URL?.replace(/\/$/, "");
+  if (!telegramId || !appUrl) return;
+  await notify(
+    telegramId,
+    `Sadikov Kamal platformasida parol o'rnatish havolasi (48 soat amal qiladi, ` +
+      `bir marta ishlaydi):\n${appUrl}${path}`
+  );
+}
+
 function friendly(e: unknown, fallback: string): string {
   if (e instanceof TeacherConflictError) return e.message;
   console.error("[teachers]", e);
@@ -52,6 +64,7 @@ export async function createTeacherAction(raw: unknown): Promise<LinkActionResul
   }
   try {
     const { token } = await createTeacher(parsed.data);
+    await sendLinkViaBot(parsed.data.telegramId, linkPath(token));
     revalidatePath("/admin/teachers");
     return { success: true, path: linkPath(token) };
   } catch (e) {
@@ -82,10 +95,10 @@ export async function updateTeacherAction(
 export async function resetTeacherPasswordAction(id: string): Promise<LinkActionResult> {
   await requireAdminWrite();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
-  if (!(await findViewableTeacher(id))) {
-    return { error: "O'qituvchi topilmadi yoki bloklangan" };
-  }
+  const teacher = await findViewableTeacher(id);
+  if (!teacher) return { error: "O'qituvchi topilmadi yoki bloklangan" };
   const token = await createPasswordToken(id, "reset");
+  await sendLinkViaBot(teacher.telegramId, linkPath(token));
   return { success: true, path: linkPath(token) };
 }
 

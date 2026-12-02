@@ -12,6 +12,8 @@ export interface TelegramUser {
   last_name?: string;
   username?: string;
   language_code?: string;
+  /** User let the bot message them (e.g. Mini App opened from a link). */
+  allows_write_to_pm?: boolean;
 }
 
 export type InitDataFailure =
@@ -126,6 +128,7 @@ export async function verifyInitData(
       last_name: user.last_name,
       username: user.username,
       language_code: user.language_code,
+      allows_write_to_pm: user.allows_write_to_pm === true,
     },
     authDate,
     startParam: params.get("start_param") ?? undefined,

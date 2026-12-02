@@ -75,6 +75,11 @@ const CHECKS: EnvCheck[] = [
     reason: "Telegram webhook secret_token — authenticates /api/telegram/webhook",
   },
   {
+    name: "TELEGRAM_BOT_USERNAME",
+    required: false,
+    reason: "Bot username (without @) for invite links https://t.me/<bot>?startapp=<token>",
+  },
+  {
     name: "APP_URL",
     required: false,
     reason: "Public origin for the bot's Mini App button (e.g. https://sadikov-kamal.uz)",

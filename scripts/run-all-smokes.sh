@@ -41,6 +41,7 @@ SERVER_ONLY=(
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
   "teachers-smoke.ts"
+  "students-smoke.ts"
   "print-smoke.ts"
   "print-omml-coverage.ts"
 )

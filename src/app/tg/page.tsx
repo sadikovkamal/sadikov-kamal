@@ -1,96 +1,77 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useTelegram } from "./telegram-provider";
+import { useCallback, useState } from "react";
+import { useTelegramBackButton } from "./telegram-provider";
+import { LoadScreen, Message, useTgJson } from "./tg-load";
+import { TeacherStudents } from "./teacher-students";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "ok"; firstName: string }
-  | { kind: "error" }
-  | { kind: "offline" };
+interface Me {
+  firstName: string;
+  teacher: boolean;
+  student: boolean;
+  /** Outcome of the invite link the app was opened with, if any. */
+  invite?: "ok" | "invalid" | "expired" | "revoked" | "used_up";
+}
+
+type Role = "teacher" | "student";
+
+const INVITE_ERRORS: Record<string, string> = {
+  invalid: "Taklif havolasi noto'g'ri.",
+  expired: "Taklif havolasining muddati tugagan.",
+  revoked: "Taklif havolasi bekor qilingan.",
+  used_up: "Taklif havolasidan foydalanish soni tugagan.",
+};
 
 export default function TelegramHome() {
-  const { status, tgFetch } = useTelegram();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const { state, reload } = useTgJson<Me>("/api/tg/me");
+  // Only a UI choice: every /api/tg/* route re-checks the role on the server.
+  const [picked, setPicked] = useState<Role | null>(null);
+  const both = state.kind === "ok" && state.data.teacher && state.data.student;
+  const backToChooser = useCallback(() => setPicked(null), []);
+  useTelegramBackButton(both && picked ? backToChooser : null);
 
-  const load = useCallback(async () => {
-    setState({ kind: "loading" });
-    try {
-      const res = await tgFetch("/api/tg/me");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const me = (await res.json()) as { firstName: string };
-      setState({ kind: "ok", firstName: me.firstName });
-    } catch {
-      setState({ kind: navigator.onLine ? "error" : "offline" });
-    }
-  }, [tgFetch]);
+  if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
+  const me = state.data;
+  const inviteError = me.invite && INVITE_ERRORS[me.invite];
 
-  useEffect(() => {
-    // Fetch-on-ready: setState runs after the awaited request, not synchronously.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (status === "ready") void load();
-  }, [status, load]);
+  const role: Role | null = both ? picked : me.teacher ? "teacher" : me.student ? "student" : null;
 
-  useEffect(() => {
-    const onOffline = () => setState({ kind: "offline" });
-    window.addEventListener("offline", onOffline);
-    return () => window.removeEventListener("offline", onOffline);
-  }, []);
-
-  if (status === "outside") {
-    return <Message title="Ilovani Telegram orqali oching" />;
-  }
-  // status "error" = the Telegram SDK script failed to load: reload the page.
-  const retry = status === "ready" ? load : () => location.reload();
-  if (state.kind === "offline" || (status === "error" && !navigator.onLine)) {
+  if (!me.teacher && !me.student) {
     return (
       <Message
-        title="Internet aloqasi yo'q"
-        text="Aloqani tekshirib, qayta urinib ko'ring."
-        onRetry={retry}
+        title="Siz hali ro'yxatda yo'qsiz"
+        text={`${inviteError ?? ""} O'qituvchingizdan taklif havolasini so'rang va ilovani shu havola orqali oching.`.trim()}
       />
     );
   }
-  if (status === "error" || state.kind === "error") {
+  if (!role) {
     return (
-      <Message title="Xatolik yuz berdi" text="Ma'lumotni yuklab bo'lmadi." onRetry={retry} />
+      <Message title={`Salom, ${me.firstName}!`} text="Qaysi rolda kirasiz?">
+        <div className="flex w-full max-w-xs flex-col gap-2">
+          {(["teacher", "student"] as const).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setPicked(r)}
+              className="rounded-lg bg-primary px-4 py-3 text-primary-foreground"
+            >
+              {r === "teacher" ? "O'qituvchi" : "O'quvchi"}
+            </button>
+          ))}
+        </div>
+      </Message>
     );
   }
-  if (status === "loading" || state.kind === "loading") {
-    return <Message title="Yuklanmoqda…" busy />;
-  }
-  return <Message title={`Salom, ${state.firstName}!`} />;
-}
-
-function Message({
-  title,
-  text,
-  busy,
-  onRetry,
-}: {
-  title: string;
-  text?: string;
-  busy?: boolean;
-  onRetry?: () => void;
-}) {
+  if (role === "teacher") return <TeacherStudents />;
   return (
-    <main
-      className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center"
-      aria-busy={busy}
-    >
-      <h1 className="text-xl font-semibold" role={busy ? undefined : "status"}>
-        {title}
-      </h1>
-      {text && <p className="text-muted-foreground">{text}</p>}
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg bg-primary px-4 py-2 text-primary-foreground"
-        >
-          Qayta urinish
-        </button>
-      )}
-    </main>
+    <Message
+      title={`Salom, ${me.firstName}!`}
+      text={
+        inviteError ??
+        (me.invite === "ok"
+          ? "Siz o'qituvchi guruhiga qo'shildingiz. Kurslaringiz tez orada shu yerda paydo bo'ladi."
+          : "Kurslaringiz tez orada shu yerda paydo bo'ladi.")
+      }
+    />
   );
 }
