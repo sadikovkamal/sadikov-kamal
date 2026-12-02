@@ -12,9 +12,31 @@
 # instead of the throw-on-import default. Scripts that use
 # `react-dom/server` MUST run without that flag — those two conditions
 # are mutually exclusive.
+#
+# Safety: smokes write to the database, so DATABASE_URL must be set
+# explicitly to a local 127.0.0.1 server (src/db/load-env.ts would
+# otherwise fall back to .env.local, i.e. production). R2_* are exported
+# empty: dotenv never overrides an already-set variable, so .env.local's
+# real bucket can't leak in. The two scripts that need live R2
+# (r2-smoke.ts, import-smoke.ts) run only with SMOKE_LIVE_R2=1.
+#
+# HTTP smokes hit $SMOKE_BASE_URL (default http://localhost:3001), a dev
+# server you start yourself against the same DATABASE_URL.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
+
+if ! [[ "${DATABASE_URL:-}" =~ ^postgres(ql)?://[^@/]+@127\.0\.0\.1:[0-9]+/ ]]; then
+  echo "Refusing to run: set DATABASE_URL explicitly to a postgres://...@127.0.0.1:<port>/... URL." >&2
+  exit 2
+fi
+
+LIVE_R2_ONLY=("r2-smoke.ts" "import-smoke.ts")
+if [ "${SMOKE_LIVE_R2:-}" != "1" ]; then
+  export R2_ACCOUNT_ID="" R2_ACCESS_KEY_ID="" R2_SECRET_ACCESS_KEY="" \
+    R2_BUCKET_NAME="" R2_PUBLIC_URL=""
+fi
+SKIPPED=()
 
 PLAIN=(
   "auth-smoke.ts"
@@ -56,6 +78,10 @@ FAILED_SCRIPTS=()
 run() {
   local script=$1
   local opts=$2
+  if [ "${SMOKE_LIVE_R2:-}" != "1" ] && [[ " ${LIVE_R2_ONLY[*]} " == *" $script "* ]]; then
+    SKIPPED+=("$script")
+    return
+  fi
   echo ""
   echo "=========================================="
   echo "Running scripts/$script"
@@ -84,6 +110,9 @@ echo "=========================================="
 echo "Smoke suite: $PASS passed, $FAIL failed"
 if [ "$FAIL" -gt 0 ]; then
   echo "Failed: ${FAILED_SCRIPTS[*]}"
+fi
+if [ "${#SKIPPED[@]}" -gt 0 ]; then
+  echo "Skipped (need SMOKE_LIVE_R2=1): ${SKIPPED[*]}"
 fi
 echo "=========================================="
 exit "$FAIL"
