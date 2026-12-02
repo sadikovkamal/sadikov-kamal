@@ -31,7 +31,7 @@ export function DeleteProblemButton({ code }: { code: string }) {
         <DialogHeader>
           <DialogTitle>{"Bu masalani o'chirasizmi?"}</DialogTitle>
           <DialogDescription>
-            {"Bu amal qaytarib bo'lmaydi. Masala yozuvi va uning mavzu/sinf aloqalari o'chiriladi. R2'dagi rasmlar saqlanadi (alohida tozalash ishi keyinroq qo'shiladi)."}
+            {"Bu amal qaytarib bo'lmaydi. Masala yozuvi, uning yechimlari va mavzu/sinf aloqalari o'chiriladi."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

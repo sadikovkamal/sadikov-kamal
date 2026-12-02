@@ -46,6 +46,13 @@ export function parseSearchParams(sp: URLSearchParams): {
     ageCategoryCodes: csv(sp.get("ageCategory")),
     topicCodes: csv(sp.get("topic")),
     methodCodes: csv(sp.get("method")),
+    // `solutions=yes|no`; anything else means "don't filter".
+    hasSolutions:
+      sp.get("solutions") === "yes"
+        ? true
+        : sp.get("solutions") === "no"
+          ? false
+          : undefined,
   };
 
   const sortField = sp.get("sortField");

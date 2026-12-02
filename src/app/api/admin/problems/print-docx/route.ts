@@ -94,9 +94,12 @@ export async function POST(request: Request): Promise<Response> {
     // Collect every referenced storage key. `fetchImageBytesBatch`
     // de-duplicates internally so we don't waste R2 round-trips on
     // problems that share an image.
-    const storageKeys = problems.flatMap((p) =>
-      p.images.map((img) => img.storageKey),
-    );
+    const withSolutions = parsed.data.config.solutions !== "none";
+    const allImages = problems.flatMap((p) => [
+      ...p.images,
+      ...(withSolutions ? p.solutions.flatMap((s) => s.images) : []),
+    ]);
+    const storageKeys = allImages.map((img) => img.storageKey);
     const batchResult = await fetchImageBytesBatch(storageKeys, {
       concurrency: 10,
     });
@@ -106,17 +109,15 @@ export async function POST(request: Request): Promise<Response> {
     // embeds natively; anything else becomes a placeholder.
     const imagesByUrl = new Map<string, { bytes: Uint8Array; mime: string }>();
     let unsupportedImages = 0;
-    for (const problem of problems) {
-      for (const img of problem.images) {
-        const bytes = batchResult.results.get(img.storageKey);
-        if (!bytes) continue;
-        const mime = sniffImageMime(bytes);
-        if (!mime) {
-          unsupportedImages += 1;
-          continue;
-        }
-        imagesByUrl.set(img.url, { bytes, mime });
+    for (const img of allImages) {
+      const bytes = batchResult.results.get(img.storageKey);
+      if (!bytes) continue;
+      const mime = sniffImageMime(bytes);
+      if (!mime) {
+        unsupportedImages += 1;
+        continue;
       }
+      imagesByUrl.set(img.url, { bytes, mime });
     }
 
     const failedImages = batchResult.failures.size + unsupportedImages;

@@ -75,6 +75,23 @@ export function buildDocx(
 
   const body: (Paragraph | Table)[] = [];
 
+  // Solutions may run long, so they aren't glued into one keepNext chain.
+  // `lead` goes before "Yechim." ("1. " when listed at the end).
+  const pushSolutions = (problem: PrintProblem, lead: string) => {
+    problem.solutions.forEach((solution, k) => {
+      const label =
+        problem.solutions.length > 1 ? `${k + 1}-yechim. ` : "Yechim. ";
+      const blocks = renderProblemBodyToParagraphs(solution.bodyMd, {
+        numberPrefix: `${lead}${label}`,
+        images,
+        maxImageWidthPx,
+        maxImageHeightPx,
+        fontSize: config.fontSize,
+      });
+      for (const block of blocks) body.push(block);
+    });
+  };
+
   // -------------------------------------------------------------------------
   // Optional title block
   // -------------------------------------------------------------------------
@@ -181,6 +198,8 @@ export function buildDocx(
       for (const block of trailing) body.push(block);
     }
 
+    if (config.solutions === "below") pushSolutions(problem, "");
+
     // 12pt after-spacing between problems via a small spacer paragraph
     // that explicitly does NOT carry `keepNext`, breaking the chain that
     // the body paragraphs above built up and letting Word start a new
@@ -192,6 +211,25 @@ export function buildDocx(
       }),
     );
   });
+
+  if (
+    config.solutions === "end" &&
+    problems.some((p) => p.solutions.length > 0)
+  ) {
+    body.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 240, after: 240 },
+        keepNext: true,
+        children: [new TextRun({ text: "Yechimlar", bold: true, size: 28 })],
+      }),
+    );
+    problems.forEach((problem, index) => {
+      if (problem.solutions.length === 0) return;
+      pushSolutions(problem, formatNumberPrefix(index + 1, config.numberStyle));
+      body.push(new Paragraph({ spacing: { after: 240 }, children: [] }));
+    });
+  }
 
   // -------------------------------------------------------------------------
   // Document wrapper

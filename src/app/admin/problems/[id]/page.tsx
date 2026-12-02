@@ -20,6 +20,8 @@ import {
 import { MarkdownPreview } from "@/components/markdown-preview";
 import { Button } from "@/components/ui/button";
 import { DeleteProblemButton } from "./delete-button";
+import { AddSolutionButton, SolutionCardActions } from "./solutions";
+import { listSolutions } from "@/lib/problems/solutions";
 
 export async function generateMetadata({
   params,
@@ -54,6 +56,13 @@ export default async function ProblemDetailPage({
   const standaloneImages = p.images
     .map((img) => ({ ...img, publicUrl: getPublicUrl(img.storageKey) }))
     .filter((img) => !bodyReferencesStorageKey(p.bodyMd, img.storageKey, r2Base));
+  const solutions = await listSolutions(ownerId, p.id);
+  const editorTarget = {
+    code: p.code,
+    // R2 keys stay UUID-keyed, under the problem's own prefix.
+    uploadPrefix: `problems/${p.id}`,
+    r2PublicUrl: r2Base,
+  };
 
   return (
     <div className="space-y-5">
@@ -143,6 +152,48 @@ export default async function ProblemDetailPage({
               </div>
             )}
           </div>
+
+          <section className="mt-6 space-y-3" aria-labelledby="solutions-heading">
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="solutions-heading"
+                className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground"
+              >
+                Yechimlar{solutions.length > 0 && ` (${solutions.length})`}
+              </h2>
+              <AddSolutionButton {...editorTarget} />
+            </div>
+            {solutions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {"Hali yechim qo'shilmagan."}
+              </p>
+            ) : (
+              solutions.map((s, i) => (
+                <div
+                  key={s.id}
+                  className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-3 px-4 py-2 border-b">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {i + 1}-yechim
+                    </span>
+                    <SolutionCardActions
+                      {...editorTarget}
+                      solutionId={s.id}
+                      bodyMd={s.bodyMd}
+                      orderedIds={solutions.map((x) => x.id)}
+                    />
+                  </div>
+                  <div className="px-6 py-5">
+                    <MarkdownPreview
+                      source={resolveImageRefs(s.bodyMd, r2Base)}
+                      className="[&_img]:max-w-[640px] [&_img]:mx-auto [&_img]:block [&_img]:my-6"
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
         </article>
 
         {/* Sticky metadata sidebar. Every taxonomy entry is a chip-link

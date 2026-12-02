@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   Inbox,
   Library,
   Pencil,
@@ -440,6 +441,15 @@ function ProblemCard({
             <code className="font-mono text-[11px] tabular-nums text-muted-foreground bg-muted/50 rounded px-1.5 py-0.5 shrink-0">
               {row.code}
             </code>
+            {row.hasSolutions && (
+              <span
+                className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0"
+                title="Yechimi bor"
+              >
+                <CircleCheck className="size-3" aria-hidden />
+                Yechim
+              </span>
+            )}
             {row.sourceCode ? (
               <Link
                 href={`/admin/problems?source=${row.sourceCode}`}
