@@ -60,7 +60,7 @@ export async function getTestByCode(ownerId: string, code: string) {
 export type TestDetail = NonNullable<Awaited<ReturnType<typeof getTestByCode>>>;
 
 /** Stored question → the pure checker's input. */
-export function toCheckable(q: TestDetail): QuestionForCheck {
+export function toCheckable(q: Pick<TestDetail, "kind" | "options" | "answers">): QuestionForCheck {
   return q.kind === "closed"
     ? { kind: "closed", options: q.options.map((o) => ({ id: o.id, isCorrect: o.isCorrect })) }
     : {

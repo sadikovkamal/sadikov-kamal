@@ -6,20 +6,18 @@ import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
+import { TestPanel, type Attempts, type SubmissionRow } from "./test-panel";
 
 interface StepView {
   course: { id: string; title: string };
   step: {
     id: string;
     kind: "text" | "video" | "test" | "problem";
-    chapterTitle: string;
-    stageTitle: string;
     pointTitle: string;
     number: number;
     total: number;
     maxPoints: number | null;
     dueAt: string | null;
-    completed: boolean;
   };
   prevId: string | null;
   nextId: string | null;
@@ -27,6 +25,9 @@ interface StepView {
   bodyMd?: string;
   videoId?: string | null;
   test?: { kind: "closed" | "open"; options: { id: string; bodyMd: string }[]; numeric: boolean };
+  attempts?: Attempts;
+  submissions?: SubmissionRow[];
+  solution?: { correctOptionId: string | null; answers: string[]; explanationMd: string | null } | null;
 }
 
 /** One step: text (KaTeX), video, problem or test, with prev/next. */
@@ -60,6 +61,17 @@ export default function StudentStepPage() {
         {v.bodyMd !== undefined && <TgMarkdown source={v.bodyMd} />}
         {v.step.kind === "video" &&
           (v.videoId ? <VideoEmbed id={v.videoId} /> : <p className="text-sm text-muted-foreground">Video topilmadi.</p>)}
+        {v.test && v.attempts && (
+          <TestPanel
+            key={v.submissions?.length}
+            stepId={v.step.id}
+            test={v.test}
+            attempts={v.attempts}
+            submissions={v.submissions ?? []}
+            solution={v.solution ?? null}
+            onDone={reload}
+          />
+        )}
       </div>
 
       <nav className="flex gap-2">

@@ -29,7 +29,7 @@ const ProblemBodyEditor = dynamic(
 
 type Kind = "closed" | "open";
 type MatchMode = "text" | "number";
-interface OptionRow { key: string; bodyMd: string; isCorrect: boolean }
+interface OptionRow { key: string; id?: string; bodyMd: string; isCorrect: boolean }
 interface AnswerRow { key: string; text: string; matchMode: MatchMode; tolerance: string }
 
 export interface TestFormValues {
@@ -38,7 +38,7 @@ export interface TestFormValues {
   explanationMd: string;
   topicIds: string[];
   ageCategoryIds: string[];
-  options: { bodyMd: string; isCorrect: boolean }[];
+  options: { id?: string; bodyMd: string; isCorrect: boolean }[];
   answers: { text: string; matchMode: MatchMode; tolerance: number | null }[];
 }
 
@@ -94,7 +94,7 @@ export function TestForm({
         ? {
             kind,
             ...common,
-            options: options.map(({ bodyMd, isCorrect }) => ({ bodyMd, isCorrect })),
+            options: options.map(({ id, bodyMd, isCorrect }) => ({ id, bodyMd, isCorrect })),
           }
         : {
             kind,
@@ -113,8 +113,11 @@ export function TestForm({
     setSaved(false);
     try {
       const res = code ? await updateTestAction(code, input) : await createTestAction(input);
-      if (res?.error) setError(res.error);
+      if (res && "error" in res) setError(res.error);
       else if (code) {
+        // Options were sent in state order; adopt their ids (new ones got one).
+        const ids = res?.optionIds ?? [];
+        setOptions((xs) => xs.map((x, i) => ({ ...x, id: ids[i] ?? x.id })));
         setSaved(true);
         router.refresh();
       }

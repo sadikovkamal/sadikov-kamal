@@ -26,6 +26,8 @@ const closedSchema = z.object({
   options: z
     .array(
       z.object({
+        /** Existing option being edited (kept so submissions stay linked). */
+        id: z.uuid().optional(),
         bodyMd: md("Variant matni bo'sh bo'lmasligi kerak"),
         isCorrect: z.boolean(),
       })

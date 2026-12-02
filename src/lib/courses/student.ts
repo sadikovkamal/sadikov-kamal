@@ -11,11 +11,14 @@ import {
   courseSteps,
   problems,
   stepProgress,
+  submissions,
   testOpenAnswers,
   testOptions,
   testQuestions,
   users,
 } from "@/db/schema";
+import { checkAnswer } from "@/lib/tests/check-answer";
+import { toCheckable } from "@/lib/tests/queries";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { parseYouTubeId } from "./youtube";
@@ -224,76 +227,230 @@ async function recordOpen(studentId: string, step: OrderedStep) {
   if (completesOnOpen) step.completed = true;
 }
 
-/** Open a step: access checks, progress, content and prev/next. */
+type Reader = Pick<typeof db, "select">;
+
+/** The student's attempts at a step, oldest first. */
+async function attemptsOf(tx: Reader, studentId: string, stepId: string) {
+  return tx
+    .select({
+      id: submissions.id,
+      attemptNo: submissions.attemptNo,
+      status: submissions.status,
+      optionId: submissions.optionId,
+      answerText: submissions.answerText,
+      isCorrect: submissions.isCorrect,
+      score: submissions.score,
+      comment: submissions.comment,
+      createdAt: submissions.createdAt,
+    })
+    .from(submissions)
+    .where(and(eq(submissions.studentId, studentId), eq(submissions.stepId, stepId)))
+    .orderBy(asc(submissions.attemptNo));
+}
+
+type Attempt = Awaited<ReturnType<typeof attemptsOf>>[number];
+
+/**
+ * May the student submit (again)? Closed after due_at, while a solution
+ * waits for the teacher, once a test answer is correct, and after
+ * max_attempts counted attempts — a 'returned' one gives its attempt back.
+ */
+export function attemptState(
+  maxAttempts: number | null,
+  dueAt: Date | null,
+  subs: ReadonlyArray<Pick<Attempt, "status" | "isCorrect">>,
+  now = new Date()
+) {
+  const used = subs.filter((s) => s.status !== "returned").length;
+  const latest = subs.at(-1);
+  const reason =
+    dueAt && dueAt.getTime() <= now.getTime()
+      ? "Topshirish muddati tugagan"
+      : latest?.status === "submitted"
+        ? "Yechimingiz tekshirilmoqda"
+        : latest?.isCorrect
+          ? "Javobingiz to'g'ri"
+          : maxAttempts !== null && used >= maxAttempts
+            ? "Urinishlar tugadi"
+            : null;
+  return { used, max: maxAttempts, canSubmit: reason === null, reason };
+}
+
+/**
+ * Course setting `solution_visibility` → show the reference answer (test:
+ * correct answer + explanation, problem: its solutions)? On a test,
+ * after_submit / after_graded also wait until no attempt is left —
+ * otherwise the next try would just copy the answer. Tests are graded on
+ * submit, so for them both settings mean the same.
+ */
+export function revealAllowed(
+  visibility: ActiveCourse["solutionVisibility"],
+  kind: "test" | "problem",
+  subs: ReadonlyArray<Pick<Attempt, "status">>,
+  canSubmit: boolean
+): boolean {
+  if (visibility === "always") return true;
+  if (visibility === "never" || (kind === "test" && canSubmit)) return false;
+  return visibility === "after_submit"
+    ? subs.length > 0
+    : subs.some((s) => s.status === "graded");
+}
+
+async function loadQuestion(questionId: string) {
+  const [[q], options, answers] = await Promise.all([
+    db
+      .select({
+        kind: testQuestions.kind,
+        bodyMd: testQuestions.bodyMd,
+        explanationMd: testQuestions.explanationMd,
+      })
+      .from(testQuestions)
+      .where(eq(testQuestions.id, questionId)),
+    db
+      .select()
+      .from(testOptions)
+      .where(eq(testOptions.questionId, questionId))
+      .orderBy(asc(testOptions.position)),
+    db
+      .select()
+      .from(testOpenAnswers)
+      .where(eq(testOpenAnswers.questionId, questionId))
+      .orderBy(asc(testOpenAnswers.position)),
+  ]);
+  if (!q) throw notFound();
+  return { ...q, options, answers };
+}
+
+/** Open a step: access checks, progress, content, attempts and prev/next. */
 export async function openStep(studentId: string, stepId: string) {
   const { course, steps, index, step } = await resolveStep(studentId, stepId);
   await recordOpen(studentId, step);
   const next = steps[index + 1];
-  const content = await stepContent(step);
-  return {
+  const base = {
     course: { id: course.id, title: course.title },
     step: {
       id: step.id,
       kind: step.kind,
-      chapterTitle: step.chapterTitle,
-      stageTitle: step.stageTitle,
       pointTitle: step.pointTitle,
       number: index + 1,
       total: steps.length,
       maxPoints: step.maxPoints,
       dueAt: step.dueAt,
-      completed: step.completed,
     },
     prevId: steps[index - 1]?.id ?? null,
     nextId: next?.id ?? null,
     // Sequential: the next step opens once everything up to here is done.
     nextLocked:
       !!next && course.sequentialUnlock && !steps.slice(0, index + 1).every((s) => s.completed),
-    ...content,
   };
-}
 
-/** What the student reads: text, video, problem statement or test question. */
-async function stepContent(step: OrderedStep) {
   if (step.kind === "text" || step.kind === "video") {
     const [s] = await db
       .select({ bodyMd: courseSteps.bodyMd, videoUrl: courseSteps.videoUrl })
       .from(courseSteps)
       .where(eq(courseSteps.id, step.id));
     return step.kind === "text"
-      ? { bodyMd: md(s?.bodyMd ?? "") }
-      : { videoId: s?.videoUrl ? parseYouTubeId(s.videoUrl) : null };
+      ? { ...base, bodyMd: md(s?.bodyMd ?? "") }
+      : { ...base, videoId: s?.videoUrl ? parseYouTubeId(s.videoUrl) : null };
   }
-  if (step.kind === "problem") {
-    const [p] = await db
-      .select({ bodyMd: problems.bodyMd })
-      .from(problems)
-      .where(eq(problems.id, step.problemId!));
-    return { bodyMd: md(p?.bodyMd ?? "") };
+
+  const subs = await attemptsOf(db, studentId, step.id);
+  const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
+  const reveal = revealAllowed(course.solutionVisibility, step.kind, subs, attempts.canSubmit);
+
+  if (step.kind === "test") {
+    const q = await loadQuestion(step.testQuestionId!);
+    return {
+      ...base,
+      bodyMd: md(q.bodyMd),
+      test: {
+        kind: q.kind,
+        options: q.options.map((o) => ({ id: o.id, bodyMd: md(o.bodyMd) })),
+        // Numeric keyboard when every accepted answer is a number.
+        numeric: q.answers.length > 0 && q.answers.every((a) => a.matchMode === "number"),
+      },
+      attempts,
+      submissions: subs,
+      solution: reveal
+        ? {
+            correctOptionId: q.options.find((o) => o.isCorrect)?.id ?? null,
+            answers: q.answers.map((a) => a.answerText),
+            explanationMd: q.explanationMd ? md(q.explanationMd) : null,
+          }
+        : null,
+    };
   }
-  const qid = step.testQuestionId!;
-  const [[q], options, answers] = await Promise.all([
-    db
-      .select({ kind: testQuestions.kind, bodyMd: testQuestions.bodyMd })
-      .from(testQuestions)
-      .where(eq(testQuestions.id, qid)),
-    db
-      .select({ id: testOptions.id, bodyMd: testOptions.bodyMd })
-      .from(testOptions)
-      .where(eq(testOptions.questionId, qid))
-      .orderBy(asc(testOptions.position)),
-    db
-      .select({ matchMode: testOpenAnswers.matchMode })
-      .from(testOpenAnswers)
-      .where(eq(testOpenAnswers.questionId, qid)),
-  ]);
-  return {
-    bodyMd: md(q?.bodyMd ?? ""),
-    test: {
-      kind: q?.kind ?? "closed",
-      options: options.map((o) => ({ id: o.id, bodyMd: md(o.bodyMd) })),
-      // Numeric keyboard when every accepted answer is a number.
-      numeric: answers.length > 0 && answers.every((a) => a.matchMode === "number"),
-    },
-  };
+
+  const [p] = await db
+    .select({ bodyMd: problems.bodyMd })
+    .from(problems)
+    .where(eq(problems.id, step.problemId!));
+  return { ...base, bodyMd: md(p?.bodyMd ?? ""), attempts, submissions: subs };
 }
+
+/**
+ * Insert the next attempt under a per-student × step lock, re-checking
+ * the attempt rules inside it (parallel taps can't both get through),
+ * and mark the step done. `extra` runs in the same transaction.
+ */
+async function insertAttempt(
+  studentId: string,
+  step: OrderedStep,
+  maxAttempts: number | null,
+  values: Omit<typeof submissions.$inferInsert, "studentId" | "stepId" | "attemptNo">,
+  extra?: (tx: Pick<typeof db, "insert">, submissionId: string) => Promise<unknown>
+): Promise<string> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${studentId}:${step.id}`}, 0))`
+    );
+    const subs = await attemptsOf(tx, studentId, step.id);
+    const state = attemptState(maxAttempts, step.dueAt, subs);
+    if (!state.canSubmit) throw new StudentStepError(409, state.reason!);
+    const [row] = await tx
+      .insert(submissions)
+      .values({ ...values, studentId, stepId: step.id, attemptNo: (subs.at(-1)?.attemptNo ?? 0) + 1 })
+      .returning({ id: submissions.id });
+    await extra?.(tx, row!.id);
+    await tx
+      .insert(stepProgress)
+      .values({ studentId, stepId: step.id, completedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [stepProgress.studentId, stepProgress.stepId],
+        set: { completedAt: sql`coalesce(${stepProgress.completedAt}, excluded.completed_at)` },
+      });
+    return row!.id;
+  });
+}
+
+/** 6.2: answer a test step; graded at once with checkAnswer. */
+export async function answerTest(
+  studentId: string,
+  stepId: string,
+  answer: { optionId?: unknown; text?: unknown }
+): Promise<{ isCorrect: boolean }> {
+  const { course, step } = await resolveStep(studentId, stepId);
+  if (step.kind !== "test") throw new StudentStepError(400, "Bu qadam test emas");
+  const q = await loadQuestion(step.testQuestionId!);
+  const optionId =
+    q.kind === "closed" && typeof answer.optionId === "string" ? answer.optionId : null;
+  const text = q.kind === "open" && typeof answer.text === "string" ? answer.text.trim() : "";
+  if (q.kind === "closed" && !q.options.some((o) => o.id === optionId)) {
+    throw new StudentStepError(400, "Variantni tanlang");
+  }
+  if (q.kind === "open" && (text === "" || text.length > 200)) {
+    throw new StudentStepError(400, "Javobni kiriting (200 belgigacha)");
+  }
+  const isCorrect = checkAnswer(toCheckable(q), { optionId, text });
+  await insertAttempt(studentId, step, course.maxAttempts, {
+    kind: "test",
+    optionId,
+    answerText: q.kind === "open" ? text : null,
+    isCorrect,
+    score: isCorrect ? (step.maxPoints ?? 0) : 0,
+    status: "graded",
+    gradedAt: new Date(),
+  });
+  return { isCorrect };
+}
+
