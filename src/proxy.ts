@@ -21,7 +21,7 @@ export function proxy(request: NextRequest) {
 
   // The proxy can't talk to the DB (Edge runtime, no postgres-js).
   // It only checks "is there a cookie?". Real validation happens in
-  // server components via requireAdmin(). Defense in depth, not the
+  // server components via requireRole() / the scope helpers. Defense in depth, not the
   // only line of defense.
   return NextResponse.next();
 }

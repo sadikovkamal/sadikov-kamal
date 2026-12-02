@@ -2,7 +2,7 @@
 
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   createPresignedUploadUrl,
   getObjectBytes,
@@ -51,7 +51,7 @@ export type PreviewResult = PreviewSuccess | { error: string };
  * the preview and execute stages.
  */
 export async function createImportUploadUrlAction(): Promise<UploadUrlResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   const storageKey = `imports/${nanoid(16)}.zip`;
   try {
     const uploadUrl = await createPresignedUploadUrl({
@@ -116,7 +116,7 @@ export type ExecuteResult = ExecuteSuccess | { error: string };
 export async function previewImportAction(
   storageKey: string
 ): Promise<PreviewResult> {
-  await requireAdmin();
+  await requireRole("teacher");
 
   const read = await readStagedBundle(storageKey);
   if ("error" in read) return read;
@@ -143,7 +143,7 @@ export async function previewImportAction(
 export async function executeImportAction(
   storageKey: string
 ): Promise<ExecuteResult> {
-  const user = await requireAdmin();
+  const user = await requireRole("teacher");
 
   const read = await readStagedBundle(storageKey);
   if ("error" in read) return read;

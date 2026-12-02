@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import { requireRole } from "@/lib/auth";
+import { listTeachers } from "@/lib/teachers/queries";
+import { formatCount } from "@/lib/utils";
+import { PageHeader } from "../_components/page-header";
+
+export const metadata: Metadata = {
+  title: "O'qituvchilar — Admin",
+  description: "O'qituvchilar ro'yxati va ularni boshqarish.",
+};
+
+export default async function TeachersPage() {
+  await requireRole("admin");
+  const teachers = await listTeachers();
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="O'qituvchilar"
+        subtitle="Har bir o'qituvchining masalalar banki va taksonomiyasi alohida."
+      />
+
+      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="text-left font-medium px-3 py-2">Ism</th>
+                <th className="text-left font-medium px-3 py-2">Email</th>
+                <th className="text-left font-medium px-3 py-2 whitespace-nowrap">
+                  Telegram ID
+                </th>
+                <th className="text-right font-medium px-3 py-2">Masalalar</th>
+                <th className="text-right font-medium px-3 py-2">Kurslar</th>
+                <th className="text-right font-medium px-3 py-2">
+                  O&apos;quvchilar
+                </th>
+                <th className="text-left font-medium px-3 py-2">Holat</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {teachers.map((t) => (
+                <tr key={t.id}>
+                  <td className="px-3 py-2 font-medium">
+                    {t.fullName}
+                    {t.isAdmin && (
+                      <span className="ml-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                        admin
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">{t.email}</td>
+                  <td className="px-3 py-2 font-mono text-xs tabular-nums">
+                    {t.telegramId ?? "—"}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {formatCount(t.problemCount)}
+                  </td>
+                  <td className="px-3 py-2 text-right text-muted-foreground">—</td>
+                  <td className="px-3 py-2 text-right text-muted-foreground">—</td>
+                  <td className="px-3 py-2 text-xs">
+                    {t.disabledAt ? (
+                      <span className="text-destructive">Bloklangan</span>
+                    ) : (
+                      <span className="text-muted-foreground">Faol</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

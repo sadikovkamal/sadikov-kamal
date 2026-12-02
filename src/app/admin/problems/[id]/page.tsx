@@ -10,7 +10,7 @@ import {
   Tags,
   Wrench,
 } from "lucide-react";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { getProblemByCode } from "@/lib/problems/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import {
@@ -40,7 +40,7 @@ export default async function ProblemDetailPage({
   // `app/admin/problems/[id]` — only the value contract changed.
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  await requireRole("teacher");
   const { id: code } = await params;
   const p = await getProblemByCode(code);
   if (!p) notFound();

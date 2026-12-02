@@ -1,7 +1,7 @@
 import { Packer } from "docx";
 import { z } from "zod";
 
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { buildDocx } from "@/lib/print/docx";
 import { fetchImageBytesBatch } from "@/lib/print/r2-fetch";
 import { printConfigSchema } from "@/lib/print/types";
@@ -22,7 +22,7 @@ import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
  * xatolik" message because the binary was being shipped back through the
  * server-action multipart envelope.
  *
- * Auth: `requireAdmin()` mirrors the action's gate exactly. No public
+ * Auth: `requireRole("teacher")` mirrors the action's gate exactly. No public
  * exposure — the worksheet may reveal problems that haven't been
  * published yet.
  *
@@ -63,9 +63,9 @@ function jsonError(status: number, error: string): Response {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    await requireAdmin();
+    await requireRole("teacher");
   } catch {
-    // requireAdmin throws/redirects for unauthenticated users — convert
+    // requireRole() throws/redirects for unauthenticated users — convert
     // the exception into a plain 401 so a fetch caller sees something
     // sensible. (The dialog should never hit this path because the page
     // itself is admin-only, but defence in depth.)

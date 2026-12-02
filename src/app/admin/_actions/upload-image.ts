@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   uploadFile,
   MAX_SIZE_BYTES,
@@ -21,7 +21,7 @@ export type UploadActionResult =
 export async function uploadImageAction(
   formData: FormData
 ): Promise<UploadActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
 
   const file = formData.get("file");
   const prefix = formData.get("prefix");

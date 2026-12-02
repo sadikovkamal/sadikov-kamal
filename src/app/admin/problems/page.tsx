@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/db";
 import { ageCategories, sources, topics, methods } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { listProblems } from "@/lib/problems/queries";
 import { Button } from "@/components/ui/button";
 import { parseSearchParams } from "./_url-state";
@@ -21,7 +21,7 @@ export default async function ProblemsListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  await requireRole("teacher");
   const sp = await searchParams;
 
   const usp = new URLSearchParams();

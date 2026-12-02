@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { getProblemByCode } from "@/lib/problems/queries";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
@@ -27,7 +27,7 @@ export default async function EditProblemPage({
   // The dynamic segment is the problem's P####### code.
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  await requireRole("teacher");
   const { id: code } = await params;
 
   const [

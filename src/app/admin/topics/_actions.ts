@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   createTopic,
   updateTopic,
@@ -20,7 +20,7 @@ const idSchema = z.string().uuid();
 export type ActionResult = { success: true } | { error: string };
 
 export async function createTopicAction(raw: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -41,7 +41,7 @@ export async function updateTopicAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
@@ -61,7 +61,7 @@ export async function updateTopicAction(
 }
 
 export async function deleteTopicAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
     await deleteTopic(id);

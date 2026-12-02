@@ -20,7 +20,7 @@ import {
   problemTopics,
   problemAgeCategories,
 } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { cn, formatCount } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "./_components/page-header";
@@ -53,7 +53,7 @@ const ActivityChart = dynamic(
  *   4. Yosh toifalari qamrovi + So'nggi qo'shilganlar.
  */
 export default async function AdminDashboard() {
-  await requireAdmin();
+  await requireRole("teacher");
 
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();

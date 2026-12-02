@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   createSource,
   updateSource,
@@ -29,7 +29,7 @@ const idSchema = z.string().uuid();
 export type ActionResult = { success: true } | { error: string };
 
 export async function createSourceAction(raw: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -48,7 +48,7 @@ export async function updateSourceAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
@@ -68,7 +68,7 @@ export async function updateSourceAction(
 }
 
 export async function deleteSourceAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
     await deleteSource(id);

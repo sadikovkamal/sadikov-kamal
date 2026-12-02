@@ -1,7 +1,7 @@
 import JSZip from "jszip";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
-// Route uses cookies() via requireAdmin and must never be statically
+// Route uses cookies() via requireRole("teacher") and must never be statically
 // prerendered. Force the Node.js runtime because JSZip uses Buffer.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export const runtime = "nodejs";
  * `/admin/sources`, `/admin/age-categories`, `/admin/topics`.
  */
 export async function GET() {
-  await requireAdmin();
+  await requireRole("teacher");
 
   const zip = new JSZip();
 

@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   listSourcesWithCounts,
   listTopicsForSource,
@@ -31,7 +31,7 @@ export default async function SourceTopicsPage({
   params: Promise<{ code: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireAdmin();
+  await requireRole("teacher");
   const { code } = await params;
   const sp = await searchParams;
 

@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { type PrintProblem } from "@/lib/print/types";
 import { getProblemsForPrint } from "@/lib/problems/queries";
 
@@ -47,7 +47,7 @@ export async function loadProblemsForPrintAction(
   | { ok: true; problems: PrintProblem[] }
   | { ok: false; error: string }
 > {
-  await requireAdmin();
+  await requireRole("teacher");
 
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success) {

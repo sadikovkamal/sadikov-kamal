@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { listAgeCategoriesWithCounts } from "@/lib/taxonomy/queries";
 import { AgeCategoriesList } from "./age-categories-list";
 import { PageHeader } from "../_components/page-header";
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AgeCategoriesPage() {
-  await requireAdmin();
+  await requireRole("teacher");
   const categories = await listAgeCategoriesWithCounts();
 
   return (

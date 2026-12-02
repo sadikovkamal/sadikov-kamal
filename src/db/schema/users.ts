@@ -3,20 +3,27 @@ import {
   uuid,
   text,
   timestamp,
-  pgEnum,
+  boolean,
+  bigint,
   index,
 } from "drizzle-orm/pg-core";
-
-export const userRoleEnum = pgEnum("user_role", ["super_admin", "admin"]);
 
 export const users = pgTable(
   "users",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    /** Always stored lowercase — login and create normalise before use. */
     email: text("email").notNull().unique(),
     passwordHash: text("password_hash").notNull(),
     fullName: text("full_name").notNull(),
-    role: userRoleEnum("role").notNull().default("admin"),
+    /** Manages teachers. One account may be both admin and teacher. */
+    isAdmin: boolean("is_admin").notNull().default(false),
+    /** Owns a problem bank + taxonomy (see `problems.created_by`, `*.owner_id`). */
+    isTeacher: boolean("is_teacher").notNull().default(false),
+    /** Telegram user id (fits in 52 bits, so a JS number is safe). */
+    telegramId: bigint("telegram_id", { mode: "number" }).unique(),
+    /** Set = blocked: treated as logged out and can't log in. */
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight, Download, Sparkles } from "lucide-react";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { ProblemForm } from "@/components/problem-form";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewProblemPage() {
-  await requireAdmin();
+  await requireRole("teacher");
   const [
     topicsAvailable,
     sourcesAvailable,

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SidebarNav } from "./sidebar-nav";
+import { SidebarNav, type NavRoles } from "./sidebar-nav";
 import { SidebarToggle } from "./sidebar-toggle";
 
 const COOKIE_NAME = "sidebar:collapsed";
@@ -15,12 +15,14 @@ interface SidebarShellProps {
   user: { fullName: string; email: string; initials: string };
   /** Server action — invoked by form submit; ignores FormData. */
   logoutAction: () => void | Promise<void>;
+  roles: NavRoles;
 }
 
 export function SidebarShell({
   initialCollapsed,
   user,
   logoutAction,
+  roles,
 }: SidebarShellProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
 
@@ -91,7 +93,7 @@ export function SidebarShell({
         </div>
       )}
 
-      <SidebarNav collapsed={collapsed} />
+      <SidebarNav collapsed={collapsed} roles={roles} />
 
       {/* Account block */}
       <div

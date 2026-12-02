@@ -118,7 +118,8 @@ export async function loginAction(
     ? await bcrypt.compare(password, user.passwordHash)
     : await bcrypt.compare(password, getDummyHash());
 
-  if (!user || !passwordOk) {
+  // A blocked account gets the same generic message as a wrong password.
+  if (!user || !passwordOk || user.disabledAt) {
     return { error: "Email yoki parol noto'g'ri" };
   }
 

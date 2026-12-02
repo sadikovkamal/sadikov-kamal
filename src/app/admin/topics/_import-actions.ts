@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import {
   parseTopicsXlsx,
   validateTopicsBundle,
@@ -33,7 +33,7 @@ export type ExecuteResult = ExecuteSuccess | { error: string };
 export async function previewTopicsImportAction(
   formData: FormData
 ): Promise<PreviewResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return { error: "Fayl yuklanmadi" };
@@ -58,7 +58,7 @@ export async function previewTopicsImportAction(
 export async function executeTopicsImportAction(
   formData: FormData
 ): Promise<ExecuteResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return { error: "Fayl yuklanmadi" };

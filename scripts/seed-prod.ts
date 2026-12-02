@@ -65,7 +65,8 @@ async function main() {
     email,
     passwordHash,
     fullName: name,
-    role: "super_admin",
+    isAdmin: true,
+    isTeacher: true,
   });
   console.log(`[seed-prod] admin user created: ${email}`);
 

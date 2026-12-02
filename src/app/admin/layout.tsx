@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { requireAdmin } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import { logoutAction } from "./_actions/logout";
 import { SidebarShell } from "./sidebar-shell";
 
@@ -10,7 +11,11 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await requireAdmin();
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  // Pages under /admin check their own role (requireRole / scope); the
+  // shell only needs *some* panel role.
+  if (!user.isAdmin && !user.isTeacher) redirect("/");
   const initials = initialsOf(user.fullName);
   const cookieStore = await cookies();
   const initialCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
@@ -21,6 +26,7 @@ export default async function AdminLayout({
         initialCollapsed={initialCollapsed}
         user={{ fullName: user.fullName, email: user.email, initials }}
         logoutAction={logoutAction}
+        roles={{ admin: user.isAdmin, teacher: user.isTeacher }}
       />
 
       {/* Content area — fills remaining width, internal max-width per page. */}

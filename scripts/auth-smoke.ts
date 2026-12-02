@@ -1,6 +1,8 @@
-// One-shot smoke test for the Phase 2 auth pipeline.
-// Verifies: bcrypt compare against seeded admin, createSession,
-// validateSessionToken, invalidateSession.
+// Smoke test for the auth pipeline + Phase 1 role flags.
+// Creates a throwaway teacher, verifies bcrypt, createSession,
+// validateSessionToken, invalidateSession, and that a blocked
+// (`disabled_at`) account's session no longer validates. Cleans up in
+// `finally`, so it doesn't depend on a seeded admin.
 //
 // Run: npx tsx scripts/auth-smoke.ts
 
@@ -16,54 +18,67 @@ import {
   invalidateSession,
 } from "../src/lib/auth/sessions";
 
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
 async function main() {
-  const email = "admin@example.com";
-  const password = "ChangeMe123!";
+  const email = `auth-smoke-${Date.now()}@example.test`;
+  const password = "auth-smoke-password-123";
+  const [user] = await db
+    .insert(users)
+    .values({
+      email,
+      passwordHash: await bcrypt.hash(password, 12),
+      fullName: "Auth Smoke",
+      isTeacher: true,
+    })
+    .returning();
+  assert(user, "insert returned no row");
 
-  // 1. Lookup admin
-  const admin = await db.query.users.findFirst({
-    where: eq(users.email, email),
-  });
-  if (!admin) throw new Error(`No admin row for ${email}`);
-  console.log(`[1] admin row: ${admin.id} (${admin.role})`);
+  try {
+    // 1. New accounts default to no admin flag.
+    assert(user.isTeacher && !user.isAdmin, "role flags not as inserted");
+    assert(user.disabledAt === null, "new user must not be disabled");
+    console.log(`[1] user row: ${user.id} (teacher=${user.isTeacher}, admin=${user.isAdmin})`);
 
-  // 2. Verify bcrypt compare against seed password
-  const ok = await bcrypt.compare(password, admin.passwordHash);
-  if (!ok) throw new Error(`bcrypt.compare failed`);
-  console.log(`[2] bcrypt.compare ok`);
+    // 2/3. bcrypt
+    assert(await bcrypt.compare(password, user.passwordHash), "bcrypt.compare failed");
+    assert(!(await bcrypt.compare("wrong-password", user.passwordHash)), "bcrypt accepted wrong password");
+    console.log(`[2] bcrypt ok, wrong password rejected`);
 
-  // 3. Wrong password must fail
-  const wrong = await bcrypt.compare("not-the-right-password", admin.passwordHash);
-  if (wrong) throw new Error(`bcrypt accepted wrong password`);
-  console.log(`[3] wrong password rejected`);
+    // 4/5. createSession + validate
+    const { token } = await createSession(user.id);
+    const valid = await validateSessionToken(token);
+    assert(valid?.user.id === user.id, "validateSessionToken failed for fresh token");
+    console.log(`[3] session validate ok`);
 
-  // 4. createSession inserts a sessions row
-  const { token, expiresAt } = await createSession(admin.id);
-  console.log(`[4] created session, token len=${token.length}, expires=${expiresAt.toISOString()}`);
+    // 6. Blocked account: session stops validating.
+    await db.update(users).set({ disabledAt: new Date() }).where(eq(users.id, user.id));
+    assert((await validateSessionToken(token)) === null, "disabled user's session still valid");
+    await db.update(users).set({ disabledAt: null }).where(eq(users.id, user.id));
+    assert((await validateSessionToken(token)) !== null, "re-enabled user's session should validate");
+    console.log(`[4] disabled_at blocks session, re-enable restores it`);
 
-  // 5. validateSessionToken returns the user
-  const valid = await validateSessionToken(token);
-  if (!valid) throw new Error(`validateSessionToken returned null for fresh token`);
-  if (valid.user.id !== admin.id) throw new Error(`mismatched user id from validate`);
-  console.log(`[5] validate ok, user.fullName=${valid.user.fullName}`);
+    // 7. invalidate
+    await invalidateSession(token);
+    assert((await validateSessionToken(token)) === null, "session still valid after invalidate");
+    console.log(`[5] invalidate ok`);
 
-  // 6. invalidateSession deletes the row
-  await invalidateSession(token);
-  const afterInvalidate = await validateSessionToken(token);
-  if (afterInvalidate !== null) throw new Error(`session still valid after invalidate`);
-  console.log(`[6] invalidate ok`);
+    // 8. garbage
+    assert((await validateSessionToken("definitely-not-a-real-token-aaaa")) === null, "bogus token validated");
+    console.log(`[6] bogus token rejected`);
 
-  // 7. validate of garbage returns null
-  const fakeValidate = await validateSessionToken("definitely-not-a-real-token-aaaa");
-  if (fakeValidate !== null) throw new Error(`bogus token validated`);
-  console.log(`[7] bogus token rejected`);
-
-  // 8. confirm sessions table is empty for this user
-  const remaining = await db
-    .select()
-    .from(sessions)
-    .where(eq(sessions.userId, admin.id));
-  console.log(`[8] sessions for admin: ${remaining.length}`);
+    // 9. telegram_id unique
+    const tg = 900_000_000_000 + Math.floor(Math.random() * 1000);
+    await db.update(users).set({ telegramId: tg }).where(eq(users.id, user.id));
+    const reread = await db.query.users.findFirst({ where: eq(users.id, user.id) });
+    assert(reread?.telegramId === tg, `telegram_id roundtrip failed (${reread?.telegramId})`);
+    console.log(`[7] telegram_id bigint roundtrip ok`);
+  } finally {
+    await db.delete(sessions).where(eq(sessions.userId, user.id));
+    await db.delete(users).where(eq(users.id, user.id));
+  }
 
   console.log(`\nAuth smoke test: PASSED`);
   process.exit(0);

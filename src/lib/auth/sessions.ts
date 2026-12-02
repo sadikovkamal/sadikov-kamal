@@ -25,7 +25,8 @@ export async function createSession(userId: string): Promise<{
 
 /**
  * Look up a session by the raw token from a cookie.
- * Returns null if the session is missing, expired, or the user is gone.
+ * Returns null if the session is missing, expired, or the user is gone
+ * or blocked (`disabled_at` set).
  *
  * Side effects:
  * - Deletes the session if it's expired (lazy cleanup)
@@ -47,6 +48,10 @@ export async function validateSessionToken(
   if (!row) return null;
 
   const { session, user } = row;
+
+  // Blocked account: treated as logged out (its sessions are also
+  // deleted when it's blocked, this covers any that slipped through).
+  if (user.disabledAt) return null;
 
   // Expired?
   if (session.expiresAt.getTime() < Date.now()) {

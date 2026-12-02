@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { SourcesExplorer } from "./sources-explorer";
 import { PageHeader } from "../_components/page-header";
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SourcesPage() {
-  await requireAdmin();
+  await requireRole("teacher");
   const sources = await listSourcesWithCounts();
 
   return (

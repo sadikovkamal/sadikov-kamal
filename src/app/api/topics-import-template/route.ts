@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 // Generated on every request so the template stays in sync with the
 // import contract; the file is tiny so caching isn't worth the staleness
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
  * and a child under an existing parent code; admins replace them.
  */
 export async function GET() {
-  await requireAdmin();
+  await requireRole("teacher");
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Mavzular");

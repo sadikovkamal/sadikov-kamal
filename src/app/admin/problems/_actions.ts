@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { problems } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { deleteFile } from "@/lib/storage/r2";
 import {
   createProblemTx,
@@ -125,7 +125,7 @@ async function cleanupOrphans(keys: string[]) {
 export async function createProblemAction(
   raw: unknown
 ): Promise<ProblemActionResult> {
-  const user = await requireAdmin();
+  const user = await requireRole("teacher");
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -149,7 +149,7 @@ export async function updateProblemAction(
   code: string,
   raw: unknown
 ): Promise<ProblemActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
@@ -178,7 +178,7 @@ export async function updateProblemAction(
 export async function deleteProblemAction(
   code: string
 ): Promise<ProblemActionResult> {
-  await requireAdmin();
+  await requireRole("teacher");
   if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
 
   const id = await resolveProblemIdByCode(code);
@@ -215,7 +215,7 @@ const bulkDeleteSchema = z
 export async function bulkDeleteProblemsAction(
   ids: string[],
 ): Promise<{ error: string } | { deletedIds: string[] }> {
-  await requireAdmin();
+  await requireRole("teacher");
   const parsed = bulkDeleteSchema.safeParse(ids);
   if (!parsed.success) {
     return {
@@ -275,7 +275,7 @@ const bulkUpdateSchema = z
   );
 
 export async function bulkUpdateProblemsAction(input: unknown) {
-  await requireAdmin();
+  await requireRole("teacher");
   const parsed = bulkUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return {

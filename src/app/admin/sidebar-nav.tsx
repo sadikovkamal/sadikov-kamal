@@ -10,6 +10,7 @@ import {
   FolderTree,
   FilePlus,
   Wrench,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,22 +23,32 @@ interface NavItem {
   prefix?: boolean;
 }
 
+export interface NavRoles {
+  admin: boolean;
+  teacher: boolean;
+}
+
 interface NavSection {
   label?: string;
+  /** Which role sees the section. An admin+teacher account sees both. */
+  role: keyof NavRoles;
   items: NavItem[];
 }
 
 const SECTIONS: NavSection[] = [
   {
+    role: "teacher",
     items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
+    role: "teacher",
     label: "Kontent",
     items: [
       { href: "/admin/problems", label: "Masalalar", icon: BookOpen, prefix: true },
     ],
   },
   {
+    role: "teacher",
     label: "Taksonomiya",
     items: [
       { href: "/admin/problems/new", label: "Masala yaratish", icon: FilePlus },
@@ -50,6 +61,13 @@ const SECTIONS: NavSection[] = [
         icon: GraduationCap,
         prefix: true,
       },
+    ],
+  },
+  {
+    role: "admin",
+    label: "Boshqaruv",
+    items: [
+      { href: "/admin/teachers", label: "O'qituvchilar", icon: Users, prefix: true },
     ],
   },
 ];
@@ -76,8 +94,15 @@ function isActive(pathname: string, item: NavItem): boolean {
   return !longerMatch;
 }
 
-export function SidebarNav({ collapsed = false }: { collapsed?: boolean }) {
+export function SidebarNav({
+  collapsed = false,
+  roles,
+}: {
+  collapsed?: boolean;
+  roles: NavRoles;
+}) {
   const pathname = usePathname();
+  const sections = SECTIONS.filter((s) => roles[s.role]);
 
   return (
     <nav
@@ -86,7 +111,7 @@ export function SidebarNav({ collapsed = false }: { collapsed?: boolean }) {
         collapsed ? "gap-2 px-1.5" : "gap-4 px-2"
       )}
     >
-      {SECTIONS.map((section, i) => (
+      {sections.map((section, i) => (
         <div key={i} className="space-y-0.5">
           {section.label && !collapsed && (
             <p className="px-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-medium">

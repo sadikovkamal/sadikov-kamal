@@ -21,7 +21,8 @@ async function seed() {
       email: adminEmail,
       passwordHash,
       fullName: adminName,
-      role: "super_admin",
+      isAdmin: true,
+      isTeacher: true,
     })
     .onConflictDoNothing({ target: users.email });
 
