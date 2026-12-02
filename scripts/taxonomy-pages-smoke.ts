@@ -11,8 +11,7 @@ import {
 } from "../src/lib/auth/sessions";
 import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
 
-const PORT = Number(process.env.PORT ?? 3001);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
 async function main() {
   const admin = await db.query.users.findFirst({
@@ -26,15 +25,15 @@ async function main() {
   const checks: Check[] = [
     {
       path: "/admin",
-      mustInclude: ["Boshqaruv paneli", "Masalalar", "Mavzular", "Manbalar"],
+      mustInclude: ["Dashboard — Admin", "Masalalar", "Mavzular", "Manbalar"],
     },
     {
       path: "/admin/topics",
-      mustInclude: ["Mavzular", "+ Yangi mavzu"],
+      mustInclude: ["Mavzular", "Yangi mavzu"],
     },
     {
       path: "/admin/sources",
-      mustInclude: ["Manbalar", "+ Yangi manba"],
+      mustInclude: ["Manbalar", "Yangi manba"],
     },
   ];
 

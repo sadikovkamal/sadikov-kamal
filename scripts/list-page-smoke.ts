@@ -18,8 +18,7 @@ import {
 import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
 import { createProblemTx } from "../src/lib/problems/mutations";
 
-const PORT = Number(process.env.PORT ?? 3001);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
 async function main() {
   const admin = (await db.query.users.findMany()).find(
