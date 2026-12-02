@@ -4,14 +4,13 @@
 //   - 401 with wrong bearer token
 //   - 200 with the right bearer token
 //
-// Driven against the live dev server at $PORT (default 3001). The dev
+// Driven against the live dev server at $SMOKE_BASE_URL (default http://localhost:3001). The dev
 // process inherits CRON_SECRET from .env.local; if you don't have one
 // set, this smoke gracefully reports the 503 instead of failing.
 
 import "../src/db/load-env";
 
-const PORT = Number(process.env.PORT ?? 3001);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
 const ROUTES = [
   "/api/cron/cleanup-sessions",

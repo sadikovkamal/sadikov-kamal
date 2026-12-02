@@ -35,7 +35,9 @@ function createDb(connectionString: string | undefined): Db {
  * `next dev`) one process-wide client is reused.
  */
 const perRequest = new WeakMap<object, Db>();
-let processDb: Db | undefined;
+// On globalThis, not module scope: `next dev` re-evaluates this module per
+// bundle layer and on HMR, and each copy would open (and leak) a socket.
+const processCache = globalThis as { __processDb?: Db };
 
 function currentDb(): Db {
   let cf: ReturnType<typeof getCloudflareContext> | undefined;
@@ -44,7 +46,9 @@ function currentDb(): Db {
   } catch {
     // Not running inside a Worker request.
   }
-  if (!cf) return (processDb ??= createDb(process.env.DATABASE_URL));
+  if (!cf) {
+    return (processCache.__processDb ??= createDb(process.env.DATABASE_URL));
+  }
 
   const ctx = cf.ctx as object;
   let db = perRequest.get(ctx);

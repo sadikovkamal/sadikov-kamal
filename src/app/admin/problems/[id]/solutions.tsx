@@ -19,6 +19,7 @@ import {
   reorderSolutionsAction,
   type SolutionActionResult,
 } from "../_solution-actions";
+import { isReadOnlyError, READ_ONLY_MESSAGE } from "@/lib/auth/read-only";
 
 // Same lazy, client-only load as the problem form (MathLive/TipTap).
 const ProblemBodyEditor = dynamic(
@@ -212,7 +213,13 @@ function SolutionEditorDialog({
         if (res?.error) setError(res.error);
         else onClose();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Saqlab bo'lmadi");
+        setError(
+          isReadOnlyError(e)
+            ? READ_ONLY_MESSAGE
+            : e instanceof Error
+              ? e.message
+              : "Saqlab bo'lmadi"
+        );
       }
     });
   }

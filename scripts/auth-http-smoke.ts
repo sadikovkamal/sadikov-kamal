@@ -1,7 +1,7 @@
 // HTTP-level e2e: creates a real session row, then hits /admin with the
 // cookie set to the raw token and expects "Welcome, Admin" in the HTML.
 //
-// Requires: `npm run dev` already running on $PORT (default 3001).
+// Requires: `npm run dev` already at $SMOKE_BASE_URL (default http://localhost:3001).
 //
 // Run: npx tsx scripts/auth-http-smoke.ts
 
@@ -16,8 +16,7 @@ import {
 } from "../src/lib/auth/sessions";
 import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
 
-const PORT = Number(process.env.PORT ?? 3001);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
 async function main() {
   const admin = await db.query.users.findFirst({
@@ -53,15 +52,15 @@ async function main() {
       if (r.status !== 200) {
         throw new Error(`/admin with cookie: expected 200, got ${r.status}\n${body.slice(0, 800)}`);
       }
-      // Phase 9 replaced the placeholder dashboard with a real one. The
-      // heading is "Boshqaruv paneli" (Uzbek for "Dashboard").
-      if (!/Boshqaruv paneli/.test(body)) {
+      // The dashboard heading is "Dashboard" (page title "Dashboard — Admin").
+      if (!body.includes("Dashboard — Admin")) {
         throw new Error(`/admin response missing dashboard heading\n--- BEGIN BODY (${body.length} chars) ---\n${body.slice(0, 1000)}\n--- END BODY ---`);
       }
-      if (!body.includes("Sign out")) {
-        throw new Error(`/admin response does not contain Sign out button`);
+      // Sidebar logout button (aria-label / title "Chiqish").
+      if (!body.includes("Chiqish")) {
+        throw new Error(`/admin response does not contain the Chiqish (logout) button`);
       }
-      console.log(`[3] /admin with cookie -> 200 OK, contains dashboard heading + Sign out`);
+      console.log(`[3] /admin with cookie -> 200 OK, contains dashboard heading + Chiqish`);
     }
 
     // /login with cookie -> redirect to /admin (already logged in)

@@ -46,10 +46,19 @@ async function main() {
   assert(admin, "admin user missing");
   void users;
 
-  // Pick one of each taxonomy at random from the seed.
-  const [oneSource] = await db.select({ code: sources.code }).from(sources).where(eq(sources.ownerId, admin.id)).limit(1);
+  // Pick one of each taxonomy from the seed. Sources and topics must be
+  // leaves (internal): the validator rejects parent groups.
+  const leaf = (rows: { id: string; code: string; parentId: string | null }[]) => {
+    const parents = new Set(rows.map((r) => r.parentId));
+    return rows.filter((r) => !parents.has(r.id)).sort((x, y) => x.code.localeCompare(y.code))[0];
+  };
+  const oneSource = leaf(
+    await db.select({ id: sources.id, code: sources.code, parentId: sources.parentId }).from(sources).where(eq(sources.ownerId, admin.id))
+  );
   const [oneAge] = await db.select({ code: ageCategories.code }).from(ageCategories).where(eq(ageCategories.ownerId, admin.id)).limit(1);
-  const [oneTopic] = await db.select({ code: topics.code }).from(topics).where(eq(topics.ownerId, admin.id)).limit(1);
+  const oneTopic = leaf(
+    await db.select({ id: topics.id, code: topics.code, parentId: topics.parentId }).from(topics).where(eq(topics.ownerId, admin.id))
+  );
   assert(oneSource && oneAge && oneTopic, "seed missing — run pnpm db:seed");
 
   const S = oneSource.code;

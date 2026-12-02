@@ -17,8 +17,7 @@ import {
   deleteProblemTx,
 } from "../src/lib/problems/mutations";
 
-const PORT = Number(process.env.PORT ?? 3001);
-const BASE = `http://localhost:${PORT}`;
+const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
 async function main() {
   const admin = await db.query.users.findFirst({
@@ -95,17 +94,27 @@ async function main() {
       console.log(`[2] /admin/problems/${createdCode}/edit -> 200 OK`);
     }
 
-    // /admin/problems/[code] for unknown code -> 404. P9999999 is a
-    // valid shape but will not exist in any reasonable test DB.
+    // /admin/problems/[code] for unknown code -> not found. P9999999 is a
+    // valid shape but will not exist in any reasonable test DB. The route
+    // has a loading.tsx, so the response starts streaming (200) before the
+    // page calls notFound(); Next then can't send 404 and instead streams
+    // the not-found UI plus <meta name="robots" content="noindex">
+    // (Next 16 docs: guides/streaming.md, "Status codes"). Accept a real
+    // 404, or a 200 that carries both of those.
     {
       const r = await fetch(`${BASE}/admin/problems/P9999999`, {
         headers: { cookie },
         redirect: "manual",
       });
-      if (r.status !== 404) {
-        throw new Error(`unknown code: expected 404, got ${r.status}`);
+      const body = await r.text();
+      const notFoundUi =
+        body.includes("Sahifa topilmadi") && /name="robots" content="noindex"/.test(body);
+      if (r.status !== 404 && !(r.status === 200 && notFoundUi)) {
+        throw new Error(
+          `unknown code: expected 404 or streamed not-found UI, got ${r.status} (notFoundUi=${notFoundUi})`
+        );
       }
-      console.log(`[3] unknown problem code -> 404`);
+      console.log(`[3] unknown problem code -> ${r.status} with not-found UI`);
     }
   } catch (e) {
     failed = e instanceof Error ? e : new Error(String(e));
