@@ -26,6 +26,7 @@ PLAIN=(
   "taxonomy-pages-smoke.ts"
   "cron-smoke.ts"
   "telegram-smoke.ts"
+  "check-answer-smoke.ts"
 )
 
 SERVER_ONLY=(
@@ -41,6 +42,7 @@ SERVER_ONLY=(
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
   "teachers-smoke.ts"
+  "tests-smoke.ts"
   "print-smoke.ts"
   "print-omml-coverage.ts"
 )
