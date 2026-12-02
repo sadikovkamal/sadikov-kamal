@@ -45,6 +45,7 @@ SERVER_ONLY=(
   "teachers-smoke.ts"
   "tests-smoke.ts"
   "students-smoke.ts"
+  "courses-smoke.ts"
   "print-smoke.ts"
   "print-omml-coverage.ts"
 )

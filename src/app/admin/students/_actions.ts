@@ -21,6 +21,8 @@ const nameSchema = studentInputSchema.shape.fullName;
 const inviteSchema = z.object({
   days: z.coerce.number().int().min(1, "Kamida 1 kun").max(90, "Ko'pi bilan 90 kun"),
   maxUses: z.coerce.number().int().min(1, "Kamida 1 marta").max(500, "Ko'pi bilan 500 marta"),
+  // Course invite (Phase 5.3.3): redeeming also enrolls in this course.
+  courseId: z.string().uuid().optional(),
 });
 
 export type ActionResult = { error: string } | { success: true };
@@ -76,6 +78,7 @@ export async function removeStudentAction(studentId: string): Promise<ActionResu
     return { error: friendly(e, "O'quvchini chiqarib bo'lmadi") };
   }
   revalidatePath("/admin/students");
+  revalidatePath("/admin/courses", "layout");
   return { success: true };
 }
 
@@ -86,8 +89,13 @@ export async function createInviteAction(raw: unknown): Promise<ActionResult> {
     return { error: parsed.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
   }
   if (!inviteUrl("x")) return { error: "TELEGRAM_BOT_USERNAME sozlanmagan" };
-  await createInvite(ownerId, parsed.data);
+  try {
+    await createInvite(ownerId, parsed.data);
+  } catch (e) {
+    return { error: friendly(e, "Havolani yaratib bo'lmadi") };
+  }
   revalidatePath("/admin/students");
+  revalidatePath("/admin/courses", "layout");
   return { success: true };
 }
 
@@ -100,5 +108,6 @@ export async function revokeInviteAction(id: string): Promise<ActionResult> {
     return { error: friendly(e, "Havolani bekor qilib bo'lmadi") };
   }
   revalidatePath("/admin/students");
+  revalidatePath("/admin/courses", "layout");
   return { success: true };
 }

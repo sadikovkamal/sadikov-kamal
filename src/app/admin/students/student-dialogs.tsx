@@ -155,7 +155,8 @@ function StudentDialog({
   );
 }
 
-export function CreateInviteButton() {
+/** Group invite, or a course invite when `courseId` is given. */
+export function CreateInviteButton({ courseId }: { courseId?: string }) {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState("7");
   const [maxUses, setMaxUses] = useState("30");
@@ -171,14 +172,14 @@ export function CreateInviteButton() {
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Taklif havolasi</DialogTitle>
+              <DialogTitle>{courseId ? "Kursga taklif havolasi" : "Taklif havolasi"}</DialogTitle>
             </DialogHeader>
             <form
               id="invite-form"
               className="grid grid-cols-2 gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(() => createInviteAction({ days, maxUses }), () => setOpen(false));
+                run(() => createInviteAction({ days, maxUses, courseId }), () => setOpen(false));
               }}
             >
               <div className="space-y-1">

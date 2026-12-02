@@ -2,9 +2,17 @@ import "server-only";
 
 import { randomBytes } from "crypto";
 import { z } from "zod";
-import { and, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { invites, students, teacherStudents, users } from "@/db/schema";
+import {
+  courseEnrollments,
+  courses,
+  invites,
+  students,
+  teacherStudents,
+  users,
+} from "@/db/schema";
+import { upsertEnrollment } from "@/lib/courses/mutations";
 
 /** Add / rename form (web panel and Mini App). */
 export const studentInputSchema = z.object({
@@ -101,20 +109,38 @@ export async function renameStudent(
   if (rows.length === 0) throw new Error("O'quvchi topilmadi");
 }
 
-/** Remove from the group. The link row stays (removed_at) for history. */
+/**
+ * Remove from the group and from the teacher's courses. The rows stay
+ * (removed_at) for history.
+ */
 export async function removeStudent(ownerId: string, studentId: string): Promise<void> {
-  const rows = await db
-    .update(teacherStudents)
-    .set({ removedAt: new Date(), updatedAt: new Date() })
-    .where(
-      and(
-        eq(teacherStudents.teacherId, ownerId),
-        eq(teacherStudents.studentId, studentId),
-        isNull(teacherStudents.removedAt)
+  await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(teacherStudents)
+      .set({ removedAt: new Date(), updatedAt: new Date() })
+      .where(
+        and(
+          eq(teacherStudents.teacherId, ownerId),
+          eq(teacherStudents.studentId, studentId),
+          isNull(teacherStudents.removedAt)
+        )
       )
-    )
-    .returning({ studentId: teacherStudents.studentId });
-  if (rows.length === 0) throw new Error("O'quvchi topilmadi");
+      .returning({ studentId: teacherStudents.studentId });
+    if (rows.length === 0) throw new Error("O'quvchi topilmadi");
+    await tx
+      .update(courseEnrollments)
+      .set({ removedAt: new Date() })
+      .where(
+        and(
+          eq(courseEnrollments.studentId, studentId),
+          isNull(courseEnrollments.removedAt),
+          inArray(
+            courseEnrollments.courseId,
+            tx.select({ id: courses.id }).from(courses).where(eq(courses.ownerId, ownerId))
+          )
+        )
+      );
+  });
 }
 
 /** Webhook /start or Mini App with write access: the bot can reach them. */
@@ -134,14 +160,23 @@ export async function markBotStarted(telegramId: number): Promise<void> {
 /** start_param allows [A-Za-z0-9_-]{1,64}; 16 random bytes → 22 chars. */
 export const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
+/** Group invite, or a course invite when `courseId` (the owner's) is given. */
 export async function createInvite(
   ownerId: string,
-  input: { days: number; maxUses: number }
+  input: { days: number; maxUses: number; courseId?: string }
 ): Promise<string> {
+  if (input.courseId) {
+    const [own] = await db
+      .select({ id: courses.id })
+      .from(courses)
+      .where(and(eq(courses.id, input.courseId), eq(courses.ownerId, ownerId)));
+    if (!own) throw new Error("Kurs topilmadi");
+  }
   const token = randomBytes(16).toString("base64url");
   await db.insert(invites).values({
     token,
     teacherId: ownerId,
+    courseId: input.courseId ?? null,
     expiresAt: new Date(Date.now() + input.days * 24 * 60 * 60 * 1000),
     maxUses: input.maxUses,
   });
@@ -201,7 +236,24 @@ export async function redeemInvite(
       )
     )
     .limit(1);
-  if (existing) return joinedAs(existing.studentId, false);
+  // A course invite still has work to do for a group member not yet in
+  // that course: it goes through the claim below (and uses one use).
+  const done =
+    existing &&
+    (!invite.courseId ||
+      (
+        await db
+          .select({ id: courseEnrollments.studentId })
+          .from(courseEnrollments)
+          .where(
+            and(
+              eq(courseEnrollments.courseId, invite.courseId),
+              eq(courseEnrollments.studentId, existing.studentId),
+              isNull(courseEnrollments.removedAt)
+            )
+          )
+      ).length > 0);
+  if (existing && done) return joinedAs(existing.studentId, false);
 
   const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 100);
   try {
@@ -228,6 +280,7 @@ export async function redeemInvite(
           // Re-join after removal keeps the teacher's earlier name for them.
           set: { removedAt: null, updatedAt: new Date() },
         });
+      if (invite.courseId) await upsertEnrollment(tx, invite.courseId, id);
       return id;
     });
     return joinedAs(studentId, true);

@@ -32,8 +32,8 @@ export async function listStudents(ownerId: string): Promise<StudentRow[]> {
     .orderBy(asc(teacherStudents.fullName));
 }
 
-/** Invites that can still be used. */
-export async function listActiveInvites(ownerId: string) {
+/** Invites that can still be used (group ones, or one course's). */
+export async function listActiveInvites(ownerId: string, courseId: string | null = null) {
   return db
     .select({
       id: invites.id,
@@ -46,6 +46,8 @@ export async function listActiveInvites(ownerId: string) {
     .where(
       and(
         eq(invites.teacherId, ownerId),
+        // Group invites on /admin/students, a course's own on its page.
+        courseId ? eq(invites.courseId, courseId) : isNull(invites.courseId),
         isNull(invites.revokedAt),
         gt(invites.expiresAt, new Date()),
         lt(invites.useCount, invites.maxUses)
