@@ -5,6 +5,8 @@
 //   - test answers graded with checkAnswer; max_attempts; due_at
 //   - solution visibility modes
 //   - answered test options can't be deleted; steps with submissions hide
+//   - problem photos (stubbed R2 binding): byte sniffing, <= 5, size cap,
+//     pending/returned/graded flow, image route authz, Baholarim
 // Throwaway rows are deleted in `finally`.
 //
 // Run: NODE_OPTIONS=--conditions=react-server npx tsx scripts/student-app-smoke.ts
@@ -47,9 +49,37 @@ import { GET as coursesRoute } from "../src/app/api/tg/student/courses/route";
 import { GET as courseRoute } from "../src/app/api/tg/student/courses/[id]/route";
 import { GET as stepRoute } from "../src/app/api/tg/student/steps/[id]/route";
 import { POST as answerRoute } from "../src/app/api/tg/student/steps/[id]/answer/route";
+import { POST as submitRoute } from "../src/app/api/tg/student/steps/[id]/submit/route";
+import { GET as gradesRoute } from "../src/app/api/tg/student/grades/route";
+import { GET as fileRoute } from "../src/app/api/files/submissions/[id]/route";
+import { createSolutionTx } from "../src/lib/problems/solutions";
 
 const TOKEN = "123456:FAKE-student-app-smoke-token";
 process.env.TELEGRAM_BOT_TOKEN = TOKEN;
+
+// In-memory stand-in for the SUBMISSIONS R2 binding, exposed the way the
+// Worker does (getCloudflareContext reads this global).
+const bucket = new Map<string, Uint8Array>();
+(globalThis as Record<symbol, unknown>)[Symbol.for("__cloudflare-context__")] = {
+  cf: undefined,
+  ctx: { waitUntil() {} },
+  env: {
+    SUBMISSIONS: {
+      async put(key: string, value: Uint8Array) {
+        bucket.set(key, value);
+      },
+      async get(key: string) {
+        const v = bucket.get(key);
+        return v ? { body: new Response(v as BlobPart).body } : null;
+      },
+      async delete(keys: string | string[]) {
+        for (const k of [keys].flat()) bucket.delete(k);
+      },
+    },
+  },
+};
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 4, 5, 6]);
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
@@ -277,6 +307,88 @@ async function main() {
     assert((await call(stepRoute, s1, sClosed!)).status === 404, "hidden step → 404");
     await db.update(courseSteps).set({ hiddenAt: null }).where(eq(courseSteps.id, sClosed!));
     console.log("[5] answered options kept; steps with submissions hidden");
+
+    // ---- [6] problem photos: validation, pending, returned → extra attempt ------
+    await updateCourse(A, C, { maxAttempts: 1, solutionVisibility: "after_graded" });
+    await createSolutionTx(problemId, "Yechim: $x = 2$", A);
+    const form = (...files: Uint8Array[]) => {
+      const f = new FormData();
+      for (const b of files) f.append("images", new Blob([b as BlobPart]), "x.jpg");
+      return f;
+    };
+    const send = (tgId: number, ...files: Uint8Array[]) => call(submitRoute, tgId, sProblem!, { body: form(...files) });
+    const before = bucket.size;
+    const notImage = await send(s1, PNG, new TextEncoder().encode("<svg onload=alert(1)>"));
+    assert(notImage.status === 400 && /Faqat rasm/.test(notImage.body.error), "non-image bytes rejected");
+    assert((await send(s1, PNG, PNG, PNG, PNG, PNG, PNG)).status === 400, "6 images rejected");
+    assert((await send(s1)).status === 400, "no image rejected");
+    assert((await send(s1, new Uint8Array(2 * 1024 * 1024 + 1).fill(0xff))).status === 400, "> 2 MB rejected");
+    assert(bucket.size === before, "rejected uploads store nothing");
+    assert((await send(s3, PNG)).status === 404, "not enrolled can't submit");
+    const ok = await send(s1, PNG, JPEG);
+    assert(ok.status === 200 && ok.body.submissionId, "2 photos accepted");
+    assert(bucket.size === before + 2, "both photos in the private bucket");
+    const pending = await send(s1, JPEG);
+    assert(pending.status === 409 && pending.body.error === "Yechimingiz tekshirilmoqda", "one pending solution at a time");
+    let pv = (await call(stepRoute, s1, sProblem!)).body;
+    assert(pv.submissions.length === 1 && pv.submissions[0].status === "submitted", "status submitted");
+    assert(pv.submissions[0].images.length === 2 && pv.solutions === null, "2 images; solution hidden until graded");
+    const imageId: string = pv.submissions[0].images[0].id;
+
+    // Image route: owner + course teacher only.
+    const img = await call(fileRoute, s1, imageId);
+    assert(img.status === 200 && new Uint8Array(img.body).join() === PNG.join(), "owner gets the bytes");
+    assert((await call(fileRoute, s2, imageId)).status === 404, "other student → 404");
+    assert((await call(fileRoute, s3, imageId)).status === 404, "other teacher's student → 404");
+    assert((await call(fileRoute, tg(1), imageId)).status === 200, "course teacher (Mini App) → 200");
+    assert((await call(fileRoute, tg(2), imageId)).status === 404, "other teacher → 404");
+    const forged = await fileRoute(
+      new Request("http://local.test", { headers: { authorization: "tma user=1&hash=00" } }),
+      { params: Promise.resolve({ id: imageId }) }
+    );
+    assert(forged.status === 401, "forged initData → 401");
+
+    // Teacher returns it (Phase 7 will do this in the UI): an extra attempt.
+    await db
+      .update(submissions)
+      .set({ status: "returned", comment: "Rasm xira", gradedBy: A, gradedAt: new Date() })
+      .where(eq(submissions.id, ok.body.submissionId));
+    pv = (await call(stepRoute, s1, sProblem!)).body;
+    assert(pv.attempts.canSubmit && pv.attempts.used === 0, "returned attempt doesn't count (max 1)");
+    const again = await send(s1, JPEG);
+    assert(again.status === 200, "resubmitted after return");
+    await db
+      .update(submissions)
+      .set({ status: "graded", score: 4, comment: "Yaxshi", gradedBy: A, gradedAt: new Date() })
+      .where(eq(submissions.id, again.body.submissionId));
+    pv = (await call(stepRoute, s1, sProblem!)).body;
+    assert(pv.attempts.reason === "Urinishlar tugadi", "max_attempts 1 used");
+    assert(pv.solutions?.length === 1 && /x = 2/.test(pv.solutions[0]), "after_graded: solution shown");
+    assert((await send(s1, JPEG)).status === 409, "no attempts left");
+
+    // Due date closes problems too, before anything is uploaded.
+    await updateCourse(A, C, { maxAttempts: null });
+    await updateStep(A, sProblem!, { maxPoints: 5, dueAt: new Date(Date.now() - 1000) });
+    const sizeBefore = bucket.size;
+    const lateP = await send(s1, JPEG);
+    assert(lateP.status === 409 && bucket.size === sizeBefore, "after due_at: refused, nothing stored");
+    console.log("[6] photos: sniffing, ≤ 5, size cap, pending, returned → extra attempt, image authz, due_at");
+
+    // ---- [7] Baholarim + progress ------------------------------------------------
+    const grades = (await call(gradesRoute, s1)).body.courses;
+    assert(grades.length === 1 && grades[0].id === C, "grades for the one course");
+    const byStep = Object.fromEntries(grades[0].steps.map((s: { stepId: string }) => [s.stepId, s]));
+    assert(byStep[sClosed!].score === 1 && byStep[sOpen!].score === 1, "test scores");
+    assert(byStep[sProblem!].score === 4 && byStep[sProblem!].comment === "Yaxshi", "problem score + comment");
+    assert(byStep[sProblem!].solutions?.length === 1, "solution allowed by visibility");
+    await updateCourse(A, C, { solutionVisibility: "never" });
+    const hiddenSol = (await call(gradesRoute, s1)).body.courses[0].steps.find((s: { stepId: string }) => s.stepId === sProblem);
+    assert(hiddenSol.solutions === null, "never → no solution in grades");
+    assert(grades[0].score === 6 && grades[0].maxScore === 7, `total ${grades[0].score}/${grades[0].maxScore}`);
+    const done = (await call(coursesRoute, s1)).body.courses[0];
+    assert(done.percent === 100 && done.completed === 5, "all 5 steps done → 100%");
+    assert((await call(gradesRoute, s2)).body.courses[0].steps.every((s: { status: unknown }) => s.status === null), "S2 has nothing");
+    console.log("[7] Baholarim: scores, comment, solutions per visibility; progress 100%");
   } finally {
     if (tgIds.length) await db.delete(students).where(inArray(students.telegramId, tgIds)); // cascades submissions
     if (teacherIds.length) {

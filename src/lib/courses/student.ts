@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   courses,
@@ -10,7 +10,9 @@ import {
   courseStages,
   courseSteps,
   problems,
+  problemSolutions,
   stepProgress,
+  submissionImages,
   submissions,
   testOpenAnswers,
   testOptions,
@@ -20,6 +22,8 @@ import {
 import { checkAnswer } from "@/lib/tests/check-answer";
 import { toCheckable } from "@/lib/tests/queries";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
+import { IMAGE_EXTENSION, sniffImageMime } from "@/lib/storage/image-mime";
+import type { SubmissionsBucket } from "@/lib/storage/submissions-bucket";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { parseYouTubeId } from "./youtube";
 
@@ -381,11 +385,36 @@ export async function openStep(studentId: string, stepId: string) {
     };
   }
 
-  const [p] = await db
-    .select({ bodyMd: problems.bodyMd })
-    .from(problems)
-    .where(eq(problems.id, step.problemId!));
-  return { ...base, bodyMd: md(p?.bodyMd ?? ""), attempts, submissions: subs };
+  const [[p], images, solutions] = await Promise.all([
+    db.select({ bodyMd: problems.bodyMd }).from(problems).where(eq(problems.id, step.problemId!)),
+    subs.length
+      ? db
+          .select({ id: submissionImages.id, submissionId: submissionImages.submissionId })
+          .from(submissionImages)
+          .where(inArray(submissionImages.submissionId, subs.map((s) => s.id)))
+          .orderBy(asc(submissionImages.position))
+      : [],
+    reveal ? solutionsOf([step.problemId!]) : [],
+  ]);
+  return {
+    ...base,
+    bodyMd: md(p?.bodyMd ?? ""),
+    attempts,
+    submissions: subs.map((s) => ({
+      ...s,
+      images: images.filter((i) => i.submissionId === s.id).map((i) => ({ id: i.id })),
+    })),
+    solutions: reveal ? solutions.map((s) => md(s.bodyMd)) : null,
+  };
+}
+
+/** Problems' worked solutions in display order. */
+async function solutionsOf(problemIds: string[]) {
+  return db
+    .select({ problemId: problemSolutions.problemId, bodyMd: problemSolutions.bodyMd })
+    .from(problemSolutions)
+    .where(inArray(problemSolutions.problemId, problemIds))
+    .orderBy(asc(problemSolutions.position), asc(problemSolutions.createdAt));
 }
 
 /**
@@ -452,5 +481,162 @@ export async function answerTest(
     gradedAt: new Date(),
   });
   return { isCorrect };
+}
+
+export const MAX_SUBMISSION_IMAGES = 5;
+/** Server cap; the Mini App compresses to ≤ 1.5 MB JPEG first. */
+export const MAX_SUBMISSION_IMAGE_BYTES = 2 * 1024 * 1024;
+
+/**
+ * 6.3: a problem solution as 1–5 photos. Types come from the bytes
+ * (image-mime.ts); photos go to the PRIVATE bucket first, then the
+ * attempt is inserted under the lock — and on failure the photos are
+ * deleted again. Waits as 'submitted' for the teacher (Phase 7).
+ */
+export async function submitProblem(
+  studentId: string,
+  stepId: string,
+  images: Uint8Array[],
+  bucket: SubmissionsBucket
+): Promise<{ submissionId: string }> {
+  const { course, step } = await resolveStep(studentId, stepId);
+  if (step.kind !== "problem") throw new StudentStepError(400, "Bu qadam masala emas");
+  if (images.length < 1 || images.length > MAX_SUBMISSION_IMAGES) {
+    throw new StudentStepError(400, `1 tadan ${MAX_SUBMISSION_IMAGES} tagacha rasm yuboring`);
+  }
+  const files = images.map((bytes) => {
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_SUBMISSION_IMAGE_BYTES) {
+      throw new StudentStepError(400, "Har bir rasm 2 MB dan oshmasligi kerak");
+    }
+    const mime = sniffImageMime(bytes);
+    if (!mime) throw new StudentStepError(400, "Faqat rasm (JPEG, PNG, GIF) yuborish mumkin");
+    return { bytes, mime };
+  });
+  // Cheap pre-check so a closed step uploads nothing (re-checked under the lock).
+  const state = attemptState(course.maxAttempts, step.dueAt, await attemptsOf(db, studentId, step.id));
+  if (!state.canSubmit) throw new StudentStepError(409, state.reason!);
+
+  const submissionId = crypto.randomUUID();
+  const keys = files.map((f, i) => `${studentId}/${submissionId}/${i}${IMAGE_EXTENSION[f.mime]}`);
+  try {
+    // One at a time: Workers cap simultaneous open connections at 6.
+    for (const [i, f] of files.entries()) {
+      await bucket.put(keys[i]!, f.bytes, { httpMetadata: { contentType: f.mime } });
+    }
+    await insertAttempt(
+      studentId,
+      step,
+      course.maxAttempts,
+      { id: submissionId, kind: "problem", status: "submitted" },
+      (tx) =>
+        tx.insert(submissionImages).values(
+          files.map((f, i) => ({
+            submissionId,
+            storageKey: keys[i]!,
+            contentType: f.mime,
+            sizeBytes: f.bytes.byteLength,
+            position: i,
+          }))
+        )
+    );
+  } catch (e) {
+    await bucket.delete(keys).catch((err) => console.error("[submissions] cleanup:", err));
+    throw e;
+  }
+  return { submissionId };
+}
+
+/**
+ * "Baholarim": every test/problem step of the student's courses with the
+ * latest attempt's status and comment, the latest graded score, and the
+ * problem's solutions when the course's visibility setting allows.
+ */
+export async function listGrades(studentId: string) {
+  const out = [];
+  for (const { id } of await listMyCourses(studentId)) {
+    const course = await activeCourse(studentId, id);
+    if (!course) continue;
+    const steps = (await orderedSteps(studentId, course)).filter(
+      (s) => s.kind === "test" || s.kind === "problem"
+    );
+    if (steps.length === 0) continue;
+    const subs = await db
+      .select({
+        stepId: submissions.stepId,
+        status: submissions.status,
+        score: submissions.score,
+        comment: submissions.comment,
+      })
+      .from(submissions)
+      .where(
+        and(
+          eq(submissions.studentId, studentId),
+          inArray(submissions.stepId, steps.map((s) => s.id))
+        )
+      )
+      .orderBy(asc(submissions.attemptNo));
+    const rows = steps.map((s) => {
+      const mine = subs.filter((x) => x.stepId === s.id);
+      const reveal = s.kind === "problem" && revealAllowed(course.solutionVisibility, "problem", mine, false);
+      return {
+        stepId: s.id,
+        kind: s.kind,
+        pointTitle: s.pointTitle,
+        maxPoints: s.maxPoints,
+        status: mine.at(-1)?.status ?? null,
+        score: mine.findLast((x) => x.status === "graded")?.score ?? null,
+        comment: mine.at(-1)?.comment ?? null,
+        problemId: reveal ? s.problemId : null,
+      };
+    });
+    const ids = rows.flatMap((r) => (r.problemId ? [r.problemId] : []));
+    const solutions = ids.length ? await solutionsOf(ids) : [];
+    out.push({
+      id: course.id,
+      title: course.title,
+      score: rows.reduce((sum, r) => sum + (r.score ?? 0), 0),
+      maxScore: rows.reduce((sum, r) => sum + (r.maxPoints ?? 0), 0),
+      steps: rows.map(({ problemId, ...r }) => ({
+        ...r,
+        solutions: problemId
+          ? solutions.filter((x) => x.problemId === problemId).map((x) => md(x.bodyMd))
+          : null,
+      })),
+    });
+  }
+  return { courses: out };
+}
+
+/**
+ * A submission photo if `viewer` may see it: the student who sent it,
+ * the course's teacher, or an admin (read-only view). Null otherwise —
+ * the route answers 404 either way.
+ */
+export async function submissionImageFor(
+  imageId: string,
+  viewer: { studentId?: string | null; teacherId?: string | null; admin?: boolean }
+) {
+  if (!UUID.test(imageId)) return null;
+  const [row] = await db
+    .select({
+      storageKey: submissionImages.storageKey,
+      contentType: submissionImages.contentType,
+      studentId: submissions.studentId,
+      ownerId: courses.ownerId,
+    })
+    .from(submissionImages)
+    .innerJoin(submissions, eq(submissions.id, submissionImages.submissionId))
+    .innerJoin(courseSteps, eq(courseSteps.id, submissions.stepId))
+    .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
+    .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
+    .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+    .innerJoin(courses, eq(courses.id, courseChapters.courseId))
+    .where(eq(submissionImages.id, imageId));
+  if (!row) return null;
+  const allowed =
+    viewer.admin === true ||
+    (!!viewer.studentId && row.studentId === viewer.studentId) ||
+    (!!viewer.teacherId && row.ownerId === viewer.teacherId);
+  return allowed ? row : null;
 }
 

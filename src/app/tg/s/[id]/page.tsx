@@ -7,6 +7,7 @@ import { LoadScreen, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
 import { TestPanel, type Attempts, type SubmissionRow } from "./test-panel";
+import { ProblemPanel } from "./problem-panel";
 
 interface StepView {
   course: { id: string; title: string };
@@ -28,6 +29,7 @@ interface StepView {
   attempts?: Attempts;
   submissions?: SubmissionRow[];
   solution?: { correctOptionId: string | null; answers: string[]; explanationMd: string | null } | null;
+  solutions?: string[] | null;
 }
 
 /** One step: text (KaTeX), video, problem or test, with prev/next. */
@@ -69,6 +71,16 @@ export default function StudentStepPage() {
             attempts={v.attempts}
             submissions={v.submissions ?? []}
             solution={v.solution ?? null}
+            onDone={reload}
+          />
+        )}
+        {v.step.kind === "problem" && v.attempts && (
+          <ProblemPanel
+            stepId={v.step.id}
+            maxPoints={v.step.maxPoints}
+            attempts={v.attempts}
+            submissions={v.submissions ?? []}
+            solutions={v.solutions ?? null}
             onDone={reload}
           />
         )}
