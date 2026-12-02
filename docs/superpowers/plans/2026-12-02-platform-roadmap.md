@@ -93,7 +93,8 @@ users                (mavjud, kengaytiriladi)
   - role enum  → is_admin'ga ko'chiriladi, keyin o'chiriladi
 password_tokens      token_hash, user_id, expires_at, used_at  — parol o'rnatish havolasi
 
-problems             created_by → owner_id (nomi o'zgaradi, NOT NULL)
+problems             created_by — egasi sifatida ishlatiladi (NOT NULL; nomi
+                     o'zgarmaydi, shunda deploy paytida eski kod sinmaydi)
 topics, methods, sources, age_categories
   + owner_id uuid NOT NULL → users.id
   unique(code) → unique(owner_id, code)
@@ -201,8 +202,8 @@ ball emas, topshirish bilan belgilanadi.
 
 ### Stage 1.2 — Ma'lumotlarni egasi bo'yicha ajratish
 - [ ] **1.2.1** Migratsiya:
-  - `problems.created_by` ustunining nomi `owner_id` ga o'zgaradi va u
-    `NOT NULL` bo'ladi;
+  - `problems.created_by` masala egasi sifatida ishlatiladi va `NOT NULL`
+    bo'ladi (nomi o'zgarmaydi);
   - taksonomiya jadvallariga `owner_id NOT NULL` qo'shiladi;
   - mavjud barcha qatorlar mavjud hisobga yoziladi.
 - [ ] **1.2.2** Taksonomiyada `unique(code)` → `unique(owner_id, code)`. Kod
