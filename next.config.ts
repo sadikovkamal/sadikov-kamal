@@ -26,6 +26,8 @@ const csp = (scriptSrc: string, frameAncestors: string) =>
     `img-src 'self' data: blob: ${r2Hostname ? `https://${r2Hostname}` : "https:"}`,
     "font-src 'self'",
     "connect-src 'self' https://*.r2.cloudflarestorage.com",
+    // Course video steps: privacy-enhanced YouTube embeds only.
+    "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

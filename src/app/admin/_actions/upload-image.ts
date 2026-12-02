@@ -8,10 +8,10 @@ import {
   type UploadResult,
 } from "@/lib/storage/r2";
 
-// Only the folders the editors pass: `problems/draft`, `problems/<id>`,
+// Only the folders the editors pass: `problems/draft`, `problems/<id>`, `courses/<id>`,
 // `sources/<id|draft>`. No dots, so no `..` traversal.
 const schema = z.object({
-  prefix: z.string().max(100).regex(/^(problems|sources)\/[A-Za-z0-9_-]+$/),
+  prefix: z.string().max(100).regex(/^(problems|sources|courses)\/[A-Za-z0-9_-]+$/),
 });
 
 export type UploadActionResult =
