@@ -43,6 +43,8 @@ const commonHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // AGENTS.md is hand-written; stop `next dev` from rewriting it.
+  agentRules: false,
   // Pin Turbopack's workspace root to this directory. Without it, Next sees
   // the parent repo's lockfile (when running from a git worktree under
   // `.claude/worktrees/`) and infers the wrong root, which silently serves
