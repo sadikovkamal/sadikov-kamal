@@ -81,15 +81,14 @@ async function descendantStepIds(tx: Exec, level: NodeLevel, id: string): Promis
   return rows.map((r) => r.id);
 }
 
-/**
- * Steps that have student submissions — those are hidden, never deleted.
- * shortcut: the submissions table arrives in Phase 6; until then nothing
- * has submissions. Phase 6 replaces the body with
- * `SELECT DISTINCT step_id FROM submissions WHERE step_id IN (...)`.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Phase 6 uses both
-export async function stepsWithSubmissions(_tx: Exec, _stepIds: string[]): Promise<string[]> {
-  return [];
+/** Steps that have student submissions — those are hidden, never deleted. */
+export async function stepsWithSubmissions(tx: Exec, stepIds: string[]): Promise<string[]> {
+  if (stepIds.length === 0) return [];
+  const list = sql.join(stepIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const rows = (await tx.execute(sql`
+    SELECT DISTINCT step_id FROM submissions WHERE step_id IN (${list})
+  `)) as unknown as Array<{ step_id: string }>;
+  return rows.map((r) => r.step_id);
 }
 
 /** `UPDATE … SET position = index` for `ids` in one statement. */

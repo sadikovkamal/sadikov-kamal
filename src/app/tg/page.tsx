@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useTelegramBackButton } from "./telegram-provider";
 import { LoadScreen, Message, useTgJson } from "./tg-load";
 import { TeacherStudents } from "./teacher-students";
+import { StudentCourses } from "./student-courses";
 
 interface Me {
   firstName: string;
@@ -64,14 +65,8 @@ export default function TelegramHome() {
   }
   if (role === "teacher") return <TeacherStudents />;
   return (
-    <Message
-      title={`Salom, ${me.firstName}!`}
-      text={
-        inviteError ??
-        (me.invite === "ok"
-          ? "Siz o'qituvchi guruhiga qo'shildingiz. Kurslaringiz tez orada shu yerda paydo bo'ladi."
-          : "Kurslaringiz tez orada shu yerda paydo bo'ladi.")
-      }
+    <StudentCourses
+      notice={inviteError ?? (me.invite === "ok" ? "Siz o'qituvchi guruhiga qo'shildingiz." : undefined)}
     />
   );
 }
