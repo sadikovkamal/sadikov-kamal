@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+// `next dev`: expose wrangler.jsonc bindings through getCloudflareContext()
+// — the SUBMISSIONS R2 bucket is emulated locally under .wrangler/state.
+if (process.env.NODE_ENV === "development") void initOpenNextCloudflareForDev();
 
 // next/image may load from the R2 public host. Resolved at build time, so
 // R2_PUBLIC_URL must be set in the build environment too.

@@ -47,20 +47,23 @@ export async function createTestAction(input: TestInputRaw): Promise<TestActionR
   redirect(`/admin/tests/${code}`);
 }
 
+/** Returns the saved option ids so the form edits them in place next time. */
 export async function updateTestAction(
   code: string,
   input: TestInputRaw
-): Promise<TestActionResult> {
+): Promise<{ error: string } | { optionIds: string[] }> {
   const ownerId = await requireWriteOwner();
   const id = await resolveId(code, ownerId);
   if (!id) return { error: "Test topilmadi" };
+  let optionIds: string[];
   try {
-    await updateTestTx(id, input, ownerId);
+    ({ optionIds } = await updateTestTx(id, input, ownerId));
   } catch (e) {
     return { error: userMessage(e, "Testni saqlab bo'lmadi") };
   }
   revalidatePath("/admin/tests");
   revalidatePath(`/admin/tests/${code}`);
+  return { optionIds };
 }
 
 export async function deleteTestAction(code: string): Promise<TestActionResult> {

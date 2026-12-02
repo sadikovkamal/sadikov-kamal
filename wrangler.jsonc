@@ -13,6 +13,12 @@
   "images": {
     "binding": "IMAGES"
   },
+  // Student solution photos (Phase 6.3). PRIVATE bucket: keep public
+  // access and the r2.dev URL off — /api/files/submissions/[id] serves
+  // the bytes after an ownership check. Create it once with
+  //   npx wrangler r2 bucket create sadikov-kamal-submissions
+  // (rename here if you pick another name). `next dev` emulates it locally.
+  "r2_buckets": [{ "binding": "SUBMISSIONS", "bucket_name": "sadikov-kamal-submissions" }],
   // Keep in sync with CRON_ROUTES in worker.ts.
   "triggers": {
     "crons": ["0 3 * * *", "0 5 * * *"]

@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  submissions,
   testQuestions,
   testOptions,
   testOpenAnswers,
@@ -18,22 +19,69 @@ export const TEST_CODE_REGEX = /^T\d{7,}$/;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** Options/answers/links are replaced wholesale on every save. */
+/**
+ * Make the question's options match `wanted`, in place: an option sent
+ * back with its id keeps that id (submissions point at option ids), new
+ * ones are inserted, missing ones deleted — unless a student chose them.
+ */
+async function syncOptions(
+  tx: Tx,
+  questionId: string,
+  wanted: ReadonlyArray<{ id?: string; bodyMd: string; isCorrect: boolean }>
+): Promise<string[]> {
+  const existing = new Set(
+    (
+      await tx
+        .select({ id: testOptions.id })
+        .from(testOptions)
+        .where(eq(testOptions.questionId, questionId))
+    ).map((r) => r.id)
+  );
+  const kept = new Set(wanted.flatMap((o) => (o.id && existing.has(o.id) ? [o.id] : [])));
+  const removed = [...existing].filter((id) => !kept.has(id));
+  if (removed.length) {
+    const [used] = await tx
+      .select({ id: submissions.id })
+      .from(submissions)
+      .where(inArray(submissions.optionId, removed))
+      .limit(1);
+    if (used) {
+      throw new TestRuleError(
+        "O'quvchilar tanlagan variantni o'chirib bo'lmaydi. Uni tahrirlang yoki noto'g'ri deb belgilang."
+      );
+    }
+    await tx.delete(testOptions).where(inArray(testOptions.id, removed));
+  }
+  // Clear first: the partial unique index allows one correct option at a time.
+  await tx.update(testOptions).set({ isCorrect: false }).where(eq(testOptions.questionId, questionId));
+  const ids: string[] = [];
+  for (const [position, o] of wanted.entries()) {
+    const row = { bodyMd: o.bodyMd, isCorrect: o.isCorrect, position };
+    if (o.id && kept.has(o.id)) {
+      await tx.update(testOptions).set(row).where(eq(testOptions.id, o.id));
+      ids.push(o.id);
+    } else {
+      const [ins] = await tx
+        .insert(testOptions)
+        .values({ questionId, ...row })
+        .returning({ id: testOptions.id });
+      ids.push(ins!.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Open answers and taxonomy links are replaced wholesale on every save.
+ * Returns the option ids in input order.
+ */
 async function writeChildren(
   tx: Tx,
   questionId: string,
   input: ReturnType<typeof parseTestInput>
-) {
-  if (input.kind === "closed") {
-    await tx.insert(testOptions).values(
-      input.options.map((o, position) => ({
-        questionId,
-        bodyMd: o.bodyMd,
-        isCorrect: o.isCorrect,
-        position,
-      }))
-    );
-  } else {
+): Promise<string[]> {
+  const optionIds = await syncOptions(tx, questionId, input.kind === "closed" ? input.options : []);
+  if (input.kind === "open") {
     await tx.insert(testOpenAnswers).values(
       input.answers.map((a, position) => ({
         questionId,
@@ -54,6 +102,7 @@ async function writeChildren(
       input.ageCategoryIds.map((ageCategoryId) => ({ questionId, ageCategoryId }))
     );
   }
+  return optionIds;
 }
 
 /**
@@ -90,15 +139,13 @@ export async function createTestTx(raw: TestInputRaw, ownerId: string) {
   });
 }
 
-// shortcut: options get new ids on every save; once submissions reference
-// option ids (Phase 6), diff options instead of replacing them.
 export async function updateTestTx(
   id: string,
   raw: TestInputRaw,
   ownerId: string
-): Promise<void> {
+): Promise<{ optionIds: string[] }> {
   const input = parseTestInput(raw);
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const updated = await tx
       .update(testQuestions)
       .set({
@@ -114,13 +161,12 @@ export async function updateTestTx(
       topicIds: input.topicIds,
       ageCategoryIds: input.ageCategoryIds,
     });
-    await tx.delete(testOptions).where(eq(testOptions.questionId, id));
     await tx.delete(testOpenAnswers).where(eq(testOpenAnswers.questionId, id));
     await tx.delete(testQuestionTopics).where(eq(testQuestionTopics.questionId, id));
     await tx
       .delete(testQuestionAgeCategories)
       .where(eq(testQuestionAgeCategories.questionId, id));
-    await writeChildren(tx, id, input);
+    return { optionIds: await writeChildren(tx, id, input) };
   });
 }
 

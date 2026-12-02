@@ -188,7 +188,22 @@ async function main() {
     }
     console.log("[6] Sinab ko'rish equals checkAnswer");
 
-    // 7. Update (closed → open) replaces children; delete cascades.
+    // 7. Edit keeps option ids (submissions reference them): edited and
+    // moved options keep theirs, new ones get one, dropped ones are gone.
+    const [o4, o7, o9] = qc.options;
+    const { optionIds } = await updateTestTx(
+      qc.id,
+      {
+        ...closedInput,
+        options: [{ ...opt("$7$"), id: o7!.id }, { ...opt("4 (tahrir)", true), id: o4!.id }, opt("11")],
+      },
+      a.id
+    );
+    const edited = (await getTestByCode(a.id, closed.code))!.options;
+    assert(optionIds[0] === o7!.id && optionIds[1] === o4!.id && optionIds[2] !== o9!.id, "ids kept in place");
+    assert(edited.map((o) => `${o.id}:${o.bodyMd}:${o.isCorrect}`).join() === optionIds.map((id, i) => `${id}:${["$7$", "4 (tahrir)", "11"][i]}:${i === 1}`).join(), "edited in place");
+
+    // Update (closed → open) replaces children; delete cascades.
     await updateTestTx(qc.id, { kind: "open", bodyMd: "Yangi", answers: [{ text: "42", matchMode: "number", tolerance: null }] }, a.id);
     const upd = await getTestByCode(a.id, closed.code);
     assert(upd?.kind === "open" && upd.options.length === 0 && upd.answers.length === 1 && upd.topicIds.length === 0, "update replaced children");

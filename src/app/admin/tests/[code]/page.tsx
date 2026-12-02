@@ -58,7 +58,7 @@ export default async function EditTestPage({
             explanationMd: q.explanationMd ?? "",
             topicIds: q.topicIds,
             ageCategoryIds: q.ageCategoryIds,
-            options: q.options.map((o) => ({ bodyMd: o.bodyMd, isCorrect: o.isCorrect })),
+            options: q.options.map((o) => ({ id: o.id, bodyMd: o.bodyMd, isCorrect: o.isCorrect })),
             answers: q.answers.map((a) => ({
               text: a.answerText,
               matchMode: a.matchMode,
