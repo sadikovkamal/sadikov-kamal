@@ -146,9 +146,13 @@ export function ProblemsFilterBar({
   const ageCategoryCodes = csv(params.get("ageCategory"));
   const topicCodes = csv(params.get("topic"));
   const methodCodes = csv(params.get("method"));
+  const solutions = params.get("solutions");
+  const solutionsLabel =
+    solutions === "yes" ? "Yechimi bor" : solutions === "no" ? "Yechimi yo'q" : null;
 
   const activeFilterCount =
     (search ? 1 : 0) +
+    (solutionsLabel ? 1 : 0) +
     sourceCodes.length +
     ageCategoryCodes.length +
     topicCodes.length +
@@ -242,6 +246,14 @@ export function ProblemsFilterBar({
     next.delete("ageCategory");
     next.delete("topic");
     next.delete("method");
+    next.delete("solutions");
+    push(next);
+  }
+
+  function setSolutions(value: string) {
+    const next = new URLSearchParams(params.toString());
+    if (value) next.set("solutions", value);
+    else next.delete("solutions");
     push(next);
   }
 
@@ -291,6 +303,16 @@ export function ProblemsFilterBar({
           selected={methodCodes}
           onChange={(codes) => setCsv("method", codes)}
         />
+        <select
+          aria-label="Yechim bo'yicha filtr"
+          value={solutionsLabel ? solutions! : ""}
+          onChange={(e) => setSolutions(e.target.value)}
+          className="h-7 rounded-lg border border-input bg-background px-2 text-[0.8rem] outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <option value="">Yechim: barchasi</option>
+          <option value="yes">Yechimi bor</option>
+          <option value="no">Yechimi yo&apos;q</option>
+        </select>
 
         <div className="ml-auto">
           <SortMenu sort={sort} onChange={setSort} />
@@ -379,6 +401,9 @@ export function ProblemsFilterBar({
               />
             );
           })}
+          {solutionsLabel && (
+            <ActiveChip label={solutionsLabel} onRemove={() => setSolutions("")} />
+          )}
           <button
             type="button"
             onClick={clearAll}

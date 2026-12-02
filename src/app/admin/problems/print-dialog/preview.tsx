@@ -212,7 +212,80 @@ function ProblemBlock({
       >
         {bodyWithNumber}
       </ReactMarkdown>
+      {config.solutions === "below" ? (
+        <SolutionsMarkdown problem={problem} lead="" components={components} />
+      ) : null}
     </div>
+  );
+}
+
+/** A problem's solutions, labelled like the docx ("Yechim." / "2-yechim."). */
+function SolutionsMarkdown({
+  problem,
+  lead,
+  components,
+}: {
+  problem: PrintProblem;
+  lead: string;
+  components: React.ComponentProps<typeof ReactMarkdown>["components"];
+}) {
+  return problem.solutions.map((s, k) => (
+    <ReactMarkdown
+      key={k}
+      remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
+      components={components}
+    >
+      {`${lead}${problem.solutions.length > 1 ? `${k + 1}-yechim. ` : "Yechim. "}${s.bodyMd}`}
+    </ReactMarkdown>
+  ));
+}
+
+/** "Hujjat oxirida" mode: every solution after the problems, numbered. */
+function EndSolutions({
+  problems,
+  config,
+  contentWidthPx,
+  contentHeightPx,
+}: {
+  problems: PrintProblem[];
+  config: PrintConfig;
+  contentWidthPx: number;
+  contentHeightPx: number;
+}) {
+  const components = useMemo(
+    () => ({
+      img: (props: { src?: string | Blob; alt?: string }) => (
+        <MarkdownImage
+          src={props.src}
+          alt={props.alt}
+          contentWidthPx={contentWidthPx}
+          contentHeightPx={contentHeightPx}
+        />
+      ),
+    }),
+    [contentWidthPx, contentHeightPx],
+  );
+  return (
+    <>
+      <h3 style={{ textAlign: "center", fontWeight: 700, margin: "0 0 16px" }}>
+        Yechimlar
+      </h3>
+      {problems.map((problem, index) =>
+        problem.solutions.length > 0 ? (
+          <div
+            key={problem.id}
+            style={{ marginBottom: `${PROBLEM_SPACING_PX}px` }}
+          >
+            <SolutionsMarkdown
+              problem={problem}
+              lead={buildNumberPrefix(index, config.numberStyle)}
+              components={components}
+            />
+          </div>
+        ) : null,
+      )}
+    </>
   );
 }
 
@@ -397,6 +470,7 @@ export function PrintPreview({
     deferredConfig.numberStyle,
     deferredConfig.showFields,
     deferredConfig.title,
+    deferredConfig.solutions,
   ]);
 
   // Loading / error branches.
@@ -443,6 +517,13 @@ export function PrintPreview({
   }
 
   const titleTrimmed = deferredConfig.title.trim();
+  // shortcut: "end" solutions share one unpaginated frame; a long set
+  // overflows it. Paginate them like problems if that matters.
+  const endSolutions =
+    pages.length > 0 &&
+    deferredConfig.solutions === "end" &&
+    visible.some((p) => p.solutions.length > 0);
+  const totalPages = pages.length + (endSolutions ? 1 : 0);
 
   // The visible layout is page-by-page. The hidden measurement column
   // renders the same problems off-screen at the canonical content width
@@ -512,7 +593,7 @@ export function PrintPreview({
               marginPx={marginPx}
               config={deferredConfig}
               pageNumber={pageIdx + 1}
-              totalPages={pages.length}
+              totalPages={totalPages}
             >
               {pageIdx === 0 && titleTrimmed.length > 0 ? (
                 <h2
@@ -555,13 +636,28 @@ export function PrintPreview({
           );
         })
       )}
+      {endSolutions ? (
+        <PageFrame
+          marginPx={marginPx}
+          config={deferredConfig}
+          pageNumber={totalPages}
+          totalPages={totalPages}
+        >
+          <EndSolutions
+            problems={visible}
+            config={deferredConfig}
+            contentWidthPx={contentWidthPx}
+            contentHeightPx={contentHeightPx}
+          />
+        </PageFrame>
+      ) : null}
 
       {/* Page-count footer and (when appropriate) "show all" affordance. */}
       <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground py-2">
         {pages.length > 0 ? (
           <span>
             <span className="tabular-nums font-medium text-foreground">
-              {pages.length}
+              {totalPages}
             </span>{" "}
             ta sahifa, jami{" "}
             <span className="tabular-nums font-medium text-foreground">

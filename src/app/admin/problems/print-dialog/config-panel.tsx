@@ -253,6 +253,33 @@ export function ConfigPanel({
         />
       </Section>
 
+      <Section title="Yechimlar">
+        <FieldToggle
+          label="Yechimlarni qo'shish"
+          checked={config.solutions !== "none"}
+          onChange={(v) =>
+            setConfig((c) => ({ ...c, solutions: v ? "below" : "none" }))
+          }
+        />
+        {config.solutions !== "none" && (
+          <Row label="Joylashuvi" htmlFor="print-solutions">
+            <NativeSelect
+              id="print-solutions"
+              value={config.solutions}
+              onChange={(v) =>
+                setConfig((c) => ({
+                  ...c,
+                  solutions: v as PrintConfig["solutions"],
+                }))
+              }
+            >
+              <option value="below">Masala ostida</option>
+              <option value="end">Hujjat oxirida</option>
+            </NativeSelect>
+          </Row>
+        )}
+      </Section>
+
       {/* ----------------------------------------------------------------- */}
       {/* Section 3 — Tanlanganlar                                          */}
       {/* ----------------------------------------------------------------- */}

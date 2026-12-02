@@ -27,6 +27,8 @@ export interface PrintConfig {
   margins: "narrow" | "normal" | "wide";
   /** "1." / "1)" / "Masala 1." */
   numberStyle: "dot" | "paren" | "masala";
+  /** Include solutions: no / under each problem / after all problems. */
+  solutions: "none" | "below" | "end";
   showFields: {
     code: boolean;
     source: boolean;
@@ -46,6 +48,7 @@ export const DEFAULT_PRINT_CONFIG: PrintConfig = {
   lineHeight: 1.15,
   margins: "normal",
   numberStyle: "dot",
+  solutions: "none",
   showFields: {
     code: false,
     source: false,
@@ -78,6 +81,11 @@ export interface PrintProblem {
   topics: { code: string; name: string }[];
   ageCategories: { code: string; name: string }[];
   methods: { code: string; name: string }[];
+  /** In display order; `bodyMd` image refs already resolved like `bodyMd`. */
+  solutions: {
+    bodyMd: string;
+    images: { storageKey: string; url: string; altText: string | null }[];
+  }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +117,11 @@ export const printConfigSchema = z
       z.literal("dot"),
       z.literal("paren"),
       z.literal("masala"),
+    ]),
+    solutions: z.union([
+      z.literal("none"),
+      z.literal("below"),
+      z.literal("end"),
     ]),
     showFields: z
       .object({
@@ -154,6 +167,22 @@ export const printProblemSchema = z
     ),
     methods: z.array(
       z.object({ code: z.string(), name: z.string() }).strict(),
+    ),
+    solutions: z.array(
+      z
+        .object({
+          bodyMd: z.string(),
+          images: z.array(
+            z
+              .object({
+                storageKey: z.string(),
+                url: z.string(),
+                altText: z.union([z.string(), z.null()]),
+              })
+              .strict(),
+          ),
+        })
+        .strict(),
     ),
   })
   .strict();

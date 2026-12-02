@@ -12,6 +12,8 @@ import {
   sources,
   methods,
   ageCategories,
+  problemSolutions,
+  solutionImages,
 } from "@/db/schema";
 import { formatProblemCode, parseProblemCodeSeq } from "./codes";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
@@ -79,7 +81,7 @@ export async function assertOwnLeaves(
 }
 
 /** Throw unless every id is a problem owned by `ownerId`. */
-async function assertOwnProblems(
+export async function assertOwnProblems(
   tx: Pick<typeof db, "select">,
   ownerId: string,
   ids: string[]
@@ -92,6 +94,48 @@ async function assertOwnProblems(
   if (rows.length !== new Set(ids).size) {
     throw new ProblemRuleError("Masala topilmadi");
   }
+}
+
+/**
+ * The subset of `keys` nothing references any more — no `images` row,
+ * no problem body and no solution body. Solution images are tracked from
+ * the body text, so a ref pasted into another body (or a problem image
+ * reused in a solution) must survive the solution that also listed it.
+ * Run after the deletes, inside the same transaction.
+ */
+export async function unreferencedKeys(
+  tx: Pick<typeof db, "execute">,
+  keys: string[]
+): Promise<string[]> {
+  const unique = [...new Set(keys)];
+  if (unique.length === 0) return [];
+  const values = sql.join(
+    unique.map((k) => sql`(${k}::text)`),
+    sql`, `
+  );
+  const rows = (await tx.execute(sql`
+    SELECT t.k FROM (VALUES ${values}) AS t(k)
+    WHERE NOT EXISTS (SELECT 1 FROM ${images} WHERE ${images.storageKey} = t.k)
+      AND NOT EXISTS (SELECT 1 FROM ${problems} WHERE strpos(${problems.bodyMd}, 'r2:' || t.k) > 0)
+      AND NOT EXISTS (SELECT 1 FROM ${problemSolutions} WHERE strpos(${problemSolutions.bodyMd}, 'r2:' || t.k) > 0)
+  `)) as unknown as Array<{ k: string }>;
+  return rows.map((r) => r.k);
+}
+
+/** Storage keys of every solution image of the given problems. */
+async function solutionImageKeys(
+  tx: Pick<typeof db, "select">,
+  problemIds: string[]
+): Promise<string[]> {
+  const rows = await tx
+    .select({ storageKey: solutionImages.storageKey })
+    .from(solutionImages)
+    .innerJoin(
+      problemSolutions,
+      eq(problemSolutions.id, solutionImages.solutionId)
+    )
+    .where(inArray(problemSolutions.problemId, problemIds));
+  return rows.map((r) => r.storageKey);
 }
 
 export interface ProblemImageInput {
@@ -284,9 +328,10 @@ export async function updateProblemTx(
 }
 
 /**
- * Delete a problem. Junction rows + image DB rows cascade via FK
- * constraints, but the R2 objects themselves don't — return their
- * storage keys so the caller can clean them up post-commit.
+ * Delete a problem. Junction rows, image rows and solutions (with their
+ * image rows) cascade via FK constraints, but the R2 objects themselves
+ * don't — return their storage keys so the caller can clean them up
+ * post-commit.
  */
 export async function deleteProblemTx(
   id: string,
@@ -298,8 +343,14 @@ export async function deleteProblemTx(
       .select({ storageKey: images.storageKey })
       .from(images)
       .where(eq(images.problemId, id));
+    const solutionKeys = await solutionImageKeys(tx, [id]);
     await tx.delete(problems).where(eq(problems.id, id));
-    return { orphanStorageKeys: oldImages.map((r) => r.storageKey) };
+    return {
+      orphanStorageKeys: [
+        ...oldImages.map((r) => r.storageKey),
+        ...(await unreferencedKeys(tx, solutionKeys)),
+      ],
+    };
   });
 }
 
@@ -318,8 +369,14 @@ export async function bulkDeleteProblemsTx(
       .select({ storageKey: images.storageKey })
       .from(images)
       .where(inArray(images.problemId, ids));
+    const solutionKeys = await solutionImageKeys(tx, ids);
     await tx.delete(problems).where(inArray(problems.id, ids));
-    return { orphanStorageKeys: oldImages.map((r) => r.storageKey) };
+    return {
+      orphanStorageKeys: [
+        ...oldImages.map((r) => r.storageKey),
+        ...(await unreferencedKeys(tx, solutionKeys)),
+      ],
+    };
   });
 }
 

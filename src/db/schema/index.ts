@@ -4,3 +4,4 @@ export * from "./problems";
 export * from "./auth";
 export * from "./tests";
 export * from "./students";
+export * from "./solutions";

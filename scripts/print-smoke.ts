@@ -224,6 +224,7 @@ async function checkEndToEndDocx() {
       topics: [{ code: "T1", name: "Algebra" }],
       ageCategories: [],
       methods: [],
+      solutions: [],
     },
     {
       id: "00000000-0000-4000-8000-000000000002",
@@ -234,6 +235,7 @@ async function checkEndToEndDocx() {
       topics: [],
       ageCategories: [],
       methods: [],
+      solutions: [],
     },
     {
       id: "00000000-0000-4000-8000-000000000003",
@@ -246,6 +248,7 @@ async function checkEndToEndDocx() {
       topics: [],
       ageCategories: [],
       methods: [],
+      solutions: [],
     },
   ];
 
@@ -361,6 +364,60 @@ async function checkEndToEndDocx() {
   );
 }
 
+async function checkSolutionsDocx() {
+  console.log("[5] docx with solutions (below / end / none)");
+
+  const solImageUrl = "https://example.com/solution.png";
+  const imagesMap = new Map<string, { bytes: Uint8Array; mime: string }>([
+    [solImageUrl, { bytes: makeMinimalPng(320, 200), mime: "image/png" }],
+  ]);
+  const problem: PrintProblem = {
+    id: "00000000-0000-4000-8000-000000000010",
+    code: "P9999990",
+    bodyMd: "Plain problem text.",
+    images: [],
+    source: null,
+    topics: [],
+    ageCategories: [],
+    methods: [],
+    solutions: [
+      { bodyMd: "First: $\\sqrt{x+1} = 2$", images: [] },
+      {
+        bodyMd: `Second: $$\\frac{a}{b}$$\n\n![fig](${solImageUrl})`,
+        images: [{ storageKey: "fake/solution.png", url: solImageUrl, altText: "fig" }],
+      },
+    ],
+  };
+
+  const docXml = async (solutions: "none" | "below" | "end") => {
+    const doc = buildDocx([problem], { ...DEFAULT_PRINT_CONFIG, solutions }, imagesMap);
+    const zip = await JSZip.loadAsync(await Packer.toBuffer(doc));
+    const xml = await zip.file("word/document.xml")!.async("string");
+    const media = Object.keys(zip.files).filter(
+      (p) => p.startsWith("word/media/") && !zip.files[p]?.dir,
+    );
+    return { xml, media };
+  };
+
+  const none = await docXml("none");
+  assert(!none.xml.includes("yechim"), "solutions:none must not print solutions");
+  assert(!none.xml.includes("<m:oMath"), "solutions:none has no math (problem has none)");
+
+  for (const mode of ["below", "end"] as const) {
+    const { xml, media } = await docXml(mode);
+    assert(xml.includes("1-yechim. ") && xml.includes("2-yechim. "), `${mode}: solution labels`);
+    assert(/<m:rad[\s>]/.test(xml), `${mode}: solution sqrt -> <m:rad>`);
+    assert(/<m:f[\s>]/.test(xml), `${mode}: solution frac -> <m:f>`);
+    assert(!xml.includes("<undefined"), `${mode}: no <undefined> tags`);
+    assert(media.length === 1, `${mode}: solution image embedded (${media.length})`);
+    if (mode === "end") {
+      assert(xml.includes(">Yechimlar<"), "end: 'Yechimlar' heading");
+      assert(xml.includes("1. 1-yechim. "), "end: problem number before label");
+    }
+    console.log(`    ok: ${mode} — labels, OMML (rad, f) and image present`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Entry
 // ---------------------------------------------------------------------------
@@ -370,6 +427,7 @@ async function main() {
   checkMathFallback();
   checkImageDimensions();
   await checkEndToEndDocx();
+  await checkSolutionsDocx();
   console.log("Smoke: PASSED");
 }
 

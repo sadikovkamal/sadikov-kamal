@@ -41,6 +41,7 @@ SERVER_ONLY=(
   "topics-xlsx-smoke.ts"
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
+  "solutions-smoke.ts"
   "teachers-smoke.ts"
   "tests-smoke.ts"
   "students-smoke.ts"
