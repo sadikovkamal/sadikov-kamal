@@ -69,7 +69,7 @@ export async function deleteTopicAction(id: string): Promise<ActionResult> {
     return {
       error: friendlyError(
         e,
-        "O'chirib bo'lmadi: bu mavzuga bog'liq masalalar bor. Avval ularni boshqa mavzuga ko'chiring."
+        "O'chirib bo'lmadi: bu mavzuga bog'liq masala yoki testlar bor. Avval ularni boshqa mavzuga ko'chiring."
       ),
     };
   }

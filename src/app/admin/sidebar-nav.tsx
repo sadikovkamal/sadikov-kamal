@@ -11,6 +11,7 @@ import {
   FilePlus,
   Wrench,
   Users,
+  ListChecks,
   Contact,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +47,7 @@ const SECTIONS: NavSection[] = [
     label: "Kontent",
     items: [
       { href: "/admin/problems", label: "Masalalar", icon: BookOpen, prefix: true },
+      { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true },
       { href: "/admin/students", label: "O'quvchilar", icon: Contact, prefix: true },
     ],
   },

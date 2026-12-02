@@ -71,7 +71,7 @@ export async function deleteAgeCategoryAction(
     return {
       error: friendly(
         e,
-        "O'chirib bo'lmadi: bu toifaga tegishli masalalar bor. Avval ularni boshqa toifaga ko'chiring."
+        "O'chirib bo'lmadi: bu toifaga tegishli masala yoki testlar bor. Avval ularni boshqa toifaga ko'chiring."
       ),
     };
   }

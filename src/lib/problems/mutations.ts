@@ -31,7 +31,7 @@ export class ProblemRuleError extends Error {}
  *
  * Reads only the owner's rows; one query per taxonomy that's touched.
  */
-async function assertOwnLeaves(
+export async function assertOwnLeaves(
   tx: Pick<typeof db, "select">,
   ownerId: string,
   ids: {

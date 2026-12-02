@@ -589,7 +589,7 @@ export async function listProblems(
  * The `katex.min.css` is loaded by the problems segment layout, so the
  * rendered output styles correctly on every problem-related route.
  */
-function stripMarkdownToPreview(md: string, maxLen: number): string {
+export function stripMarkdownToPreview(md: string, maxLen: number): string {
   // 1. Strip non-math markdown. We keep math delimiters intact for the
   //    next phase; the regexes below avoid the $...$ runs.
   const cleaned = md

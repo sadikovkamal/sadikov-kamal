@@ -1,0 +1,51 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { deleteTestAction } from "../_actions";
+
+export function DeleteTestButton({ code }: { code: string }) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function onDelete() {
+    startTransition(async () => {
+      // Redirects to the list on success.
+      const res = await deleteTestAction(code);
+      if (res?.error) setError(res.error);
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="destructive" size="sm">{"O'chirish"}</Button>} />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{"Bu testni o'chirasizmi?"}</DialogTitle>
+          <DialogDescription>
+            {"Bu amal qaytarib bo'lmaydi. Savol, variantlar va javoblar o'chiriladi."}
+          </DialogDescription>
+        </DialogHeader>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+            Bekor qilish
+          </Button>
+          <Button variant="destructive" onClick={onDelete} disabled={isPending}>
+            {isPending ? "O'chirilmoqda…" : "O'chirish"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
