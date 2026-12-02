@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   problems,
@@ -11,58 +11,86 @@ import {
   topics,
   sources,
   methods,
+  ageCategories,
 } from "@/db/schema";
 import { formatProblemCode, parseProblemCodeSeq } from "./codes";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 
 /**
- * Throw if any of the given ids is a parent in its taxonomy. Run
- * inside every problem-write mutation so a tampered or stale client
- * can't sneak a problem onto a parent node.
- *
- * Reads only the columns we need from both taxonomies; one query each.
+ * Thrown for taxonomy rule violations (parent node, or an id that isn't
+ * the owner's). The message is written for the teacher and may be shown
+ * as-is; other errors are logged and replaced by a generic message.
  */
-async function assertLeavesOnly(
+export class ProblemRuleError extends Error {}
+
+/**
+ * Throw unless every given id belongs to `ownerId`'s taxonomy and, for
+ * the nested taxonomies, is a leaf. Run inside every problem-write
+ * mutation so a tampered or stale client can neither link another
+ * teacher's taxonomy nor sneak a problem onto a parent node.
+ *
+ * Reads only the owner's rows; one query per taxonomy that's touched.
+ */
+async function assertOwnLeaves(
   tx: Pick<typeof db, "select">,
-  sourceIds: string[],
-  topicIds: string[],
-  methodIds: string[] = []
+  ownerId: string,
+  ids: {
+    sourceIds?: string[];
+    topicIds?: string[];
+    methodIds?: string[];
+    ageCategoryIds?: string[];
+  }
 ): Promise<void> {
-  if (sourceIds.length > 0) {
-    const allSources = await tx
-      .select({ id: sources.id, parentId: sources.parentId })
-      .from(sources);
-    const sourceParents = parentIdSet(allSources);
-    const badSource = sourceIds.find((id) => sourceParents.has(id));
-    if (badSource) {
-      throw new Error(
-        `Parent guruh manbaga masala biriktirib bo'lmaydi (${badSource})`
+  const nested = [
+    { table: sources, ids: ids.sourceIds, label: "manba" },
+    { table: topics, ids: ids.topicIds, label: "mavzu" },
+    { table: methods, ids: ids.methodIds, label: "metod" },
+  ] as const;
+  for (const { table, ids: wanted, label } of nested) {
+    if (!wanted?.length) continue;
+    const rows = await tx
+      .select({ id: table.id, parentId: table.parentId })
+      .from(table)
+      .where(eq(table.ownerId, ownerId));
+    const own = new Set(rows.map((r) => r.id));
+    const foreign = wanted.find((id) => !own.has(id));
+    if (foreign) {
+      throw new ProblemRuleError(`Bunday ${label} topilmadi (${foreign})`);
+    }
+    const parents = parentIdSet(rows);
+    const bad = wanted.find((id) => parents.has(id));
+    if (bad) {
+      throw new ProblemRuleError(
+        `Parent guruh ${label}ga masala biriktirib bo'lmaydi (${bad})`
       );
     }
   }
-  if (topicIds.length > 0) {
-    const allTopics = await tx
-      .select({ id: topics.id, parentId: topics.parentId })
-      .from(topics);
-    const topicParents = parentIdSet(allTopics);
-    const badTopic = topicIds.find((id) => topicParents.has(id));
-    if (badTopic) {
-      throw new Error(
-        `Parent guruh mavzuga masala biriktirib bo'lmaydi (${badTopic})`
-      );
+  if (ids.ageCategoryIds?.length) {
+    const rows = await tx
+      .select({ id: ageCategories.id })
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId));
+    const own = new Set(rows.map((r) => r.id));
+    const foreign = ids.ageCategoryIds.find((id) => !own.has(id));
+    if (foreign) {
+      throw new ProblemRuleError(`Bunday yosh toifasi topilmadi (${foreign})`);
     }
   }
-  if (methodIds.length > 0) {
-    const allMethods = await tx
-      .select({ id: methods.id, parentId: methods.parentId })
-      .from(methods);
-    const methodParents = parentIdSet(allMethods);
-    const badMethod = methodIds.find((id) => methodParents.has(id));
-    if (badMethod) {
-      throw new Error(
-        `Parent guruh metodga masala biriktirib bo'lmaydi (${badMethod})`
-      );
-    }
+}
+
+/** Throw unless every id is a problem owned by `ownerId`. */
+async function assertOwnProblems(
+  tx: Pick<typeof db, "select">,
+  ownerId: string,
+  ids: string[]
+): Promise<void> {
+  if (ids.length === 0) return;
+  const rows = await tx
+    .select({ id: problems.id })
+    .from(problems)
+    .where(and(inArray(problems.id, ids), eq(problems.createdBy, ownerId)));
+  if (rows.length !== new Set(ids).size) {
+    throw new ProblemRuleError("Masala topilmadi");
   }
 }
 
@@ -85,7 +113,8 @@ export interface ProblemInput {
 }
 
 /**
- * Insert a problem and all its junction rows in a single transaction.
+ * Insert a problem owned by `createdBy` and all its junction rows in a
+ * single transaction. Every linked taxonomy id must be `createdBy`'s.
  * If any insert fails, the whole thing rolls back — no orphaned junctions.
  *
  * The `code` is auto-assigned: we read max(code) inside the transaction
@@ -96,12 +125,12 @@ export interface ProblemInput {
  */
 export async function createProblemTx(input: ProblemInput, createdBy: string) {
   return db.transaction(async (tx) => {
-    await assertLeavesOnly(
-      tx,
-      [input.sourceId],
-      input.topicIds,
-      input.methodIds ?? []
-    );
+    await assertOwnLeaves(tx, createdBy, {
+      sourceIds: [input.sourceId],
+      topicIds: input.topicIds,
+      methodIds: input.methodIds,
+      ageCategoryIds: input.ageCategoryIds,
+    });
     // Compute next code from the current max. Pulling just max() keeps
     // this O(1) instead of fetching every code.
     const [maxRow] = await tx
@@ -179,15 +208,17 @@ export async function createProblemTx(input: ProblemInput, createdBy: string) {
  */
 export async function updateProblemTx(
   id: string,
-  input: ProblemInput
+  input: ProblemInput,
+  ownerId: string
 ): Promise<{ orphanStorageKeys: string[] }> {
   return db.transaction(async (tx) => {
-    await assertLeavesOnly(
-      tx,
-      [input.sourceId],
-      input.topicIds,
-      input.methodIds ?? []
-    );
+    await assertOwnProblems(tx, ownerId, [id]);
+    await assertOwnLeaves(tx, ownerId, {
+      sourceIds: [input.sourceId],
+      topicIds: input.topicIds,
+      methodIds: input.methodIds,
+      ageCategoryIds: input.ageCategoryIds,
+    });
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
@@ -258,9 +289,11 @@ export async function updateProblemTx(
  * storage keys so the caller can clean them up post-commit.
  */
 export async function deleteProblemTx(
-  id: string
+  id: string,
+  ownerId: string
 ): Promise<{ orphanStorageKeys: string[] }> {
   return db.transaction(async (tx) => {
+    await assertOwnProblems(tx, ownerId, [id]);
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
@@ -272,12 +305,15 @@ export async function deleteProblemTx(
 
 /**
  * Bulk-delete N problems. Same orphan-key contract as deleteProblemTx.
+ * All-or-nothing: any id that isn't `ownerId`'s aborts the whole batch.
  */
 export async function bulkDeleteProblemsTx(
-  ids: string[]
+  ids: string[],
+  ownerId: string
 ): Promise<{ orphanStorageKeys: string[] }> {
   if (ids.length === 0) return { orphanStorageKeys: [] };
   return db.transaction(async (tx) => {
+    await assertOwnProblems(tx, ownerId, ids);
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
@@ -312,7 +348,8 @@ export interface BulkUpdateProblemsInput {
 }
 
 export async function bulkUpdateProblemsTx(
-  input: BulkUpdateProblemsInput
+  input: BulkUpdateProblemsInput,
+  ownerId: string
 ): Promise<void> {
   if (input.ids.length === 0) return;
   const touchSource = input.sourceId !== undefined;
@@ -322,12 +359,13 @@ export async function bulkUpdateProblemsTx(
   if (!touchSource && !touchAges && !touchTopics && !touchMethods) return;
 
   await db.transaction(async (tx) => {
-    await assertLeavesOnly(
-      tx,
-      touchSource ? [input.sourceId!] : [],
-      touchTopics ? input.topicIds! : [],
-      touchMethods ? input.methodIds! : []
-    );
+    await assertOwnProblems(tx, ownerId, input.ids);
+    await assertOwnLeaves(tx, ownerId, {
+      sourceIds: touchSource ? [input.sourceId!] : [],
+      topicIds: input.topicIds,
+      methodIds: input.methodIds,
+      ageCategoryIds: input.ageCategoryIds,
+    });
     if (touchSource) {
       await tx
         .update(problems)

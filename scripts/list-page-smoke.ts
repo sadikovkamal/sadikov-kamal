@@ -8,7 +8,7 @@
 
 import "../src/db/load-env";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import { problems, ageCategories } from "../src/db/schema";
 import {
@@ -26,9 +26,9 @@ async function main() {
     (u) => u.email === "admin@example.com"
   );
   if (!admin) throw new Error("admin missing");
-  const algebra = (await db.query.topics.findMany()).find((t) => t.name === "Algebra")!;
-  const imo = (await db.query.sources.findMany()).find((s) => s.name === "IMO")!;
-  const grade10 = (await db.select().from(ageCategories)).find(
+  const algebra = (await db.query.topics.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((t) => t.name === "Algebra")!;
+  const imo = (await db.query.sources.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((s) => s.name === "IMO")!;
+  const grade10 = (await db.select().from(ageCategories).where(eq(ageCategories.ownerId, admin.id))).find(
     (c) => c.name === "10-sinf"
   );
   if (!grade10) throw new Error("seed age category '10-sinf' missing");

@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { getProblemByCode } from "@/lib/problems/queries";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
@@ -27,7 +28,7 @@ export default async function EditProblemPage({
   // The dynamic segment is the problem's P####### code.
   params: Promise<{ id: string }>;
 }) {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const { id: code } = await params;
 
   const [
@@ -37,11 +38,15 @@ export default async function EditProblemPage({
     ageCategoriesAvailable,
     methodsAvailable,
   ] = await Promise.all([
-    getProblemByCode(code),
-    db.select().from(topics).orderBy(topics.name),
-    listSourcesWithCounts(),
-    db.select().from(ageCategories).orderBy(ageCategories.code),
-    db.select().from(methods).orderBy(methods.code),
+    getProblemByCode(ownerId, code),
+    db.select().from(topics).where(eq(topics.ownerId, ownerId)).orderBy(topics.name),
+    listSourcesWithCounts(ownerId),
+    db
+      .select()
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
+      .orderBy(ageCategories.code),
+    db.select().from(methods).where(eq(methods.ownerId, ownerId)).orderBy(methods.code),
   ]);
   if (!p) notFound();
 

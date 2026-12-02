@@ -61,13 +61,14 @@ async function main() {
 
   console.log("[seed-prod] creating super_admin user...");
   const passwordHash = await bcrypt.hash(password, 12);
-  await db.insert(users).values({
+  const [admin] = await db.insert(users).values({
     email,
     passwordHash,
     fullName: name,
     isAdmin: true,
     isTeacher: true,
-  });
+  }).returning({ id: users.id });
+  const ownerId = admin!.id;
   console.log(`[seed-prod] admin user created: ${email}`);
 
   // Default age categories — needed for the form to be usable on day 1.
@@ -79,18 +80,18 @@ async function main() {
   if (ageRows.length === 0) {
     console.log("[seed-prod] seeding age categories...");
     await db.insert(ageCategories).values([
-      { code: "A000001", name: "1-sinf" },
-      { code: "A000002", name: "2-sinf" },
-      { code: "A000003", name: "3-sinf" },
-      { code: "A000004", name: "4-sinf" },
-      { code: "A000005", name: "5-sinf" },
-      { code: "A000006", name: "6-sinf" },
-      { code: "A000007", name: "7-sinf" },
-      { code: "A000008", name: "8-sinf" },
-      { code: "A000009", name: "9-sinf" },
-      { code: "A000010", name: "10-sinf" },
-      { code: "A000011", name: "11-sinf" },
-      { code: "A000012", name: "Talaba" },
+      { ownerId, code: "A000001", name: "1-sinf" },
+      { ownerId, code: "A000002", name: "2-sinf" },
+      { ownerId, code: "A000003", name: "3-sinf" },
+      { ownerId, code: "A000004", name: "4-sinf" },
+      { ownerId, code: "A000005", name: "5-sinf" },
+      { ownerId, code: "A000006", name: "6-sinf" },
+      { ownerId, code: "A000007", name: "7-sinf" },
+      { ownerId, code: "A000008", name: "8-sinf" },
+      { ownerId, code: "A000009", name: "9-sinf" },
+      { ownerId, code: "A000010", name: "10-sinf" },
+      { ownerId, code: "A000011", name: "11-sinf" },
+      { ownerId, code: "A000012", name: "Talaba" },
     ]);
   }
 
@@ -103,23 +104,25 @@ async function main() {
     const roots = await db
       .insert(sources)
       .values([
-        { code: "S000001", name: "Olimpiadalar" },
-        { code: "S000002", name: "Kitoblar" },
-        { code: "S000003", name: "Kurslar" },
-        { code: "S000004", name: "Boshqa" },
+        { ownerId, code: "S000001", name: "Olimpiadalar" },
+        { ownerId, code: "S000002", name: "Kitoblar" },
+        { ownerId, code: "S000003", name: "Kurslar" },
+        { ownerId, code: "S000004", name: "Boshqa" },
       ])
       .returning({ id: sources.id, name: sources.name });
 
     const olimpiadalarId = roots.find((r) => r.name === "Olimpiadalar")!.id;
     await db.insert(sources).values([
-      { code: "S000005", name: "IMO", parentId: olimpiadalarId },
-      { code: "S000006", name: "IMO Shortlist", parentId: olimpiadalarId },
+      { ownerId, code: "S000005", name: "IMO", parentId: olimpiadalarId },
+      { ownerId, code: "S000006", name: "IMO Shortlist", parentId: olimpiadalarId },
       {
+        ownerId,
         code: "S000007",
         name: "Respublika olimpiadasi",
         parentId: olimpiadalarId,
       },
       {
+        ownerId,
         code: "S000008",
         name: "Hudud olimpiadasi",
         parentId: olimpiadalarId,
@@ -131,12 +134,12 @@ async function main() {
   if (topicRows.length === 0) {
     console.log("[seed-prod] seeding default top-level topics...");
     const topicData = [
-      { code: "T000001", name: "Algebra" },
-      { code: "T000002", name: "Geometriya" },
-      { code: "T000003", name: "Tengsizliklar" },
-      { code: "T000004", name: "Funksional tenglamalar" },
-      { code: "T000005", name: "Sonlar nazariyasi" },
-      { code: "T000006", name: "Diskret matematika" },
+      { ownerId, code: "T000001", name: "Algebra" },
+      { ownerId, code: "T000002", name: "Geometriya" },
+      { ownerId, code: "T000003", name: "Tengsizliklar" },
+      { ownerId, code: "T000004", name: "Funksional tenglamalar" },
+      { ownerId, code: "T000005", name: "Sonlar nazariyasi" },
+      { ownerId, code: "T000006", name: "Diskret matematika" },
     ];
     await db.insert(topics).values(topicData);
   }

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import {
   listSourcesWithCounts,
   listTopicsForSource,
@@ -31,7 +31,7 @@ export default async function SourceTopicsPage({
   params: Promise<{ code: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const { code } = await params;
   const sp = await searchParams;
 
@@ -41,7 +41,8 @@ export default async function SourceTopicsPage({
   const [source] = await db
     .select()
     .from(sources)
-    .where(eq(sources.code, code))
+    // Codes are per owner: another teacher's code is a 404 here.
+    .where(and(eq(sources.ownerId, ownerId), eq(sources.code, code)))
     .limit(1);
   if (!source) notFound();
 
@@ -56,7 +57,7 @@ export default async function SourceTopicsPage({
     .filter(Boolean);
 
   const [allSources, allAgeCategories] = await Promise.all([
-    listSourcesWithCounts(),
+    listSourcesWithCounts(ownerId),
     db
       .select({
         id: ageCategories.id,
@@ -64,6 +65,7 @@ export default async function SourceTopicsPage({
         name: ageCategories.name,
       })
       .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
       .orderBy(ageCategories.code),
   ]);
   const ageCodeToId = new Map(
@@ -74,6 +76,7 @@ export default async function SourceTopicsPage({
     .filter((id): id is string => !!id);
 
   const topicsForSource = await listTopicsForSource(
+    ownerId,
     source.id,
     selectedAgeIds.length > 0 ? selectedAgeIds : undefined
   );

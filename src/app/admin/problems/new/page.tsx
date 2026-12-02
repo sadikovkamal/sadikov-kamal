@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, Download, Sparkles } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { ProblemForm } from "@/components/problem-form";
@@ -15,19 +16,23 @@ export const metadata: Metadata = {
 };
 
 export default async function NewProblemPage() {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const [
     topicsAvailable,
     sourcesAvailable,
     ageCategoriesAvailable,
     methodsAvailable,
   ] = await Promise.all([
-    db.select().from(topics).orderBy(topics.name),
+    db.select().from(topics).where(eq(topics.ownerId, ownerId)).orderBy(topics.name),
     // Sources go through the same query the /admin/sources page uses
     // so the picker shows logo URLs already resolved against R2.
-    listSourcesWithCounts(),
-    db.select().from(ageCategories).orderBy(ageCategories.code),
-    db.select().from(methods).orderBy(methods.code),
+    listSourcesWithCounts(ownerId),
+    db
+      .select()
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
+      .orderBy(ageCategories.code),
+    db.select().from(methods).where(eq(methods.ownerId, ownerId)).orderBy(methods.code),
   ]);
 
   return (

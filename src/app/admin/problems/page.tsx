@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources, topics, methods } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { listProblems } from "@/lib/problems/queries";
 import { Button } from "@/components/ui/button";
 import { parseSearchParams } from "./_url-state";
@@ -21,7 +22,7 @@ export default async function ProblemsListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const sp = await searchParams;
 
   const usp = new URLSearchParams();
@@ -49,7 +50,7 @@ export default async function ProblemsListPage({
     topicsAvailable,
     methodsAvailable,
   ] = await Promise.all([
-    listProblems(filters, sort, page, pageSize),
+    listProblems(ownerId, filters, sort, page, pageSize),
     db
       .select({
         id: sources.id,
@@ -58,6 +59,7 @@ export default async function ProblemsListPage({
         parentId: sources.parentId,
       })
       .from(sources)
+      .where(eq(sources.ownerId, ownerId))
       .orderBy(sources.code),
     db
       .select({
@@ -66,6 +68,7 @@ export default async function ProblemsListPage({
         name: ageCategories.name,
       })
       .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
       .orderBy(ageCategories.code),
     db
       .select({
@@ -75,6 +78,7 @@ export default async function ProblemsListPage({
         parentId: topics.parentId,
       })
       .from(topics)
+      .where(eq(topics.ownerId, ownerId))
       .orderBy(topics.name),
     db
       .select({
@@ -84,6 +88,7 @@ export default async function ProblemsListPage({
         parentId: methods.parentId,
       })
       .from(methods)
+      .where(eq(methods.ownerId, ownerId))
       .orderBy(methods.name),
   ]);
 

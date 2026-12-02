@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { SourcesExplorer } from "./sources-explorer";
 import { PageHeader } from "../_components/page-header";
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function SourcesPage() {
-  await requireRole("teacher");
-  const sources = await listSourcesWithCounts();
+  const { ownerId } = await getOwnerScope();
+  const sources = await listSourcesWithCounts(ownerId);
 
   return (
     <div className="space-y-5">

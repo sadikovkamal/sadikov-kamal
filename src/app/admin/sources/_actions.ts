@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   createSource,
   updateSource,
@@ -29,13 +29,13 @@ const idSchema = z.string().uuid();
 export type ActionResult = { success: true } | { error: string };
 
 export async function createSourceAction(raw: unknown): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   try {
-    await createSource(parsed.data);
+    await createSource(parsed.data, ownerId);
   } catch (e) {
     return { error: friendly(e, "Manba yaratib bo'lmadi") };
   }
@@ -48,7 +48,7 @@ export async function updateSourceAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
@@ -58,7 +58,7 @@ export async function updateSourceAction(
     return { error: "Manba o'ziga parent bo'la olmaydi" };
   }
   try {
-    await updateSource(id, parsed.data);
+    await updateSource(id, parsed.data, ownerId);
   } catch (e) {
     return { error: friendly(e, "Saqlash muvaffaqiyatsiz tugadi") };
   }
@@ -68,10 +68,10 @@ export async function updateSourceAction(
 }
 
 export async function deleteSourceAction(id: string): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
-    await deleteSource(id);
+    await deleteSource(id, ownerId);
   } catch (e) {
     return {
       error: friendly(

@@ -1,12 +1,12 @@
 "use server";
 
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { problems } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import { deleteFile } from "@/lib/storage/r2";
 import {
   createProblemTx,
@@ -14,6 +14,7 @@ import {
   deleteProblemTx,
   bulkDeleteProblemsTx,
   bulkUpdateProblemsTx,
+  ProblemRuleError,
   type ProblemInput,
 } from "@/lib/problems/mutations";
 import { BULK_OP_LIMIT } from "./_constants";
@@ -24,11 +25,14 @@ import { PROBLEM_CODE_REGEX } from "@/lib/problems/codes";
  * single-item actions take a code, resolve it to the internal UUID,
  * then call the mutation. Returns the UUID, or `null` if no row.
  */
-async function resolveProblemIdByCode(code: string): Promise<string | null> {
+async function resolveProblemIdByCode(
+  code: string,
+  ownerId: string
+): Promise<string | null> {
   const row = await db
     .select({ id: problems.id })
     .from(problems)
-    .where(eq(problems.code, code))
+    .where(and(eq(problems.code, code), eq(problems.createdBy, ownerId)))
     .limit(1);
   return row[0]?.id ?? null;
 }
@@ -58,11 +62,11 @@ const PROBLEM_IMAGE_KEY_RE =
   /^problems\/(?:imported\/\d+|[A-Za-z0-9_-]+)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp)$/;
 
 /**
- * Leaf-guard errors from the mutations are written for the admin; any
- * other error (Drizzle/Postgres) is logged and replaced by `fallback`.
+ * Taxonomy-rule errors from the mutations are written for the teacher;
+ * any other error (Drizzle/Postgres) is logged and replaced by `fallback`.
  */
 function userMessage(e: unknown, fallback: string): string {
-  if (e instanceof Error && e.message.startsWith("Parent guruh")) {
+  if (e instanceof ProblemRuleError) {
     return e.message;
   }
   console.error("[problems]", e);
@@ -125,7 +129,7 @@ async function cleanupOrphans(keys: string[]) {
 export async function createProblemAction(
   raw: unknown
 ): Promise<ProblemActionResult> {
-  const user = await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -135,7 +139,7 @@ export async function createProblemAction(
 
   let created: { id: string; code: string };
   try {
-    created = await createProblemTx(input, user.id);
+    created = await createProblemTx(input, ownerId);
   } catch (e) {
     return { error: userMessage(e, "Masalani saqlab bo'lmadi") };
   }
@@ -149,21 +153,21 @@ export async function updateProblemAction(
   code: string,
   raw: unknown
 ): Promise<ProblemActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
-  const id = await resolveProblemIdByCode(code);
+  const id = await resolveProblemIdByCode(code, ownerId);
   if (!id) return { error: "Masala topilmadi" };
 
   const input: ProblemInput = parsed.data;
 
   let orphans: string[] = [];
   try {
-    const result = await updateProblemTx(id, input);
+    const result = await updateProblemTx(id, input, ownerId);
     orphans = result.orphanStorageKeys;
   } catch (e) {
     return { error: userMessage(e, "Masalani saqlab bo'lmadi") };
@@ -178,15 +182,15 @@ export async function updateProblemAction(
 export async function deleteProblemAction(
   code: string
 ): Promise<ProblemActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
 
-  const id = await resolveProblemIdByCode(code);
+  const id = await resolveProblemIdByCode(code, ownerId);
   if (!id) return { error: "Masala topilmadi" };
 
   let orphans: string[] = [];
   try {
-    const result = await deleteProblemTx(id);
+    const result = await deleteProblemTx(id, ownerId);
     orphans = result.orphanStorageKeys;
   } catch (e) {
     return { error: userMessage(e, "Masala o'chirilmadi") };
@@ -215,7 +219,7 @@ const bulkDeleteSchema = z
 export async function bulkDeleteProblemsAction(
   ids: string[],
 ): Promise<{ error: string } | { deletedIds: string[] }> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = bulkDeleteSchema.safeParse(ids);
   if (!parsed.success) {
     return {
@@ -226,7 +230,7 @@ export async function bulkDeleteProblemsAction(
 
   let orphans: string[] = [];
   try {
-    const result = await bulkDeleteProblemsTx(parsed.data);
+    const result = await bulkDeleteProblemsTx(parsed.data, ownerId);
     orphans = result.orphanStorageKeys;
   } catch (e) {
     return { error: userMessage(e, "Masalalarni o'chirib bo'lmadi") };
@@ -275,7 +279,7 @@ const bulkUpdateSchema = z
   );
 
 export async function bulkUpdateProblemsAction(input: unknown) {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = bulkUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -283,7 +287,7 @@ export async function bulkUpdateProblemsAction(input: unknown) {
     };
   }
   try {
-    await bulkUpdateProblemsTx(parsed.data);
+    await bulkUpdateProblemsTx(parsed.data, ownerId);
   } catch (e) {
     return { error: userMessage(e, "Masalalarni o'zgartirib bo'lmadi") };
   }

@@ -46,16 +46,16 @@ async function main() {
     name: "Smoke Topic 99",
     parentId: null,
     description: null,
-  });
+  }, admin.id);
   assert(typeof topicId === "string" && topicId.length > 0, "createTopic id");
 
   const childId = await createTopic({
     name: "Smoke Child 99",
     parentId: topicId,
     description: "child of Smoke Topic 99",
-  });
+  }, admin.id);
 
-  const topicsList = await listTopicsWithCounts();
+  const topicsList = await listTopicsWithCounts(admin.id);
   const found = topicsList.find((t) => t.id === topicId);
   assert(found, "listTopics did not include smoke-topic");
   assert(found!.problemCount === 0, "fresh topic should have 0 problems");
@@ -68,8 +68,8 @@ async function main() {
     name: "Smoke Topic Renamed",
     parentId: null,
     description: "updated",
-  });
-  const renamed = (await listTopicsWithCounts()).find((t) => t.id === topicId);
+  }, admin.id);
+  const renamed = (await listTopicsWithCounts(admin.id)).find((t) => t.id === topicId);
   assert(renamed?.name === "Smoke Topic Renamed", "topic rename failed");
   console.log(`[3] updateTopic ok`);
 
@@ -79,14 +79,14 @@ async function main() {
     parentId: null,
     logoStorageKey: null,
     description: null,
-  });
+  }, admin.id);
   await updateSource(sourceId, {
     name: "Smoke Source Updated",
     parentId: null,
     logoStorageKey: null,
     description: null,
-  });
-  const sourcesList = await listSourcesWithCounts();
+  }, admin.id);
+  const sourcesList = await listSourcesWithCounts(admin.id);
   const sFound = sourcesList.find((s) => s.id === sourceId);
   assert(sFound?.name === "Smoke Source Updated", `source name=${sFound?.name}`);
   assert(sFound?.parentId === null, `source parentId=${sFound?.parentId}`);
@@ -102,7 +102,7 @@ async function main() {
       sourceId,
       topicIds: [childId],
       ageCategoryIds: [
-        (await db.select().from(ageCategories)).find(
+        (await db.select().from(ageCategories).where(eq(ageCategories.ownerId, admin.id))).find(
           (c) => c.name === "9-sinf"
         )!.id,
       ],
@@ -115,20 +115,20 @@ async function main() {
   // catches the correlated-subquery-shadowing bug where the inner
   // `problems.id` shadowed the outer `sources.id` and the count was
   // permanently 0.
-  const afterAttach = await listSourcesWithCounts();
+  const afterAttach = await listSourcesWithCounts(admin.id);
   const leafCount = afterAttach.find((s) => s.id === sourceId)?.problemCount;
   assert(
     leafCount === 1,
     `leaf source rollup must be 1 after one attached problem, got ${leafCount}`
   );
-  const childTopicCount = (await listTopicsWithCounts()).find(
+  const childTopicCount = (await listTopicsWithCounts(admin.id)).find(
     (t) => t.id === childId
   )?.problemCount;
   assert(
     childTopicCount === 1,
     `leaf topic rollup must be 1 after one attached problem, got ${childTopicCount}`
   );
-  const parentTopicCount = (await listTopicsWithCounts()).find(
+  const parentTopicCount = (await listTopicsWithCounts(admin.id)).find(
     (t) => t.id === topicId
   )?.problemCount;
   assert(
@@ -142,7 +142,7 @@ async function main() {
   // topic's ancestors so the tree is connected, (c) report count=1 on
   // both the leaf and the parent (via rollup), and (d) NOT include any
   // unrelated topic from the global taxonomy.
-  const subtree = await listTopicsForSource(sourceId);
+  const subtree = await listTopicsForSource(admin.id, sourceId);
   const ids = new Set(subtree.map((t) => t.id));
   assert(
     ids.has(childId) && ids.has(topicId),
@@ -159,7 +159,7 @@ async function main() {
     `per-source parent rollup must be 1, got ${parentRow?.problemCount}`
   );
   // The full DB has many other topics; none of them should show up here.
-  const allTopicCount = (await listTopicsWithCounts()).length;
+  const allTopicCount = (await listTopicsWithCounts(admin.id)).length;
   assert(
     subtree.length < allTopicCount,
     `listTopicsForSource must be a strict subset (sub=${subtree.length}, all=${allTopicCount})`
@@ -170,10 +170,10 @@ async function main() {
   // here. Same shape as the source variant — assert leaf + ancestor
   // both come back with count=1, and the result is a strict subset of
   // the global topic list.
-  const age9 = (await db.select().from(ageCategories)).find(
+  const age9 = (await db.select().from(ageCategories).where(eq(ageCategories.ownerId, admin.id))).find(
     (c) => c.name === "9-sinf"
   )!;
-  const acSubtree = await listTopicsForAgeCategory(age9.id);
+  const acSubtree = await listTopicsForAgeCategory(admin.id, age9.id);
   const acIds = new Set(acSubtree.map((t) => t.id));
   assert(
     acIds.has(childId) && acIds.has(topicId),
@@ -194,14 +194,14 @@ async function main() {
   // Source filter applied to the age-category lookup: an unrelated
   // source must return an empty tree, while the actual source returns
   // the same hit as the unfiltered call.
-  const acEmpty = await listTopicsForAgeCategory(age9.id, [
+  const acEmpty = await listTopicsForAgeCategory(admin.id, age9.id, [
     "00000000-0000-0000-0000-000000000000",
   ]);
   assert(
     acEmpty.length === 0,
     `source filter with unknown id must return empty tree, got ${acEmpty.length} rows`
   );
-  const acWithRealSource = await listTopicsForAgeCategory(age9.id, [sourceId]);
+  const acWithRealSource = await listTopicsForAgeCategory(admin.id, age9.id, [sourceId]);
   assert(
     acWithRealSource.some((t) => t.id === childId),
     "source filter with the real sourceId must still surface the leaf"
@@ -211,14 +211,14 @@ async function main() {
   // Symmetric check on the source listing: passing an unrelated age
   // category id returns an empty tree; passing the real one keeps the
   // leaf in the result.
-  const srcEmpty = await listTopicsForSource(sourceId, [
+  const srcEmpty = await listTopicsForSource(admin.id, sourceId, [
     "00000000-0000-0000-0000-000000000000",
   ]);
   assert(
     srcEmpty.length === 0,
     `age filter with unknown id must return empty tree, got ${srcEmpty.length} rows`
   );
-  const srcWithRealAge = await listTopicsForSource(sourceId, [age9.id]);
+  const srcWithRealAge = await listTopicsForSource(admin.id, sourceId, [age9.id]);
   assert(
     srcWithRealAge.some((t) => t.id === childId),
     "age filter with the real ageCategoryId must still surface the leaf"
@@ -227,7 +227,7 @@ async function main() {
 
   let deleteFailed = false;
   try {
-    await deleteSource(sourceId);
+    await deleteSource(sourceId, admin.id);
   } catch {
     deleteFailed = true;
   }
@@ -238,19 +238,19 @@ async function main() {
   // so deleting childId should hit the FK restrict on problem_topics.
   let topicDeleteFailed = false;
   try {
-    await deleteTopic(childId);
+    await deleteTopic(childId, admin.id);
   } catch {
     topicDeleteFailed = true;
   }
-  assert(topicDeleteFailed, "deleteTopic(childId) should have failed (FK restrict)");
+  assert(topicDeleteFailed, "deleteTopic(childId, admin.id) should have failed (FK restrict)");
   console.log(`[6] FK restrict on topic delete works`);
 
   // Clean up: delete problem first to release FK
   await db.delete(problems).where(eq(problems.id, problemId));
   // Now delete topic + source for real
-  await deleteTopic(childId);
-  await deleteTopic(topicId);
-  await deleteSource(sourceId);
+  await deleteTopic(childId, admin.id);
+  await deleteTopic(topicId, admin.id);
+  await deleteSource(sourceId, admin.id);
   console.log(`[7] cascade cleanup of topics + source after problem delete`);
 
   console.log(`\nTaxonomy smoke: PASSED`);

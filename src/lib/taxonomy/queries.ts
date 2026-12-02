@@ -23,7 +23,10 @@ export interface TopicWithCount {
   problemCount: number;
 }
 
-export async function listTopicsWithCounts(): Promise<TopicWithCount[]> {
+/** All of `ownerId`'s queries below read only that teacher's rows. */
+export async function listTopicsWithCounts(
+  ownerId: string
+): Promise<TopicWithCount[]> {
   // Same shape as listSourcesWithCounts (two queries + JS merge) — see
   // the long comment there. Junction tables don't have an `id` column
   // so the old correlated subquery happened to resolve correctly, but
@@ -39,6 +42,7 @@ export async function listTopicsWithCounts(): Promise<TopicWithCount[]> {
         description: topics.description,
       })
       .from(topics)
+      .where(eq(topics.ownerId, ownerId))
       // Sort by code so the listing order is stable and predictable. The
       // page builds a tree on top of this so display order ultimately
       // follows the tree shape, but the stable input keeps it deterministic.
@@ -49,6 +53,8 @@ export async function listTopicsWithCounts(): Promise<TopicWithCount[]> {
         count: sql<number>`count(*)::int`,
       })
       .from(problemTopics)
+      .innerJoin(problems, eq(problems.id, problemTopics.problemId))
+      .where(eq(problems.createdBy, ownerId))
       .groupBy(problemTopics.topicId),
   ]);
 
@@ -86,7 +92,9 @@ export interface SourceWithCount {
   problemCount: number;
 }
 
-export async function listSourcesWithCounts(): Promise<SourceWithCount[]> {
+export async function listSourcesWithCounts(
+  ownerId: string
+): Promise<SourceWithCount[]> {
   // Two parallel queries instead of a correlated subquery: the previous
   // approach used `WHERE problems.source_id = sources.id` inline, which
   // Drizzle rendered with an unqualified `"id"` — and since `problems`
@@ -104,6 +112,7 @@ export async function listSourcesWithCounts(): Promise<SourceWithCount[]> {
         description: sources.description,
       })
       .from(sources)
+      .where(eq(sources.ownerId, ownerId))
       // Sort by code so listing order is stable and predictable. The page
       // builds a tree on top, so final display follows the tree shape;
       // the stable code-based input keeps sibling order deterministic.
@@ -114,6 +123,7 @@ export async function listSourcesWithCounts(): Promise<SourceWithCount[]> {
         count: sql<number>`count(*)::int`,
       })
       .from(problems)
+      .where(eq(problems.createdBy, ownerId))
       .groupBy(problems.sourceId),
   ]);
 
@@ -159,9 +169,9 @@ export interface AgeCategoryWithCount {
   problemCount: number;
 }
 
-export async function listAgeCategoriesWithCounts(): Promise<
-  AgeCategoryWithCount[]
-> {
+export async function listAgeCategoriesWithCounts(
+  ownerId: string
+): Promise<AgeCategoryWithCount[]> {
   // Same defensive pattern as the source/topic listings — two queries
   // and a JS merge, so we never rely on Drizzle's outer-scope column
   // resolution inside a correlated subquery.
@@ -174,6 +184,7 @@ export async function listAgeCategoriesWithCounts(): Promise<
         description: ageCategories.description,
       })
       .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
       // Ordered by code so the seeded ladder (A000001 → A000012) reads
       // top-to-bottom as 1-sinf → Talaba, and any admin-added rows land
       // at the end in insertion order.
@@ -184,6 +195,8 @@ export async function listAgeCategoriesWithCounts(): Promise<
         count: sql<number>`count(*)::int`,
       })
       .from(problemAgeCategories)
+      .innerJoin(problems, eq(problems.id, problemAgeCategories.problemId))
+      .where(eq(problems.createdBy, ownerId))
       .groupBy(problemAgeCategories.ageCategoryId),
   ]);
 
@@ -209,7 +222,9 @@ export interface MethodWithCount {
  * Counts are rolled up the tree so a parent method shows the sum of
  * problems sitting under its descendants — same convention as topics.
  */
-export async function listMethodsWithCounts(): Promise<MethodWithCount[]> {
+export async function listMethodsWithCounts(
+  ownerId: string
+): Promise<MethodWithCount[]> {
   const [rows, directCounts] = await Promise.all([
     db
       .select({
@@ -220,6 +235,7 @@ export async function listMethodsWithCounts(): Promise<MethodWithCount[]> {
         description: methods.description,
       })
       .from(methods)
+      .where(eq(methods.ownerId, ownerId))
       .orderBy(methods.code),
     db
       .select({
@@ -227,6 +243,8 @@ export async function listMethodsWithCounts(): Promise<MethodWithCount[]> {
         count: sql<number>`count(*)::int`,
       })
       .from(problemMethods)
+      .innerJoin(problems, eq(problems.id, problemMethods.problemId))
+      .where(eq(problems.createdBy, ownerId))
       .groupBy(problemMethods.methodId),
   ]);
 
@@ -259,6 +277,7 @@ export async function listMethodsWithCounts(): Promise<MethodWithCount[]> {
  * source counts).
  */
 export async function listTopicsForAgeCategory(
+  ownerId: string,
   ageCategoryId: string,
   sourceIds?: string[]
 ): Promise<TopicWithCount[]> {
@@ -273,6 +292,7 @@ export async function listTopicsForAgeCategory(
         description: topics.description,
       })
       .from(topics)
+      .where(eq(topics.ownerId, ownerId))
       .orderBy(topics.code),
     db
       .select({
@@ -286,12 +306,11 @@ export async function listTopicsForAgeCategory(
         eq(problemAgeCategories.problemId, problems.id)
       )
       .where(
-        hasSourceFilter
-          ? and(
-              eq(problemAgeCategories.ageCategoryId, ageCategoryId),
-              inArray(problems.sourceId, sourceIds)
-            )
-          : eq(problemAgeCategories.ageCategoryId, ageCategoryId)
+        and(
+          eq(problems.createdBy, ownerId),
+          eq(problemAgeCategories.ageCategoryId, ageCategoryId),
+          hasSourceFilter ? inArray(problems.sourceId, sourceIds) : undefined
+        )
       )
       .groupBy(problemTopics.topicId),
   ]);
@@ -347,6 +366,7 @@ export async function listTopicsForAgeCategory(
  * listTopicsWithCounts; the tree builder reorders by hierarchy on top.
  */
 export async function listTopicsForSource(
+  ownerId: string,
   sourceId: string,
   ageCategoryIds?: string[]
 ): Promise<TopicWithCount[]> {
@@ -363,6 +383,7 @@ export async function listTopicsForSource(
         description: topics.description,
       })
       .from(topics)
+      .where(eq(topics.ownerId, ownerId))
       .orderBy(topics.code),
     hasAgeFilter
       ? db
@@ -378,6 +399,7 @@ export async function listTopicsForSource(
           )
           .where(
             and(
+              eq(problems.createdBy, ownerId),
               eq(problems.sourceId, sourceId),
               inArray(problemAgeCategories.ageCategoryId, ageCategoryIds)
             )
@@ -394,7 +416,12 @@ export async function listTopicsForSource(
           })
           .from(problems)
           .innerJoin(problemTopics, eq(problemTopics.problemId, problems.id))
-          .where(eq(problems.sourceId, sourceId))
+          .where(
+            and(
+              eq(problems.createdBy, ownerId),
+              eq(problems.sourceId, sourceId)
+            )
+          )
           .groupBy(problemTopics.topicId),
   ]);
 

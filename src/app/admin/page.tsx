@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { sql, desc, gte } from "drizzle-orm";
+import { sql, and, desc, eq, gte } from "drizzle-orm";
 import {
   ArrowUpRight,
   BookOpen,
@@ -20,7 +20,7 @@ import {
   problemTopics,
   problemAgeCategories,
 } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { cn, formatCount } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "./_components/page-header";
@@ -53,7 +53,9 @@ const ActivityChart = dynamic(
  *   4. Yosh toifalari qamrovi + So'nggi qo'shilganlar.
  */
 export default async function AdminDashboard() {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
+  // Every number below is the current teacher's own bank only.
+  const own = eq(problems.createdBy, ownerId);
 
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -72,13 +74,19 @@ export default async function AdminDashboard() {
     activityRaw,
     recentProblems,
   ] = await Promise.all([
-    db.select({ value: sql<number>`count(*)::int` }).from(problems),
+    db.select({ value: sql<number>`count(*)::int` }).from(problems).where(own),
     db
       .select({ value: sql<number>`count(*)::int` })
       .from(problems)
-      .where(gte(problems.createdAt, sevenDaysAgo)),
-    db.select({ value: sql<number>`count(*)::int` }).from(topics),
-    db.select({ value: sql<number>`count(*)::int` }).from(sources),
+      .where(and(own, gte(problems.createdAt, sevenDaysAgo))),
+    db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(topics)
+      .where(eq(topics.ownerId, ownerId)),
+    db
+      .select({ value: sql<number>`count(*)::int` })
+      .from(sources)
+      .where(eq(sources.ownerId, ownerId)),
     db
       .select({
         id: ageCategories.id,
@@ -86,6 +94,7 @@ export default async function AdminDashboard() {
         name: ageCategories.name,
       })
       .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId))
       .orderBy(ageCategories.code),
     db
       .select({
@@ -95,6 +104,7 @@ export default async function AdminDashboard() {
       })
       .from(problemTopics)
       .innerJoin(topics, sql`${topics.id} = ${problemTopics.topicId}`)
+      .where(eq(topics.ownerId, ownerId))
       .groupBy(topics.id, topics.code, topics.name)
       .orderBy(sql`count(*) desc`)
       .limit(8),
@@ -106,6 +116,7 @@ export default async function AdminDashboard() {
       })
       .from(problems)
       .innerJoin(sources, sql`${sources.id} = ${problems.sourceId}`)
+      .where(own)
       .groupBy(sources.id, sources.code, sources.name)
       .orderBy(sql`count(*) desc`)
       .limit(8),
@@ -115,6 +126,8 @@ export default async function AdminDashboard() {
         count: sql<number>`count(*)::int`,
       })
       .from(problemAgeCategories)
+      .innerJoin(problems, eq(problems.id, problemAgeCategories.problemId))
+      .where(own)
       .groupBy(problemAgeCategories.ageCategoryId),
     db
       .select({
@@ -122,7 +135,7 @@ export default async function AdminDashboard() {
         count: sql<number>`count(*)::int`,
       })
       .from(problems)
-      .where(gte(problems.createdAt, thirtyDaysAgo))
+      .where(and(own, gte(problems.createdAt, thirtyDaysAgo)))
       .groupBy(sql`date_trunc('day', ${problems.createdAt})`)
       .orderBy(sql`date_trunc('day', ${problems.createdAt})`),
     db
@@ -134,6 +147,7 @@ export default async function AdminDashboard() {
       })
       .from(problems)
       .leftJoin(sources, sql`${sources.id} = ${problems.sourceId}`)
+      .where(own)
       .orderBy(desc(problems.createdAt))
       .limit(6),
   ]);

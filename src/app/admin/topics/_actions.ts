@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   createTopic,
   updateTopic,
@@ -20,13 +20,13 @@ const idSchema = z.string().uuid();
 export type ActionResult = { success: true } | { error: string };
 
 export async function createTopicAction(raw: unknown): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   try {
-    await createTopic(parsed.data);
+    await createTopic(parsed.data, ownerId);
   } catch (e) {
     return {
       error: friendlyError(e, "Mavzu yaratib bo'lmadi (nom band bo'lishi mumkin)"),
@@ -41,7 +41,7 @@ export async function updateTopicAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
@@ -51,7 +51,7 @@ export async function updateTopicAction(
     return { error: "Mavzu o'ziga parent bo'la olmaydi" };
   }
   try {
-    await updateTopic(id, parsed.data);
+    await updateTopic(id, parsed.data, ownerId);
   } catch (e) {
     return { error: friendlyError(e, "Saqlash muvaffaqiyatsiz tugadi") };
   }
@@ -61,10 +61,10 @@ export async function updateTopicAction(
 }
 
 export async function deleteTopicAction(id: string): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
-    await deleteTopic(id);
+    await deleteTopic(id, ownerId);
   } catch (e) {
     return {
       error: friendlyError(

@@ -26,9 +26,9 @@ async function main() {
   });
   if (!admin) throw new Error("seeded admin missing");
 
-  const topic = (await db.query.topics.findMany()).find((t) => t.name === "Algebra");
-  const source = (await db.query.sources.findMany()).find((s) => s.name === "IMO");
-  const grade9 = (await db.select().from(ageCategories)).find(
+  const topic = (await db.query.topics.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((t) => t.name === "Algebra");
+  const source = (await db.query.sources.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((s) => s.name === "IMO");
+  const grade9 = (await db.select().from(ageCategories).where(eq(ageCategories.ownerId, admin.id))).find(
     (c) => c.name === "9-sinf"
   );
   if (!topic || !source || !grade9) throw new Error("seed data missing");
@@ -111,7 +111,7 @@ async function main() {
     failed = e instanceof Error ? e : new Error(String(e));
   } finally {
     if (createdId) {
-      await deleteProblemTx(createdId);
+      await deleteProblemTx(createdId, admin.id);
       console.log(`[cleanup] deleted ${createdId}`);
     }
     await invalidateSession(token);

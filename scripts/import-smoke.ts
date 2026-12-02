@@ -47,9 +47,9 @@ async function main() {
   void users;
 
   // Pick one of each taxonomy at random from the seed.
-  const [oneSource] = await db.select({ code: sources.code }).from(sources).limit(1);
-  const [oneAge] = await db.select({ code: ageCategories.code }).from(ageCategories).limit(1);
-  const [oneTopic] = await db.select({ code: topics.code }).from(topics).limit(1);
+  const [oneSource] = await db.select({ code: sources.code }).from(sources).where(eq(sources.ownerId, admin.id)).limit(1);
+  const [oneAge] = await db.select({ code: ageCategories.code }).from(ageCategories).where(eq(ageCategories.ownerId, admin.id)).limit(1);
+  const [oneTopic] = await db.select({ code: topics.code }).from(topics).where(eq(topics.ownerId, admin.id)).limit(1);
   assert(oneSource && oneAge && oneTopic, "seed missing — run pnpm db:seed");
 
   const S = oneSource.code;
@@ -101,7 +101,7 @@ Second problem with an image.
   console.log(`[1] parseBundle ok: 2 problems, 1 image`);
 
   // --- Stage 2: validate ------------------------------------------------
-  const report = await validateBundle(bundle);
+  const report = await validateBundle(bundle, admin.id);
   assert(
     report.errorCount === 0,
     `validation errors: ${JSON.stringify(report.problems.filter((p) => p.status === "error"))}`

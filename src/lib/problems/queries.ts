@@ -77,12 +77,12 @@ async function hydrateProblem(problem: typeof problems.$inferSelect) {
 
 /**
  * Fetch a single problem by its UUID with all associations expanded.
- * Returns null if no row exists. Used by mutations and any code path
- * that already has the internal id.
+ * Returns null if no row exists or it isn't `ownerId`'s. Used by any
+ * code path that already has the internal id.
  */
-export async function getProblemById(id: string) {
+export async function getProblemById(ownerId: string, id: string) {
   const problem = await db.query.problems.findFirst({
-    where: eq(problems.id, id),
+    where: and(eq(problems.id, id), eq(problems.createdBy, ownerId)),
   });
   if (!problem) return null;
   return hydrateProblem(problem);
@@ -92,11 +92,12 @@ export async function getProblemById(id: string) {
  * Fetch a single problem by its human-facing `P#######` code. The
  * detail / edit URLs use codes (see /admin/problems/<code>), so this
  * is the resolver the page-level entry points reach for. Returns null
- * if the code doesn't match any row.
+ * if the code doesn't match any of `ownerId`'s problems — callers turn
+ * that into a 404, so another teacher's code looks like a missing one.
  */
-export async function getProblemByCode(code: string) {
+export async function getProblemByCode(ownerId: string, code: string) {
   const problem = await db.query.problems.findFirst({
-    where: eq(problems.code, code),
+    where: and(eq(problems.code, code), eq(problems.createdBy, ownerId)),
   });
   if (!problem) return null;
   return hydrateProblem(problem);
@@ -122,6 +123,7 @@ export async function getProblemByCode(code: string) {
  * methods. No N+1 — total query count is O(1) regardless of `ids.length`.
  */
 export async function getProblemsForPrint(
+  ownerId: string,
   ids: string[],
 ): Promise<PrintProblem[]> {
   if (ids.length === 0) return [];
@@ -139,7 +141,8 @@ export async function getProblemsForPrint(
     })
     .from(problems)
     .leftJoin(sources, eq(sources.id, problems.sourceId))
-    .where(inArray(problems.id, ids));
+    // Other teachers' ids are dropped like deleted ones.
+    .where(and(inArray(problems.id, ids), eq(problems.createdBy, ownerId)));
 
   if (rows.length === 0) return [];
 
@@ -335,12 +338,15 @@ export interface ProblemListResult {
  *   `inArray` over the page's IDs — cost is O(2) regardless of pageSize.
  */
 export async function listProblems(
+  ownerId: string,
   filters: ProblemListFilters,
   sort: ProblemListSort,
   page: number,
   pageSize: number
 ): Promise<ProblemListResult> {
-  const conds: SQL[] = [];
+  // Only the owner's problems; taxonomy codes below are resolved in the
+  // owner's taxonomy too (codes are unique per owner, not globally).
+  const conds: SQL[] = [eq(problems.createdBy, ownerId)];
 
   if (filters.search?.trim()) {
     conds.push(
@@ -357,7 +363,8 @@ export async function listProblems(
         code: sources.code,
         parentId: sources.parentId,
       })
-      .from(sources);
+      .from(sources)
+      .where(eq(sources.ownerId, ownerId));
     const idByCode = new Map(allSources.map((s) => [s.code, s.id]));
     const seedIds = filters.sourceCodes
       .map((c) => idByCode.get(c))
@@ -383,6 +390,7 @@ export async function listProblems(
           .where(
             and(
               eq(problemAgeCategories.problemId, problems.id),
+              eq(ageCategories.ownerId, ownerId),
               inArray(ageCategories.code, filters.ageCategoryCodes)
             )
           )
@@ -398,7 +406,8 @@ export async function listProblems(
         code: topics.code,
         parentId: topics.parentId,
       })
-      .from(topics);
+      .from(topics)
+      .where(eq(topics.ownerId, ownerId));
     const idByCode = new Map(allTopics.map((t) => [t.code, t.id]));
     const seedIds = filters.topicCodes
       .map((c) => idByCode.get(c))
@@ -429,7 +438,8 @@ export async function listProblems(
         code: methods.code,
         parentId: methods.parentId,
       })
-      .from(methods);
+      .from(methods)
+      .where(eq(methods.ownerId, ownerId));
     const idByCode = new Map(allMethods.map((m) => [m.code, m.id]));
     const seedIds = filters.methodCodes
       .map((c) => idByCode.get(c))
@@ -451,7 +461,7 @@ export async function listProblems(
       );
     }
   }
-  const whereClause = conds.length ? and(...conds) : undefined;
+  const whereClause = and(...conds);
 
   const orderColumn =
     sort.field === "code" ? problems.code : problems.createdAt;

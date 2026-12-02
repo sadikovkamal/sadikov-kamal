@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   uploadFile,
   MAX_SIZE_BYTES,
@@ -21,7 +21,7 @@ export type UploadActionResult =
 export async function uploadImageAction(
   formData: FormData
 ): Promise<UploadActionResult> {
-  await requireRole("teacher");
+  await requireWriteOwner();
 
   const file = formData.get("file");
   const prefix = formData.get("prefix");

@@ -1,7 +1,7 @@
 import "server-only";
 
 import ExcelJS from "exceljs";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { topics } from "@/db/schema";
 import { TOPIC_CODE_REGEX } from "./topic-codes";
@@ -133,8 +133,10 @@ export async function parseTopicsXlsx(
   return { rows, bundleErrors };
 }
 
+/** Parents and duplicates are resolved against `ownerId`'s topics only. */
 export async function validateTopicsBundle(
-  parsed: ParsedBundle
+  parsed: ParsedBundle,
+  ownerId: string
 ): Promise<ValidationReport> {
   // Bundle errors fail the whole file before we touch the DB.
   if (parsed.bundleErrors.length > 0 || parsed.rows.length === 0) {
@@ -159,7 +161,9 @@ export async function validateTopicsBundle(
     ? await db
         .select({ id: topics.id, code: topics.code })
         .from(topics)
-        .where(inArray(topics.code, referencedCodes))
+        .where(
+          and(eq(topics.ownerId, ownerId), inArray(topics.code, referencedCodes))
+        )
     : [];
   const parentIdByCode = new Map<string, string>(
     existingParents.map((p) => [p.code, p.id])
@@ -273,7 +277,8 @@ export async function validateTopicsBundle(
           SELECT lower(${topics.name}) AS name_lower,
                  ${topics.parentId}::text AS parent_id
           FROM ${topics}
-          WHERE (lower(${topics.name}), ${topics.parentId}) IN (
+          WHERE ${topics.ownerId} = ${ownerId}
+            AND (lower(${topics.name}), ${topics.parentId}) IN (
             VALUES ${valuesClause}
           )
         `
@@ -292,7 +297,8 @@ export async function validateTopicsBundle(
         sql`
           SELECT lower(${topics.name}) AS name_lower
           FROM ${topics}
-          WHERE ${topics.parentId} IS NULL
+          WHERE ${topics.ownerId} = ${ownerId}
+            AND ${topics.parentId} IS NULL
             AND lower(${topics.name}) IN (${inList})
         `
       )) as unknown as Array<{ name_lower: string }>;

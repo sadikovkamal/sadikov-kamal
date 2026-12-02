@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   createMethod,
   updateMethod,
@@ -20,13 +20,13 @@ const idSchema = z.string().uuid();
 export type ActionResult = { success: true } | { error: string };
 
 export async function createMethodAction(raw: unknown): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = methodSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   try {
-    await createMethod(parsed.data);
+    await createMethod(parsed.data, ownerId);
   } catch (e) {
     return {
       error: friendlyError(e, "Metod yaratib bo'lmadi (nom band bo'lishi mumkin)"),
@@ -41,7 +41,7 @@ export async function updateMethodAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = methodSchema.safeParse(raw);
   if (!parsed.success) {
@@ -51,7 +51,7 @@ export async function updateMethodAction(
     return { error: "Metod o'ziga parent bo'la olmaydi" };
   }
   try {
-    await updateMethod(id, parsed.data);
+    await updateMethod(id, parsed.data, ownerId);
   } catch (e) {
     return { error: friendlyError(e, "Saqlash muvaffaqiyatsiz tugadi") };
   }
@@ -61,10 +61,10 @@ export async function updateMethodAction(
 }
 
 export async function deleteMethodAction(id: string): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
-    await deleteMethod(id);
+    await deleteMethod(id, ownerId);
   } catch (e) {
     return {
       error: friendlyError(

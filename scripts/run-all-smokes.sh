@@ -38,6 +38,7 @@ SERVER_ONLY=(
   "rate-limit-smoke.ts"
   "topics-xlsx-smoke.ts"
   "leaf-rule-smoke.ts"
+  "tenant-isolation-smoke.ts"
   "print-smoke.ts"
   "print-omml-coverage.ts"
 )

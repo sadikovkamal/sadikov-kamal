@@ -1,5 +1,6 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { sources, topics, ageCategories } from "@/db/schema";
 import { BUNDLE_LIMITS, problemFrontmatterSchema, type ProblemFrontmatter } from "./schema";
@@ -30,8 +31,10 @@ export interface ValidationReport {
 }
 
 /**
- * Validate every problem in a parsed bundle. Reads taxonomy tables to
- * resolve `S######` / `A######` / `T######` codes to UUIDs; writes nothing.
+ * Validate every problem in a parsed bundle. Reads `ownerId`'s taxonomy
+ * to resolve `S######` / `A######` / `T######` codes to UUIDs (codes are
+ * per owner, so another teacher's taxonomy is never matched); writes
+ * nothing.
  *
  * Any missing code, malformed frontmatter, empty `# Shart` body or
  * mismatched image is reported as an error against the specific problem.
@@ -39,7 +42,8 @@ export interface ValidationReport {
  * the entire bundle is rejected — per the v2 product decision, it does.
  */
 export async function validateBundle(
-  bundle: ParsedBundle
+  bundle: ParsedBundle,
+  ownerId: string
 ): Promise<ValidationReport> {
   const imageNames = new Set(bundle.images.keys());
 
@@ -50,17 +54,20 @@ export async function validateBundle(
         code: sources.code,
         parentId: sources.parentId,
       })
-      .from(sources),
+      .from(sources)
+      .where(eq(sources.ownerId, ownerId)),
     db
       .select({
         id: topics.id,
         code: topics.code,
         parentId: topics.parentId,
       })
-      .from(topics),
+      .from(topics)
+      .where(eq(topics.ownerId, ownerId)),
     db
       .select({ id: ageCategories.id, code: ageCategories.code })
-      .from(ageCategories),
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId)),
   ]);
   const sourceIdByCode = new Map(allSources.map((r) => [r.code, r.id]));
   const topicIdByCode = new Map(allTopics.map((r) => [r.code, r.id]));

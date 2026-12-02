@@ -114,30 +114,33 @@ async function helperSanity() {
 
 const SUFFIX = `leaf-${Date.now()}`;
 
+// Owner of every fixture (the seeded admin+teacher), set in main().
+let OWNER = "";
+
 async function mutationGuards() {
   // Fixtures: a parent and a leaf in both taxonomies.
   const parentTopicId = await createTopic({
     name: `Parent ${SUFFIX}`,
     parentId: null,
     description: null,
-  });
+  }, OWNER);
   const leafTopicId = await createTopic({
     name: `Leaf ${SUFFIX}`,
     parentId: parentTopicId,
     description: null,
-  });
+  }, OWNER);
   const parentSourceId = await createSource({
     name: `Parent src ${SUFFIX}`,
     parentId: null,
     logoStorageKey: null,
     description: null,
-  });
+  }, OWNER);
   const leafSourceId = await createSource({
     name: `Leaf src ${SUFFIX}`,
     parentId: parentSourceId,
     logoStorageKey: null,
     description: null,
-  });
+  }, OWNER);
 
   // Need an admin user for createdBy and an age category for the FK.
   const admin = (await db.query.users.findMany()).find(
@@ -147,6 +150,7 @@ async function mutationGuards() {
   const [age] = await db
     .select({ id: ageCategories.id })
     .from(ageCategories)
+    .where(eq(ageCategories.ownerId, OWNER))
     .limit(1);
   assert(age, "age category missing — seed required");
 
@@ -221,7 +225,7 @@ async function mutationGuards() {
         topicIds: [leafTopicId],
         ageCategoryIds: [age.id],
         image: null,
-      }),
+      }, OWNER),
     "update with parent source"
   );
 
@@ -231,16 +235,16 @@ async function mutationGuards() {
       bulkUpdateProblemsTx({
         ids: [okId],
         topicIds: [parentTopicId],
-      }),
+      }, OWNER),
     "bulkUpdate with parent topic"
   );
 
   // Cleanup fixtures.
   await db.delete(problems).where(eq(problems.id, okId));
-  await deleteTopic(leafTopicId);
-  await deleteTopic(parentTopicId);
-  await deleteSource(leafSourceId);
-  await deleteSource(parentSourceId);
+  await deleteTopic(leafTopicId, OWNER);
+  await deleteTopic(parentTopicId, OWNER);
+  await deleteSource(leafSourceId, OWNER);
+  await deleteSource(parentSourceId, OWNER);
 
   console.log("[2] mutation guards reject parents ok");
 }
@@ -253,23 +257,23 @@ async function listingExpansion() {
     name: `Parent-list ${SUFFIX}`,
     parentId: null,
     description: null,
-  });
+  }, OWNER);
   const leafATopicId = await createTopic({
     name: `Leaf-A ${SUFFIX}`,
     parentId: parentTopicId,
     description: null,
-  });
+  }, OWNER);
   const leafBTopicId = await createTopic({
     name: `Leaf-B ${SUFFIX}`,
     parentId: parentTopicId,
     description: null,
-  });
+  }, OWNER);
   const leafSourceId = await createSource({
     name: `Leaf-src ${SUFFIX}`,
     parentId: null,
     logoStorageKey: null,
     description: null,
-  });
+  }, OWNER);
 
   const admin = (await db.query.users.findMany()).find(
     (u) => u.email === "admin@example.com"
@@ -278,6 +282,7 @@ async function listingExpansion() {
   const [age] = await db
     .select({ id: ageCategories.id })
     .from(ageCategories)
+    .where(eq(ageCategories.ownerId, OWNER))
     .limit(1);
   assert(age, "age category missing");
 
@@ -311,6 +316,7 @@ async function listingExpansion() {
   assert(parentRow, "parent topic row missing");
 
   const filtered = await listProblems(
+    OWNER,
     { topicCodes: [parentRow.code] },
     { field: "createdAt", direction: "desc" },
     1,
@@ -330,6 +336,7 @@ async function listingExpansion() {
     .from(topics)
     .where(eq(topics.id, leafATopicId));
   const filteredLeaf = await listProblems(
+    OWNER,
     { topicCodes: [leafARow.code] },
     { field: "createdAt", direction: "desc" },
     1,
@@ -345,10 +352,10 @@ async function listingExpansion() {
 
   // Cleanup.
   await db.delete(problems).where(inArray(problems.id, [probAId, probBId]));
-  await deleteTopic(leafATopicId);
-  await deleteTopic(leafBTopicId);
-  await deleteTopic(parentTopicId);
-  await deleteSource(leafSourceId);
+  await deleteTopic(leafATopicId, OWNER);
+  await deleteTopic(leafBTopicId, OWNER);
+  await deleteTopic(parentTopicId, OWNER);
+  await deleteSource(leafSourceId, OWNER);
 
   console.log("[3] listProblems expands parent → descendants ok");
 }
@@ -397,6 +404,11 @@ async function auditExistingData() {
 }
 
 async function main() {
+  const owner = (await db.query.users.findMany()).find(
+    (u) => u.email === "admin@example.com"
+  );
+  assert(owner, "admin user missing — seed required");
+  OWNER = owner.id;
   await helperSanity();
   await mutationGuards();
   await listingExpansion();

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   parseTopicsXlsx,
   validateTopicsBundle,
@@ -33,14 +33,14 @@ export type ExecuteResult = ExecuteSuccess | { error: string };
 export async function previewTopicsImportAction(
   formData: FormData
 ): Promise<PreviewResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return { error: "Fayl yuklanmadi" };
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const parsed = await parseTopicsXlsx(bytes);
-  const validation = await validateTopicsBundle(parsed);
+  const validation = await validateTopicsBundle(parsed, ownerId);
 
   return {
     success: true,
@@ -58,14 +58,14 @@ export async function previewTopicsImportAction(
 export async function executeTopicsImportAction(
   formData: FormData
 ): Promise<ExecuteResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return { error: "Fayl yuklanmadi" };
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const parsed = await parseTopicsXlsx(bytes);
-  const validation = await validateTopicsBundle(parsed);
+  const validation = await validateTopicsBundle(parsed, ownerId);
 
   if (validation.bundleErrors.length > 0 || validation.errorCount > 0) {
     return {
@@ -85,7 +85,7 @@ export async function executeTopicsImportAction(
   }
 
   try {
-    const { createdCodes } = await bulkCreateTopics(inputs);
+    const { createdCodes } = await bulkCreateTopics(inputs, ownerId);
     revalidatePath("/admin/topics");
     revalidatePath("/admin");
     return {

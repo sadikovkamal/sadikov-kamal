@@ -9,7 +9,7 @@
 import "../src/db/load-env";
 
 import ExcelJS from "exceljs";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import { topics } from "../src/db/schema";
 import {
@@ -40,10 +40,15 @@ async function buildXlsx(
 const SUFFIX = `smoke-${Date.now()}`;
 
 async function main() {
+  const OWNER = (await db.query.users.findFirst({
+    where: (u, { eq }) => eq(u.email, "admin@example.com"),
+  }))?.id;
+  assert(OWNER, "seeded admin missing — run npm run db:seed");
   // Find any real existing topic to use as a parent reference. We'll
   // attach our synthetic children to it so the validator finds the parent.
   const [parent] = await db.select({ id: topics.id, code: topics.code })
     .from(topics)
+    .where(eq(topics.ownerId, OWNER))
     .limit(1);
   assert(parent, "topics table empty — run npm run db:seed");
 
@@ -62,7 +67,7 @@ async function main() {
     `A: unexpected bundle errors ${JSON.stringify(cleanParsed.bundleErrors)}`
   );
   assert(cleanParsed.rows.length === 2, "A: expected 2 parsed rows");
-  const cleanReport = await validateTopicsBundle(cleanParsed);
+  const cleanReport = await validateTopicsBundle(cleanParsed, OWNER);
   assert(
     cleanReport.errorCount === 0,
     `A: unexpected row errors ${JSON.stringify(
@@ -105,7 +110,7 @@ async function main() {
   ]);
   const dirtyParsed = await parseTopicsXlsx(dirtyBytes);
   assert(dirtyParsed.bundleErrors.length === 0, "C: no bundle errors expected");
-  const dirtyReport = await validateTopicsBundle(dirtyParsed);
+  const dirtyReport = await validateTopicsBundle(dirtyParsed, OWNER);
   assert(
     dirtyReport.errorCount === 7,
     `C: expected 7 row errors, got ${dirtyReport.errorCount}`
@@ -139,7 +144,7 @@ async function main() {
       parentId: r.parentId,
       description: r.description,
     }));
-  const { createdCodes } = await bulkCreateTopics(okInputs);
+  const { createdCodes } = await bulkCreateTopics(okInputs, OWNER);
   assert(createdCodes.length === 2, "D: expected 2 created codes");
   assert(
     createdCodes.every((c) => /^T\d{6,}$/.test(c)),
@@ -148,13 +153,13 @@ async function main() {
   const persisted = await db
     .select({ id: topics.id, code: topics.code, name: topics.name })
     .from(topics)
-    .where(inArray(topics.code, createdCodes));
+    .where(and(eq(topics.ownerId, OWNER), inArray(topics.code, createdCodes)));
   assert(persisted.length === 2, "D: rows missing from DB");
   console.log(`[4] bulk insert ok (created ${createdCodes.join(", ")})`);
 
   // --- Cleanup ------------------------------------------------------------
   for (const code of createdCodes) {
-    await db.delete(topics).where(eq(topics.code, code));
+    await db.delete(topics).where(and(eq(topics.ownerId, OWNER), eq(topics.code, code)));
   }
   console.log("[5] cleanup ok");
 

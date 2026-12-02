@@ -2,7 +2,7 @@
 
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   createPresignedUploadUrl,
   getObjectBytes,
@@ -51,8 +51,9 @@ export type PreviewResult = PreviewSuccess | { error: string };
  * the preview and execute stages.
  */
 export async function createImportUploadUrlAction(): Promise<UploadUrlResult> {
-  await requireRole("teacher");
-  const storageKey = `imports/${nanoid(16)}.zip`;
+  const ownerId = await requireWriteOwner();
+  // Owner-prefixed so one teacher can't preview/execute another's ZIP.
+  const storageKey = `imports/${ownerId}_${nanoid(16)}.zip`;
   try {
     const uploadUrl = await createPresignedUploadUrl({
       storageKey,
@@ -70,9 +71,13 @@ export async function createImportUploadUrlAction(): Promise<UploadUrlResult> {
  * size cap. Returns the bytes or a user-facing error string.
  */
 async function readStagedBundle(
-  storageKey: string
+  storageKey: string,
+  ownerId: string
 ): Promise<{ bytes: Uint8Array } | { error: string }> {
-  if (!IMPORT_KEY_RE.test(storageKey)) {
+  if (
+    !IMPORT_KEY_RE.test(storageKey) ||
+    !storageKey.startsWith(`imports/${ownerId}_`)
+  ) {
     return { error: "Yaroqsiz fayl kaliti" };
   }
   const tooBig = {
@@ -116,13 +121,13 @@ export type ExecuteResult = ExecuteSuccess | { error: string };
 export async function previewImportAction(
   storageKey: string
 ): Promise<PreviewResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
 
-  const read = await readStagedBundle(storageKey);
+  const read = await readStagedBundle(storageKey, ownerId);
   if ("error" in read) return read;
 
   const bundle = await parseBundle(read.bytes);
-  const validation = await validateBundle(bundle);
+  const validation = await validateBundle(bundle, ownerId);
 
   return {
     success: true,
@@ -143,13 +148,13 @@ export async function previewImportAction(
 export async function executeImportAction(
   storageKey: string
 ): Promise<ExecuteResult> {
-  const user = await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
 
-  const read = await readStagedBundle(storageKey);
+  const read = await readStagedBundle(storageKey, ownerId);
   if ("error" in read) return read;
 
   const bundle = await parseBundle(read.bytes);
-  const validation = await validateBundle(bundle);
+  const validation = await validateBundle(bundle, ownerId);
 
   // Hard-stop: any error anywhere means we don't write a single row.
   // Matches the product decision — admin fixes the ZIP, retries.
@@ -170,7 +175,7 @@ export async function executeImportAction(
   const result = await executeImport({
     bundle,
     validation,
-    uploadedBy: user.id,
+    uploadedBy: ownerId,
   });
 
   if (result.successCount === 0) {

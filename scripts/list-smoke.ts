@@ -6,7 +6,7 @@
 
 import "../src/db/load-env";
 
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "../src/db";
 import {
   problems,
@@ -31,17 +31,17 @@ async function main() {
   );
   assert(admin, "admin missing");
 
-  const algebra = (await db.query.topics.findMany()).find((t) => t.name === "Algebra")!;
-  const inequalities = (await db.query.topics.findMany()).find((t) => t.name === "Tengsizliklar")!;
-  const geometry = (await db.query.topics.findMany()).find((t) => t.name === "Geometriya")!;
-  const imo = (await db.query.sources.findMany()).find((s) => s.name === "IMO")!;
-  const national = (await db.query.sources.findMany()).find(
+  const algebra = (await db.query.topics.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((t) => t.name === "Algebra")!;
+  const inequalities = (await db.query.topics.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((t) => t.name === "Tengsizliklar")!;
+  const geometry = (await db.query.topics.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((t) => t.name === "Geometriya")!;
+  const imo = (await db.query.sources.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find((s) => s.name === "IMO")!;
+  const national = (await db.query.sources.findMany({ where: (r, { eq }) => eq(r.ownerId, admin.id) })).find(
     (s) => s.name === "Respublika olimpiadasi"
   )!;
 
   // Age-category lookup: tests build fixtures with grade numbers, we
   // translate to codes via the seeded "N-sinf" labels.
-  const allCategories = await db.select().from(ageCategories);
+  const allCategories = await db.select().from(ageCategories).where(eq(ageCategories.ownerId, admin.id));
   const catByGrade = new Map<number, { id: string; code: string }>();
   for (const c of allCategories) {
     const m = c.name.match(/^(\d+)-sinf$/);
@@ -92,7 +92,7 @@ async function main() {
   try {
     // --- No filters: count == fixtures.length (within marker scope) -------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({}),
         { field: "createdAt", direction: "desc" },
         1,
@@ -106,7 +106,7 @@ async function main() {
 
     // --- FTS search: "cauchy" matches 3 fixtures ---------------------------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({ search: "cauchy" }),
         { field: "createdAt", direction: "desc" },
         1,
@@ -118,7 +118,7 @@ async function main() {
 
     // --- Sort by code (asc) -------------------------------------------------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({}),
         { field: "code", direction: "asc" },
         1,
@@ -136,7 +136,7 @@ async function main() {
 
     // --- Source filter ------------------------------------------------------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({ sourceCodes: [national.code] }),
         { field: "createdAt", direction: "desc" },
         1,
@@ -149,7 +149,7 @@ async function main() {
 
     // --- Topic filter (EXISTS subquery, no duplicates) ---------------------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({ topicCodes: [algebra.code] }),
         { field: "createdAt", direction: "desc" },
         1,
@@ -165,7 +165,7 @@ async function main() {
     // --- Age category filter ----------------------------------------------
     {
       const cat11 = cat(11);
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({ ageCategoryCodes: [cat11.code] }),
         { field: "createdAt", direction: "desc" },
         1,
@@ -181,7 +181,7 @@ async function main() {
 
     // --- Combined filters ---------------------------------------------------
     {
-      const r = await listProblems(
+      const r = await listProblems(admin.id,
         withMarker({
           topicCodes: [algebra.code],
           sourceCodes: [imo.code],
@@ -201,13 +201,13 @@ async function main() {
 
     // --- Pagination ---------------------------------------------------------
     {
-      const r1 = await listProblems(
+      const r1 = await listProblems(admin.id,
         withMarker({}),
         { field: "createdAt", direction: "desc" },
         1,
         3
       );
-      const r2 = await listProblems(
+      const r2 = await listProblems(admin.id,
         withMarker({}),
         { field: "createdAt", direction: "desc" },
         2,

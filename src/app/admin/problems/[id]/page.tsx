@@ -10,7 +10,7 @@ import {
   Tags,
   Wrench,
 } from "lucide-react";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { getProblemByCode } from "@/lib/problems/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import {
@@ -40,9 +40,9 @@ export default async function ProblemDetailPage({
   // `app/admin/problems/[id]` — only the value contract changed.
   params: Promise<{ id: string }>;
 }) {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const { id: code } = await params;
-  const p = await getProblemByCode(code);
+  const p = await getProblemByCode(ownerId, code);
   if (!p) notFound();
 
   // Images uploaded via the form's "Rasm yuklash" button are saved as a

@@ -30,6 +30,8 @@ export const problems = pgTable(
     sourceId: uuid("source_id")
       .notNull()
       .references(() => sources.id, { onDelete: "restrict" }),
+    /** The owning teacher. Every taxonomy row a problem links to must
+     *  have the same `owner_id` (enforced in mutations + import). */
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -44,6 +46,7 @@ export const problems = pgTable(
   (t) => [
     index("problems_source_idx").on(t.sourceId),
     index("problems_code_idx").on(t.code),
+    index("problems_created_by_idx").on(t.createdBy),
     // Full-text search index on body_md (Uzbek content -> 'simple' config)
     index("problems_body_fts_idx").using(
       "gin",

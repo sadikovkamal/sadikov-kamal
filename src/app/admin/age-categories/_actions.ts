@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth";
+import { requireWriteOwner } from "@/lib/auth/scope";
 import {
   createAgeCategory,
   updateAgeCategory,
@@ -25,13 +25,13 @@ export type ActionResult = { success: true } | { error: string };
 export async function createAgeCategoryAction(
   raw: unknown
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   const parsed = ageCategorySchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   try {
-    await createAgeCategory(parsed.data);
+    await createAgeCategory(parsed.data, ownerId);
   } catch (e) {
     return { error: friendly(e, "Yosh toifasini yaratib bo'lmadi") };
   }
@@ -44,14 +44,14 @@ export async function updateAgeCategoryAction(
   id: string,
   raw: unknown
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   const parsed = ageCategorySchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   try {
-    await updateAgeCategory(id, parsed.data);
+    await updateAgeCategory(id, parsed.data, ownerId);
   } catch (e) {
     return { error: friendly(e, "Saqlash muvaffaqiyatsiz tugadi") };
   }
@@ -63,10 +63,10 @@ export async function updateAgeCategoryAction(
 export async function deleteAgeCategoryAction(
   id: string
 ): Promise<ActionResult> {
-  await requireRole("teacher");
+  const ownerId = await requireWriteOwner();
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   try {
-    await deleteAgeCategory(id);
+    await deleteAgeCategory(id, ownerId);
   } catch (e) {
     return {
       error: friendly(

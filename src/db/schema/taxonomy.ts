@@ -4,8 +4,20 @@ import {
   uuid,
   text,
   index,
+  unique,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { users } from "./users";
+
+/**
+ * Every taxonomy row belongs to one teacher. Codes are unique per owner
+ * (each teacher's numbering starts at 000001), so code lookups must
+ * always be narrowed by `owner_id`.
+ */
+const ownerId = () =>
+  uuid("owner_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" });
 
 export const topics = pgTable(
   "topics",
@@ -13,12 +25,13 @@ export const topics = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     /**
      * Human-readable stable code, format `T######` (six digits zero-padded).
-     * Sequential within the table — never reused, never re-assigned. Admins
+     * Sequential per owner — never reused, never re-assigned. Admins
      * use this in conversation ("masalan, T000042"); the code stays stable
      * even if the name is renamed. Width supports up to 999,999 topics
      * before the digits naturally overflow.
      */
-    code: text("code").notNull().unique(),
+    ownerId: ownerId(),
+    code: text("code").notNull(),
     /**
      * Display name. Not globally unique — generic labels like "Boshqa"
      * are allowed to appear under multiple parents. The case-insensitive
@@ -33,6 +46,7 @@ export const topics = pgTable(
     description: text("description"),
   },
   (t) => [
+    unique("topics_owner_code_unique").on(t.ownerId, t.code),
     index("topics_code_idx").on(t.code),
     index("topics_parent_id_idx").on(t.parentId),
     index("topics_name_lower_idx").on(sql`lower(${t.name})`),
@@ -49,7 +63,8 @@ export const methods = pgTable(
   "methods",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    code: text("code").notNull().unique(),
+    ownerId: ownerId(),
+    code: text("code").notNull(),
     name: text("name").notNull(),
     parentId: uuid("parent_id").references((): AnyPgColumn => methods.id, {
       onDelete: "set null",
@@ -57,6 +72,7 @@ export const methods = pgTable(
     description: text("description"),
   },
   (t) => [
+    unique("methods_owner_code_unique").on(t.ownerId, t.code),
     index("methods_code_idx").on(t.code),
     index("methods_parent_id_idx").on(t.parentId),
     index("methods_name_lower_idx").on(sql`lower(${t.name})`),
@@ -79,7 +95,8 @@ export const sources = pgTable(
   "sources",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    code: text("code").notNull().unique(),
+    ownerId: ownerId(),
+    code: text("code").notNull(),
     name: text("name").notNull(),
     parentId: uuid("parent_id").references((): AnyPgColumn => sources.id, {
       onDelete: "set null",
@@ -98,6 +115,7 @@ export const sources = pgTable(
     description: text("description"),
   },
   (t) => [
+    unique("sources_owner_code_unique").on(t.ownerId, t.code),
     index("sources_code_idx").on(t.code),
     index("sources_parent_id_idx").on(t.parentId),
     index("sources_name_lower_idx").on(sql`lower(${t.name})`),
@@ -123,11 +141,15 @@ export const ageCategories = pgTable(
   "age_categories",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    code: text("code").notNull().unique(),
+    ownerId: ownerId(),
+    code: text("code").notNull(),
     name: text("name").notNull(),
     description: text("description"),
   },
-  (t) => [index("age_categories_code_idx").on(t.code)]
+  (t) => [
+    unique("age_categories_owner_code_unique").on(t.ownerId, t.code),
+    index("age_categories_code_idx").on(t.code),
+  ]
 );
 
 export type Topic = typeof topics.$inferSelect;

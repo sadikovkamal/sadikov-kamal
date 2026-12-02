@@ -8,6 +8,7 @@
 import "../src/db/load-env";
 
 import JSZip from "jszip";
+import { eq } from "drizzle-orm";
 import { db } from "../src/db";
 import { sources, ageCategories, topics } from "../src/db/schema";
 import { parseBundle } from "../src/lib/import/parse";
@@ -19,6 +20,10 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 
 async function main() {
+  const OWNER = (await db.query.users.findFirst({
+    where: (u, { eq }) => eq(u.email, "admin@example.com"),
+  }))?.id;
+  assert(OWNER, "seeded admin missing — run npm run db:seed");
   // Pick one real code of each kind so the "good" block in the bundle
   // can actually pass validation; the rest deliberately use codes that
   // don't exist.
@@ -27,15 +32,18 @@ async function main() {
   const [oneAge] = await db
     .select({ code: ageCategories.code })
     .from(ageCategories)
+    .where(eq(ageCategories.ownerId, OWNER))
     .limit(1);
   const allSources = await db
     .select({ id: sources.id, code: sources.code, parentId: sources.parentId })
-    .from(sources);
+    .from(sources)
+    .where(eq(sources.ownerId, OWNER));
   const sourceParents = parentIdSet(allSources);
   const leafSource = allSources.find((s) => !sourceParents.has(s.id));
   const allTopics = await db
     .select({ id: topics.id, code: topics.code, parentId: topics.parentId })
-    .from(topics);
+    .from(topics)
+    .where(eq(topics.ownerId, OWNER));
   const topicParents = parentIdSet(allTopics);
   const leafTopic = allTopics.find((t) => !topicParents.has(t.id));
   assert(oneAge && leafSource && leafTopic, "seed missing — run pnpm db:seed");
@@ -100,7 +108,7 @@ GOOD-1: valid content, no images.
   assert(bundle.problems.length === 4, `parsed ${bundle.problems.length}, want 4`);
   console.log(`[1] parsed broken bundle: 4 blocks`);
 
-  const report = await validateBundle(bundle);
+  const report = await validateBundle(bundle, OWNER);
   assert(report.errorCount === 3, `errorCount=${report.errorCount}, want 3`);
   assert(report.okCount === 1, `okCount=${report.okCount}, want 1`);
 

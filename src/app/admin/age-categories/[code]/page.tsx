@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight, GraduationCap } from "lucide-react";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources } from "@/db/schema";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { listTopicsForAgeCategory } from "@/lib/taxonomy/queries";
 import { Button } from "@/components/ui/button";
 import { AgeCategorySourceFilter } from "./age-category-source-filter";
@@ -26,14 +26,15 @@ export default async function AgeCategoryTopicsPage({
   params: Promise<{ code: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
   const { code } = await params;
   const sp = await searchParams;
 
   const [category] = await db
     .select()
     .from(ageCategories)
-    .where(eq(ageCategories.code, code))
+    // Codes are per owner: another teacher's code is a 404 here.
+    .where(and(eq(ageCategories.ownerId, ownerId), eq(ageCategories.code, code)))
     .limit(1);
   if (!category) notFound();
 
@@ -56,6 +57,7 @@ export default async function AgeCategoryTopicsPage({
       parentId: sources.parentId,
     })
     .from(sources)
+    .where(eq(sources.ownerId, ownerId))
     .orderBy(sources.code);
 
   // Cascade expansion: if the user selects a parent source, count its
@@ -72,6 +74,7 @@ export default async function AgeCategoryTopicsPage({
       : [];
 
   const topicsForCategory = await listTopicsForAgeCategory(
+    ownerId,
     category.id,
     expandedSourceIds.length > 0 ? expandedSourceIds : undefined
   );

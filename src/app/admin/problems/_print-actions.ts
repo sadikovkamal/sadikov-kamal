@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { type PrintProblem } from "@/lib/print/types";
 import { getProblemsForPrint } from "@/lib/problems/queries";
 
@@ -47,7 +47,7 @@ export async function loadProblemsForPrintAction(
   | { ok: true; problems: PrintProblem[] }
   | { ok: false; error: string }
 > {
-  await requireRole("teacher");
+  const { ownerId } = await getOwnerScope();
 
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success) {
@@ -58,7 +58,7 @@ export async function loadProblemsForPrintAction(
   }
 
   try {
-    const problems = await getProblemsForPrint(parsed.data);
+    const problems = await getProblemsForPrint(ownerId, parsed.data);
     return { ok: true, problems };
   } catch (err) {
     console.error("[loadProblemsForPrintAction]", err);

@@ -6,7 +6,7 @@
 
 import "../src/db/load-env";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import {
   users,
@@ -37,13 +37,13 @@ async function main() {
   assert(admin, "seeded admin missing");
 
   const algebraTopic = await db.query.topics.findFirst({
-    where: eq(topics.name, "Algebra"),
+    where: and(eq(topics.ownerId, admin.id), eq(topics.name, "Algebra")),
   });
   const inequalitiesTopic = await db.query.topics.findFirst({
-    where: eq(topics.name, "Tengsizliklar"),
+    where: and(eq(topics.ownerId, admin.id), eq(topics.name, "Tengsizliklar")),
   });
   const imoSource = await db.query.sources.findFirst({
-    where: eq(sources.name, "IMO"),
+    where: and(eq(sources.ownerId, admin.id), eq(sources.name, "IMO")),
   });
   assert(algebraTopic && inequalitiesTopic && imoSource, "seed data missing");
 
@@ -52,7 +52,7 @@ async function main() {
   const seededCategories = await db
     .select()
     .from(ageCategories)
-    .where(inArray(ageCategories.name, ["9-sinf", "10-sinf", "11-sinf"]));
+    .where(and(eq(ageCategories.ownerId, admin.id), inArray(ageCategories.name, ["9-sinf", "10-sinf", "11-sinf"])));
   assert(
     seededCategories.length === 3,
     `seed age categories missing (got ${seededCategories.length})`
@@ -74,7 +74,7 @@ async function main() {
   console.log(`[1] createProblemTx ok: ${newCode} (${newId})`);
 
   // --- Read --------------------------------------------------------------
-  const fetched = await getProblemById(newId);
+  const fetched = await getProblemById(admin.id, newId);
   assert(fetched, "getProblemById returned null");
   assert(fetched.bodyMd === input.bodyMd, "bodyMd mismatch");
   assert(
@@ -103,9 +103,9 @@ async function main() {
     ...input,
     bodyMd: "Updated body: prove $a^2 + b^2 \\geq 2ab$.",
     ageCategoryIds: [cat10, cat11], // remove 9-sinf
-  });
+  }, admin.id);
 
-  const afterUpdate = await getProblemById(newId);
+  const afterUpdate = await getProblemById(admin.id, newId);
   assert(afterUpdate, "post-update fetch failed");
   assert(afterUpdate.bodyMd.startsWith("Updated body"), "bodyMd not updated");
   assert(
@@ -137,8 +137,8 @@ async function main() {
   console.log(`[4] junction tables clean after update`);
 
   // --- Delete -----------------------------------------------------------
-  await deleteProblemTx(newId);
-  const afterDelete = await getProblemById(newId);
+  await deleteProblemTx(newId, admin.id);
+  const afterDelete = await getProblemById(admin.id, newId);
   assert(afterDelete === null, "problem still fetchable after delete");
   console.log(`[5] deleteProblemTx ok`);
 

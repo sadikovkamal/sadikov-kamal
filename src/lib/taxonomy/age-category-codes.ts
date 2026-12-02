@@ -39,3 +39,20 @@ export function nextAgeCategoryCode(existingCodes: string[]): string {
   }
   return formatAgeCategoryCode(max + 1);
 }
+
+/**
+ * Standard ladder every new teacher starts with (A000001 = 1-sinf …
+ * A000012 = Talaba). Used by the seeds and teacher creation.
+ */
+export const DEFAULT_AGE_CATEGORY_NAMES = [
+  ...Array.from({ length: 11 }, (_, i) => `${i + 1}-sinf`),
+  "Talaba",
+];
+
+export function defaultAgeCategories(ownerId: string) {
+  return DEFAULT_AGE_CATEGORY_NAMES.map((name, i) => ({
+    ownerId,
+    code: formatAgeCategoryCode(i + 1),
+    name,
+  }));
+}

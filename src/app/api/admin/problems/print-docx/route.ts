@@ -1,7 +1,7 @@
 import { Packer } from "docx";
 import { z } from "zod";
 
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { buildDocx } from "@/lib/print/docx";
 import { fetchImageBytesBatch } from "@/lib/print/r2-fetch";
 import { printConfigSchema } from "@/lib/print/types";
@@ -22,7 +22,7 @@ import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
  * xatolik" message because the binary was being shipped back through the
  * server-action multipart envelope.
  *
- * Auth: `requireRole("teacher")` mirrors the action's gate exactly. No public
+ * Auth: `getOwnerScope()` mirrors the action's gate exactly. No public
  * exposure — the worksheet may reveal problems that haven't been
  * published yet.
  *
@@ -62,10 +62,11 @@ function jsonError(status: number, error: string): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  let ownerId: string;
   try {
-    await requireRole("teacher");
+    ({ ownerId } = await getOwnerScope());
   } catch {
-    // requireRole() throws/redirects for unauthenticated users — convert
+    // getOwnerScope() throws/redirects for unauthenticated users — convert
     // the exception into a plain 401 so a fetch caller sees something
     // sensible. (The dialog should never hit this path because the page
     // itself is admin-only, but defence in depth.)
@@ -85,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const problems = await getProblemsForPrint(parsed.data.orderedIds);
+    const problems = await getProblemsForPrint(ownerId, parsed.data.orderedIds);
     if (problems.length === 0) {
       return jsonError(404, "Hech qanday masala topilmadi");
     }

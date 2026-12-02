@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/auth";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { listMethodsWithCounts } from "@/lib/taxonomy/queries";
 import { MethodsTree } from "./methods-tree";
 import { PageHeader } from "../_components/page-header";
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function MethodsPage() {
-  await requireRole("teacher");
-  const methods = await listMethodsWithCounts();
+  const { ownerId } = await getOwnerScope();
+  const methods = await listMethodsWithCounts(ownerId);
 
   return (
     <div className="space-y-5">
