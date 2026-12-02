@@ -1,0 +1,146 @@
+// Telegram foundation smoke (pure: no network, fetch is stubbed).
+//   - verifyInitData: valid, tampered, wrong token, missing hash, expired,
+//     future, duplicate keys, bad user
+//   - webhook secret check + /start, /help reply payloads
+//   - Bot API client: 429 retry_after once, 403 blocked, token scrubbing
+//
+// Run: npx tsx scripts/telegram-smoke.ts
+
+import { createHmac } from "node:crypto";
+import { verifyInitData } from "../src/lib/telegram/init-data";
+import { checkWebhookSecret, replyForUpdate } from "../src/lib/telegram/webhook";
+import { sendMessage } from "../src/lib/telegram/bot-api";
+
+const TOKEN = "123456:FAKE-test-token-not-real";
+const NOW = 1_800_000_000;
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(`assertion failed: ${msg}`);
+}
+
+/** Sign like Telegram does, with node:crypto (independent of the code under test). */
+function sign(fields: Record<string, string>, token = TOKEN): string {
+  const dcs = Object.keys(fields)
+    .sort()
+    .map((k) => `${k}=${fields[k]}`)
+    .join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(token).digest();
+  const hash = createHmac("sha256", secret).update(dcs).digest("hex");
+  return new URLSearchParams({ ...fields, hash }).toString();
+}
+
+const user = JSON.stringify({ id: 987654321, first_name: "Ali", username: "ali_k" });
+const base = {
+  auth_date: String(NOW - 60),
+  query_id: "AAF",
+  user,
+  start_param: "inv_abc",
+  // Third-party signature field: covered by `hash`, not verified itself.
+  signature: "ignored-ed25519-sig",
+};
+
+async function expectFail(name: string, raw: string, reason: string, token = TOKEN) {
+  const r = await verifyInitData(raw, token, { now: NOW });
+  assert(!r.ok && r.reason === reason, `${name}: expected ${reason}, got ${JSON.stringify(r)}`);
+  console.log(`[ok] ${name} -> ${reason}`);
+}
+
+async function main() {
+  const valid = await verifyInitData(sign(base), TOKEN, { now: NOW });
+  assert(valid.ok, `valid initData rejected: ${JSON.stringify(valid)}`);
+  assert(valid.user.id === 987654321 && valid.user.first_name === "Ali", "user parsed");
+  assert(valid.startParam === "inv_abc" && valid.authDate === NOW - 60, "fields parsed");
+  console.log("[ok] valid initData accepted");
+
+  const tampered = sign(base).replace("Ali", "Bob");
+  await expectFail("tampered user", tampered, "bad_hash");
+  await expectFail("wrong token", sign(base, "999:other"), "bad_hash");
+  await expectFail("missing hash", new URLSearchParams(base).toString(), "missing_hash");
+  await expectFail("empty token", sign(base), "missing_token", "");
+  await expectFail(
+    "expired auth_date",
+    sign({ ...base, auth_date: String(NOW - 24 * 3600 - 1) }),
+    "expired"
+  );
+  await expectFail("future auth_date", sign({ ...base, auth_date: String(NOW + 61) }), "future");
+  await expectFail("duplicate key", `${sign(base)}&user=${encodeURIComponent(user)}`, "duplicate_key");
+  await expectFail("signed but no user", sign({ auth_date: String(NOW) }), "invalid_user");
+  const okSkew = await verifyInitData(sign({ ...base, auth_date: String(NOW + 30) }), TOKEN, { now: NOW });
+  assert(okSkew.ok, "30s clock skew must be accepted");
+  console.log("[ok] 30s future skew accepted");
+
+  assert(checkWebhookSecret("s3cret", "s3cret"), "right secret");
+  assert(!checkWebhookSecret("s3creT", "s3cret"), "wrong secret");
+  assert(!checkWebhookSecret("s3cret-longer", "s3cret"), "longer secret");
+  assert(!checkWebhookSecret(null, "s3cret"), "missing header");
+  assert(!checkWebhookSecret("", ""), "unset secret must reject");
+  console.log("[ok] webhook secret check");
+
+  const msg = (text: string, type = "private") => ({
+    message: { text, chat: { id: 42, type }, from: { first_name: "Ali" } },
+  });
+  const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/");
+  assert(start?.chat_id === 42 && start.text.includes("Ali"), "start reply");
+  assert(
+    start.reply_markup?.inline_keyboard[0][0].web_app.url === "https://example.test/tg",
+    "web_app button url"
+  );
+  assert(replyForUpdate(msg("/help@SomeBot"), "https://example.test")?.text, "help reply");
+  assert(replyForUpdate(msg("/started"), "https://x.test") === null, "/started is not /start");
+  assert(replyForUpdate(msg("hello"), "https://x.test") === null, "plain text ignored");
+  assert(replyForUpdate(msg("/start", "group"), "https://x.test") === null, "group ignored");
+  assert(replyForUpdate({}, "https://x.test") === null, "non-message update ignored");
+  console.log("[ok] webhook replies");
+
+  // Bot API client against a stubbed fetch.
+  process.env.TELEGRAM_BOT_TOKEN = TOKEN;
+  const replies: Array<[number, object]> = [];
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    urls.push(url);
+    const [status, body] = replies.shift()!;
+    return new Response(JSON.stringify(body), { status });
+  }) as typeof fetch;
+
+  replies.push(
+    [429, { ok: false, description: "Too Many Requests", parameters: { retry_after: 1 } }],
+    [200, { ok: true, result: { message_id: 1 } }]
+  );
+  const t0 = Date.now();
+  const retried = await sendMessage(42, "hi");
+  assert(retried.ok && urls.length === 2, "429 then 200 -> ok after one retry");
+  assert(Date.now() - t0 >= 900, "waited retry_after");
+  assert(urls[0] === `https://api.telegram.org/bot${TOKEN}/sendMessage`, "default base url");
+  console.log("[ok] 429 retried once after retry_after");
+
+  replies.push(
+    [429, { ok: false, description: "Too Many Requests", parameters: { retry_after: 0 } }],
+    [429, { ok: false, description: "Too Many Requests", parameters: { retry_after: 0 } }]
+  );
+  const twice = await sendMessage(42, "hi");
+  assert(!twice.ok && twice.status === 429 && replies.length === 0, "max one retry");
+  replies.push([429, { ok: false, description: "Too Many Requests", parameters: { retry_after: 30 } }]);
+  const long = await sendMessage(42, "hi");
+  assert(!long.ok && long.retryAfter === 30 && replies.length === 0, "no retry when wait > 5s");
+  console.log("[ok] retry bounded");
+
+  replies.push([403, { ok: false, description: "Forbidden: bot was blocked by the user" }]);
+  const blocked = await sendMessage(42, "hi");
+  assert(!blocked.ok && blocked.blocked, "403 blocked flagged");
+  console.log("[ok] 403 blocked flagged");
+
+  globalThis.fetch = (async (url: string) => {
+    throw new Error(`connect failed ${url}`);
+  }) as typeof fetch;
+  const net = await sendMessage(42, "hi");
+  assert(!net.ok && net.status === 0 && !net.description.includes(TOKEN), "token scrubbed");
+  console.log("[ok] network error does not leak the token");
+
+  console.log("\nSmoke: PASSED");
+}
+
+main().catch((err) => {
+  console.error(err);
+  console.error("\nSmoke: FAILED");
+  process.exit(1);
+});

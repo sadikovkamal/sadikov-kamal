@@ -216,6 +216,38 @@ npm run db:migrate     # apply to local dev DB
 3. Rotating `SESSION_SECRET` invalidates all live sessions — users must
    log in again. That's intentional after a suspected leak.
 
+## Telegram bot
+
+Optional until the bot exists: without its secrets the webhook and
+`/api/tg/*` answer 503 (closed), the rest of the site is unaffected.
+
+1. In Telegram, open **@BotFather** → `/newbot` → pick a name and
+   username; copy the token.
+2. BotFather → `/mybots` → your bot → **Bot Settings → Configure Mini App
+   → Enable Mini App** (Main Mini App) with URL `https://<domain>/tg`.
+3. Set the Worker secrets and the public origin:
+
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN       # token from step 1
+   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET  # openssl rand -hex 32
+   npx wrangler secret put APP_URL                  # https://<domain>
+   ```
+
+4. Register the webhook and the chat menu button once (and again after
+   changing the domain or the webhook secret), from a trusted machine:
+
+   ```bash
+   TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... APP_URL=https://<domain> \
+     npx tsx scripts/telegram-setup.ts
+   ```
+
+5. Check: send `/start` to the bot — it answers with an "Ilovani ochish"
+   button that opens `/tg`.
+
+`/tg` has its own security headers (next.config.ts): no `X-Frame-Options`
+and CSP `frame-ancestors https://web.telegram.org https://*.telegram.org`
+so Telegram Web can embed it. Every other page keeps `DENY`.
+
 ## Cost summary
 
 | Scenario | Monthly cost |

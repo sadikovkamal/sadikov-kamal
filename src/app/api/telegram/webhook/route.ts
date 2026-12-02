@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { checkWebhookSecret, replyForUpdate } from "@/lib/telegram/webhook";
+
+/**
+ * Telegram bot webhook (registered by scripts/telegram-setup.ts).
+ *
+ * Replies go back in the webhook response body (`{"method":"sendMessage",
+ * ...}`), a documented Bot API feature: no outgoing request, no token use,
+ * and Telegram gets its 200 immediately. Unknown updates get an empty 200
+ * so Telegram doesn't retry them.
+ */
+export async function POST(request: Request) {
+  const expected = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!expected) {
+    return NextResponse.json(
+      { error: "TELEGRAM_WEBHOOK_SECRET is not configured on the server" },
+      { status: 503 }
+    );
+  }
+  const provided = request.headers.get("x-telegram-bot-api-secret-token");
+  if (!checkWebhookSecret(provided, expected)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const reply = replyForUpdate(await request.json(), process.env.APP_URL);
+    if (reply) return NextResponse.json({ method: "sendMessage", ...reply });
+  } catch (err) {
+    // Message only: never log headers or the raw update (user data).
+    console.error(
+      "[telegram webhook]",
+      err instanceof Error ? err.message : "unknown error"
+    );
+  }
+  return new Response(null, { status: 200 });
+}

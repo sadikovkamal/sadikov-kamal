@@ -25,6 +25,7 @@ PLAIN=(
   "r2-smoke.ts"
   "taxonomy-pages-smoke.ts"
   "cron-smoke.ts"
+  "telegram-smoke.ts"
 )
 
 SERVER_ONLY=(
