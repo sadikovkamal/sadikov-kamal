@@ -11,6 +11,10 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # R2 rejects real AWS regions; some runner images default the CLI to
+      # us-west-2, which fails PutObject with InvalidRegionName.
+      AWS_DEFAULT_REGION: auto
     steps:
       - name: Install Postgres 17 client
         run: |
