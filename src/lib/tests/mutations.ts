@@ -10,6 +10,7 @@ import {
   testQuestionAgeCategories,
 } from "@/db/schema";
 import { assertOwnLeaves } from "@/lib/problems/mutations";
+import { usedInCoursesMessage } from "@/lib/courses/usage";
 import { parseTestInput, TestRuleError, type TestInputRaw } from "./validate";
 
 /** Global human-facing code: T + 7 digits (topic codes are T + 6, per owner). */
@@ -123,11 +124,15 @@ export async function updateTestTx(
   });
 }
 
-/** Options, answers and links cascade. */
+/** Options, answers and links cascade. Refused while a course uses it. */
 export async function deleteTestTx(id: string, ownerId: string): Promise<void> {
-  const deleted = await db
-    .delete(testQuestions)
-    .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
-    .returning({ id: testQuestions.id });
-  if (deleted.length === 0) throw new TestRuleError("Test topilmadi");
+  await db.transaction(async (tx) => {
+    const used = await usedInCoursesMessage(tx, "test", [id]);
+    if (used) throw new TestRuleError(used);
+    const deleted = await tx
+      .delete(testQuestions)
+      .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
+      .returning({ id: testQuestions.id });
+    if (deleted.length === 0) throw new TestRuleError("Test topilmadi");
+  });
 }

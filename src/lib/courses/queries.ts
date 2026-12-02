@@ -1,0 +1,157 @@
+import "server-only";
+
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  courses,
+  courseChapters,
+  courseStages,
+  coursePoints,
+  courseSteps,
+  courseEnrollments,
+  problems,
+  students,
+  teacherStudents,
+  testQuestions,
+  testOptions,
+} from "@/db/schema";
+
+export async function listCourses(ownerId: string) {
+  return db
+    .select({
+      id: courses.id,
+      title: courses.title,
+      status: courses.status,
+      updatedAt: courses.updatedAt,
+      stepCount: sql<number>`(
+        SELECT count(*)::int FROM course_steps s
+        JOIN course_points p ON p.id = s.point_id
+        JOIN course_stages st ON st.id = p.stage_id
+        JOIN course_chapters ch ON ch.id = st.chapter_id
+        WHERE ch.course_id = courses.id AND s.hidden_at IS NULL)`,
+      studentCount: sql<number>`(
+        SELECT count(*)::int FROM course_enrollments e
+        WHERE e.course_id = courses.id AND e.removed_at IS NULL)`,
+    })
+    .from(courses)
+    .where(eq(courses.ownerId, ownerId))
+    // Archived last, then most recently touched.
+    .orderBy(sql`${courses.status} = 'archived'`, desc(courses.updatedAt));
+}
+
+export async function getCourse(ownerId: string, courseId: string) {
+  const [c] = await db
+    .select()
+    .from(courses)
+    .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
+    .limit(1);
+  return c ?? null;
+}
+
+/**
+ * The whole course as a tree, ordered by position. Problem/test steps
+ * carry the linked bank row's current code and body (links, not copies).
+ */
+export async function getCourseTree(ownerId: string, courseId: string) {
+  const course = await getCourse(ownerId, courseId);
+  if (!course) return null;
+  const [chapters, stages, points, steps] = await Promise.all([
+    db
+      .select()
+      .from(courseChapters)
+      .where(eq(courseChapters.courseId, courseId))
+      .orderBy(asc(courseChapters.position)),
+    db
+      .select({ id: courseStages.id, chapterId: courseStages.chapterId, title: courseStages.title })
+      .from(courseStages)
+      .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+      .where(eq(courseChapters.courseId, courseId))
+      .orderBy(asc(courseStages.position)),
+    db
+      .select({ id: coursePoints.id, stageId: coursePoints.stageId, title: coursePoints.title })
+      .from(coursePoints)
+      .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
+      .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+      .where(eq(courseChapters.courseId, courseId))
+      .orderBy(asc(coursePoints.position)),
+    db
+      .select({
+        step: courseSteps,
+        problem: { id: problems.id, code: problems.code, bodyMd: problems.bodyMd },
+        test: {
+          id: testQuestions.id,
+          code: testQuestions.code,
+          kind: testQuestions.kind,
+          bodyMd: testQuestions.bodyMd,
+        },
+      })
+      .from(courseSteps)
+      .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
+      .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
+      .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+      .leftJoin(problems, eq(problems.id, courseSteps.problemId))
+      .leftJoin(testQuestions, eq(testQuestions.id, courseSteps.testQuestionId))
+      .where(eq(courseChapters.courseId, courseId))
+      .orderBy(asc(courseSteps.position), asc(courseSteps.id)),
+  ]);
+  const stepsOf = (pointId: string) =>
+    steps
+      .filter((s) => s.step.pointId === pointId)
+      .map(({ step, problem, test }) => ({ ...step, problem, test }));
+  return {
+    course,
+    chapters: chapters.map((ch) => ({
+      id: ch.id,
+      title: ch.title,
+      stages: stages
+        .filter((st) => st.chapterId === ch.id)
+        .map((st) => ({
+          id: st.id,
+          title: st.title,
+          points: points
+            .filter((p) => p.stageId === st.id)
+            .map((p) => ({ id: p.id, title: p.title, steps: stepsOf(p.id) })),
+        })),
+    })),
+  };
+}
+
+export type CourseTree = NonNullable<Awaited<ReturnType<typeof getCourseTree>>>;
+export type TreeStep = CourseTree["chapters"][number]["stages"][number]["points"][number]["steps"][number];
+
+/** Closed-test options for the student preview (correct flags left out). */
+export async function getOptionsFor(questionIds: string[]) {
+  if (questionIds.length === 0) return [];
+  return db
+    .select({ questionId: testOptions.questionId, id: testOptions.id, bodyMd: testOptions.bodyMd })
+    .from(testOptions)
+    .where(inArray(testOptions.questionId, questionIds))
+    .orderBy(asc(testOptions.position));
+}
+
+/** Students currently enrolled, named as the owner names them. */
+export async function listEnrollments(ownerId: string, courseId: string) {
+  return db
+    .select({
+      id: students.id,
+      fullName: teacherStudents.fullName,
+      tgUsername: students.tgUsername,
+      enrolledAt: courseEnrollments.enrolledAt,
+      inGroup: sql<boolean>`${teacherStudents.removedAt} IS NULL`,
+    })
+    .from(courseEnrollments)
+    .innerJoin(courses, eq(courses.id, courseEnrollments.courseId))
+    .innerJoin(students, eq(students.id, courseEnrollments.studentId))
+    .innerJoin(
+      teacherStudents,
+      and(eq(teacherStudents.studentId, students.id), eq(teacherStudents.teacherId, ownerId))
+    )
+    .where(
+      and(
+        eq(courseEnrollments.courseId, courseId),
+        eq(courses.ownerId, ownerId),
+        isNull(courseEnrollments.removedAt)
+      )
+    )
+    .orderBy(asc(teacherStudents.fullName));
+}

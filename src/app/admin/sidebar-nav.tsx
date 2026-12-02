@@ -13,6 +13,7 @@ import {
   Users,
   ListChecks,
   Contact,
+  Layers,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ const SECTIONS: NavSection[] = [
     items: [
       { href: "/admin/problems", label: "Masalalar", icon: BookOpen, prefix: true },
       { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true },
+      { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true },
       { href: "/admin/students", label: "O'quvchilar", icon: Contact, prefix: true },
     ],
   },

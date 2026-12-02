@@ -27,6 +27,7 @@ import {
   solutionImages,
 } from "@/db/schema";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
+import { courseUsage } from "@/lib/courses/usage";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import type { PrintProblem } from "@/lib/print/types";
@@ -366,6 +367,8 @@ export interface ProblemListRow {
   ageCategories: ProblemListAgeCategory[];
   methods: ProblemListMethod[];
   hasSolutions: boolean;
+  /** Distinct courses whose steps link this problem. */
+  courseCount: number;
 }
 
 export interface ProblemListResult {
@@ -592,6 +595,7 @@ export async function listProblems(
       .where(inArray(problemSolutions.problemId, ids)),
   ]);
   const solved = new Set(solvedRows.map((r) => r.problemId));
+  const usage = await courseUsage(db, "problem", ids);
 
   const topicsByProblem = new Map<string, ProblemListTopic[]>();
   for (const r of topicRows) {
@@ -628,6 +632,7 @@ export async function listProblems(
         a.code.localeCompare(b.code)
       ),
       hasSolutions: solved.has(r.id),
+      courseCount: usage.get(r.id) ?? 0,
     })),
     total,
   };

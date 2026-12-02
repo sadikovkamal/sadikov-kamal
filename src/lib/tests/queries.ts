@@ -12,6 +12,7 @@ import {
   ageCategories,
 } from "@/db/schema";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
+import { courseUsage } from "@/lib/courses/usage";
 import { stripMarkdownToPreview } from "@/lib/problems/queries";
 import {
   checkAnswer,
@@ -104,6 +105,7 @@ export interface TestListRow {
   bodyPreview: string;
   createdAt: Date;
   topics: { code: string; name: string }[];
+  courseCount: number;
 }
 
 /** Same shape as `listProblems`: owner filter, FTS, EXISTS filters, page. */
@@ -188,15 +190,19 @@ export async function listTests(
   const total = countRows[0]?.count ?? 0;
   if (rows.length === 0) return { rows: [], total };
 
-  const topicRows = await db
-    .select({
-      questionId: testQuestionTopics.questionId,
-      code: topics.code,
-      name: topics.name,
-    })
-    .from(testQuestionTopics)
-    .innerJoin(topics, eq(topics.id, testQuestionTopics.topicId))
-    .where(inArray(testQuestionTopics.questionId, rows.map((r) => r.id)));
+  const ids = rows.map((r) => r.id);
+  const [topicRows, usage] = await Promise.all([
+    db
+      .select({
+        questionId: testQuestionTopics.questionId,
+        code: topics.code,
+        name: topics.name,
+      })
+      .from(testQuestionTopics)
+      .innerJoin(topics, eq(topics.id, testQuestionTopics.topicId))
+      .where(inArray(testQuestionTopics.questionId, ids)),
+    courseUsage(db, "test", ids),
+  ]);
 
   return {
     rows: rows.map((r) => ({
@@ -208,6 +214,7 @@ export async function listTests(
       topics: topicRows
         .filter((t) => t.questionId === r.id)
         .map(({ code, name }) => ({ code, name })),
+      courseCount: usage.get(r.id) ?? 0,
     })),
     total,
   };

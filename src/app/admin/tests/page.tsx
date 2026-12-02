@@ -133,6 +133,11 @@ export default async function TestsListPage({
                 <Badge variant="outline" className="shrink-0">
                   {r.kind === "closed" ? "Yopiq" : "Ochiq"}
                 </Badge>
+                {r.courseCount > 0 && (
+                  <Badge variant="secondary" className="shrink-0">
+                    {r.courseCount} ta kursda ishlatilgan
+                  </Badge>
+                )}
                 <div className="min-w-0 flex-1 space-y-1">
                   {/* Escaped + KaTeX-rendered server-side (stripMarkdownToPreview). */}
                   <p

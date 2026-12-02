@@ -1,0 +1,424 @@
+import "server-only";
+
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  courses,
+  courseEnrollments,
+  courseSteps,
+  problems,
+  teacherStudents,
+  testQuestions,
+  type Course,
+} from "@/db/schema";
+
+/** Rule violation; the message is written for the teacher. */
+export class CourseRuleError extends Error {}
+
+type Exec = Pick<typeof db, "execute">;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export type NodeLevel = "chapter" | "stage" | "point" | "step";
+export type ParentLevel = "course" | "chapter" | "stage" | "point";
+
+/** Table, parent column and parent level of each tree level. */
+const LEVEL = {
+  chapter: { table: "course_chapters", parent: "course_id", parentLevel: "course" },
+  stage: { table: "course_stages", parent: "chapter_id", parentLevel: "chapter" },
+  point: { table: "course_points", parent: "stage_id", parentLevel: "stage" },
+  step: { table: "course_steps", parent: "point_id", parentLevel: "point" },
+} as const;
+
+export const CHILD_LEVEL: Record<ParentLevel, NodeLevel> = {
+  course: "chapter",
+  chapter: "stage",
+  stage: "point",
+  point: "step",
+};
+
+// `x` is the node, `c` its course; the step chain ends at s/p/st/ch so
+// descendantStepIds can filter on any ancestor alias.
+const STEP_CHAIN = `course_steps s
+  JOIN course_points p ON p.id = s.point_id
+  JOIN course_stages st ON st.id = p.stage_id
+  JOIN course_chapters ch ON ch.id = st.chapter_id`;
+const NODE_FROM: Record<ParentLevel | NodeLevel, string> = {
+  course: "courses x JOIN courses c ON c.id = x.id",
+  chapter: "course_chapters x JOIN courses c ON c.id = x.course_id",
+  stage: `course_stages x JOIN course_chapters ch ON ch.id = x.chapter_id
+    JOIN courses c ON c.id = ch.course_id`,
+  point: `course_points x JOIN course_stages st ON st.id = x.stage_id
+    JOIN course_chapters ch ON ch.id = st.chapter_id JOIN courses c ON c.id = ch.course_id`,
+  step: `course_steps x JOIN course_points p ON p.id = x.point_id
+    JOIN course_stages st ON st.id = p.stage_id
+    JOIN course_chapters ch ON ch.id = st.chapter_id JOIN courses c ON c.id = ch.course_id`,
+};
+
+/**
+ * Course id of `ownerId`'s node; throws when the node doesn't exist or
+ * belongs to another teacher (both look the same). Every write starts here.
+ */
+export async function ownedCourseOf(
+  tx: Exec,
+  ownerId: string,
+  level: ParentLevel | NodeLevel,
+  id: string
+): Promise<string> {
+  const rows = (await tx.execute(sql`
+    SELECT c.id FROM ${sql.raw(NODE_FROM[level])}
+    WHERE x.id = ${id} AND c.owner_id = ${ownerId}
+  `)) as unknown as Array<{ id: string }>;
+  if (!rows[0]) throw new CourseRuleError("Topilmadi");
+  return rows[0].id;
+}
+
+/** Step ids under a node (the step itself for "step"). */
+async function descendantStepIds(tx: Exec, level: NodeLevel, id: string): Promise<string[]> {
+  const alias = { chapter: "ch", stage: "st", point: "p", step: "s" }[level];
+  const rows = (await tx.execute(sql`
+    SELECT s.id FROM ${sql.raw(STEP_CHAIN)} WHERE ${sql.raw(alias)}.id = ${id}
+  `)) as unknown as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Steps that have student submissions — those are hidden, never deleted.
+ * shortcut: the submissions table arrives in Phase 6; until then nothing
+ * has submissions. Phase 6 replaces the body with
+ * `SELECT DISTINCT step_id FROM submissions WHERE step_id IN (...)`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Phase 6 uses both
+export async function stepsWithSubmissions(_tx: Exec, _stepIds: string[]): Promise<string[]> {
+  return [];
+}
+
+/** `UPDATE … SET position = index` for `ids` in one statement. */
+async function renumber(tx: Exec, table: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const values = sql.join(
+    ids.map((id, i) => sql`(${id}::uuid, ${i}::int)`),
+    sql`, `
+  );
+  await tx.execute(sql`
+    UPDATE ${sql.raw(table)} AS t SET position = v.pos
+    FROM (VALUES ${values}) AS v(id, pos) WHERE t.id = v.id
+  `);
+}
+
+async function childIds(tx: Exec, level: NodeLevel, parentId: string): Promise<string[]> {
+  const { table, parent } = LEVEL[level];
+  const rows = (await tx.execute(sql`
+    SELECT id FROM ${sql.raw(table)} WHERE ${sql.raw(parent)} = ${parentId}
+    ORDER BY position, id
+  `)) as unknown as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
+// ---- courses ---------------------------------------------------------------
+
+export async function createCourse(ownerId: string, title: string): Promise<string> {
+  const [row] = await db.insert(courses).values({ ownerId, title }).returning({ id: courses.id });
+  return row!.id;
+}
+
+export type CourseSettings = Pick<
+  Course,
+  "title" | "descriptionMd" | "sequentialUnlock" | "solutionVisibility" | "maxAttempts"
+>;
+
+export async function updateCourse(
+  ownerId: string,
+  courseId: string,
+  input: Partial<CourseSettings> & { status?: Course["status"] }
+): Promise<void> {
+  const rows = await db
+    .update(courses)
+    .set({ ...input, updatedAt: new Date() })
+    .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
+    .returning({ id: courses.id });
+  if (rows.length === 0) throw new CourseRuleError("Kurs topilmadi");
+}
+
+// ---- tree nodes ------------------------------------------------------------
+
+/** Append a chapter / stage / point under its parent. */
+export async function addNode(
+  ownerId: string,
+  level: Exclude<NodeLevel, "step">,
+  parentId: string,
+  title: string
+): Promise<string> {
+  const { table, parent, parentLevel } = LEVEL[level];
+  return db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, parentLevel, parentId);
+    const rows = (await tx.execute(sql`
+      INSERT INTO ${sql.raw(table)} (${sql.raw(parent)}, title, position)
+      SELECT ${parentId}::uuid, ${title}, coalesce(max(position) + 1, 0)
+      FROM ${sql.raw(table)} WHERE ${sql.raw(parent)} = ${parentId}
+      RETURNING id
+    `)) as unknown as Array<{ id: string }>;
+    return rows[0]!.id;
+  });
+}
+
+export async function renameNode(
+  ownerId: string,
+  level: Exclude<NodeLevel, "step">,
+  id: string,
+  title: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, level, id);
+    await tx.execute(sql`UPDATE ${sql.raw(LEVEL[level].table)} SET title = ${title} WHERE id = ${id}`);
+  });
+}
+
+/**
+ * Delete a node with everything under it. A step with submissions is
+ * hidden instead ("hidden"); a container holding such a step is refused.
+ */
+export async function deleteNode(
+  ownerId: string,
+  level: NodeLevel,
+  id: string
+): Promise<"deleted" | "hidden"> {
+  return db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, level, id);
+    const withSubs = await stepsWithSubmissions(tx, await descendantStepIds(tx, level, id));
+    if (withSubs.length > 0) {
+      if (level !== "step") {
+        throw new CourseRuleError(
+          "Ichida topshiriqlari bor steplar bor. Avval ularni yashiring yoki boshqa joyga ko'chiring."
+        );
+      }
+      await tx.update(courseSteps).set({ hiddenAt: new Date() }).where(eq(courseSteps.id, id));
+      return "hidden";
+    }
+    await tx.execute(sql`DELETE FROM ${sql.raw(LEVEL[level].table)} WHERE id = ${id}`);
+    return "deleted";
+  });
+}
+
+/**
+ * Set the order of a parent's children. `orderedIds` must be exactly the
+ * current children (a stale list is refused); positions become 0..n-1
+ * in one transaction.
+ */
+export async function reorderChildren(
+  ownerId: string,
+  parentLevel: ParentLevel,
+  parentId: string,
+  orderedIds: string[]
+): Promise<void> {
+  const level = CHILD_LEVEL[parentLevel];
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, parentLevel, parentId);
+    const current = new Set(await childIds(tx, level, parentId));
+    if (
+      orderedIds.length !== current.size ||
+      new Set(orderedIds).size !== current.size ||
+      !orderedIds.every((id) => current.has(id))
+    ) {
+      throw new CourseRuleError("Tartib eskirgan — sahifani yangilang");
+    }
+    await renumber(tx, LEVEL[level].table, orderedIds);
+  });
+}
+
+// ---- steps -----------------------------------------------------------------
+
+export type NewStep =
+  | { kind: "text"; bodyMd: string }
+  | { kind: "video"; videoUrl: string }
+  | { kind: "problem"; problemId: string }
+  | { kind: "test"; testQuestionId: string };
+
+/** Defaults: roadmap 5.2.4 (test = 1); problems start at 5, editable. */
+const DEFAULT_POINTS = { problem: 5, test: 1 } as const;
+
+/**
+ * Insert steps into a point — after `afterStepId` (the "+" under a text
+ * step) or at the end — and renumber the point's steps. Linked problems
+ * and tests must be the owner's.
+ */
+export async function addSteps(
+  ownerId: string,
+  pointId: string,
+  afterStepId: string | null,
+  items: NewStep[]
+): Promise<string[]> {
+  if (items.length === 0) return [];
+  return db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "point", pointId);
+    await assertOwnBankItems(tx, ownerId, items);
+    const existing = await childIds(tx, "step", pointId);
+    const at = afterStepId === null ? existing.length : existing.indexOf(afterStepId) + 1;
+    if (at === 0 && afterStepId !== null) throw new CourseRuleError("Step topilmadi");
+
+    const inserted = await tx
+      .insert(courseSteps)
+      .values(
+        items.map((item) => ({
+          pointId,
+          position: 0,
+          ...item,
+          maxPoints:
+            item.kind === "problem" || item.kind === "test" ? DEFAULT_POINTS[item.kind] : null,
+        }))
+      )
+      .returning({ id: courseSteps.id });
+    const newIds = inserted.map((r) => r.id);
+    await renumber(tx, "course_steps", [
+      ...existing.slice(0, at),
+      ...newIds,
+      ...existing.slice(at),
+    ]);
+    return newIds;
+  });
+}
+
+async function assertOwnBankItems(tx: Tx, ownerId: string, items: NewStep[]) {
+  const problemIds = [
+    ...new Set(items.flatMap((i) => (i.kind === "problem" ? [i.problemId] : []))),
+  ];
+  const testIds = [
+    ...new Set(items.flatMap((i) => (i.kind === "test" ? [i.testQuestionId] : []))),
+  ];
+  if (problemIds.length) {
+    const rows = await tx
+      .select({ id: problems.id })
+      .from(problems)
+      .where(and(inArray(problems.id, problemIds), eq(problems.createdBy, ownerId)));
+    if (rows.length !== problemIds.length) throw new CourseRuleError("Masala topilmadi");
+  }
+  if (testIds.length) {
+    const rows = await tx
+      .select({ id: testQuestions.id })
+      .from(testQuestions)
+      .where(and(inArray(testQuestions.id, testIds), eq(testQuestions.ownerId, ownerId)));
+    if (rows.length !== testIds.length) throw new CourseRuleError("Test topilmadi");
+  }
+}
+
+export interface StepPatch {
+  bodyMd?: string;
+  videoUrl?: string;
+  maxPoints?: number;
+  dueAt?: Date | null;
+}
+
+/** Update the fields that belong to the step's kind; others are ignored. */
+export async function updateStep(ownerId: string, stepId: string, patch: StepPatch): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "step", stepId);
+    const [step] = await tx
+      .select({ kind: courseSteps.kind })
+      .from(courseSteps)
+      .where(eq(courseSteps.id, stepId));
+    const set =
+      step!.kind === "text"
+        ? { bodyMd: patch.bodyMd }
+        : step!.kind === "video"
+          ? { videoUrl: patch.videoUrl }
+          : { maxPoints: patch.maxPoints, dueAt: patch.dueAt };
+    await tx
+      .update(courseSteps)
+      .set({ ...set, updatedAt: new Date() })
+      .where(eq(courseSteps.id, stepId));
+  });
+}
+
+export async function setStepHidden(ownerId: string, stepId: string, hidden: boolean): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "step", stepId);
+    await tx
+      .update(courseSteps)
+      .set({ hiddenAt: hidden ? new Date() : null })
+      .where(eq(courseSteps.id, stepId));
+  });
+}
+
+/** 5.3.2: one deadline for every graded (problem/test) step of a point. */
+export async function setPointDueDate(
+  ownerId: string,
+  pointId: string,
+  dueAt: Date | null
+): Promise<number> {
+  return db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "point", pointId);
+    const rows = await tx
+      .update(courseSteps)
+      .set({ dueAt, updatedAt: new Date() })
+      .where(
+        and(eq(courseSteps.pointId, pointId), inArray(courseSteps.kind, ["problem", "test"]))
+      )
+      .returning({ id: courseSteps.id });
+    return rows.length;
+  });
+}
+
+// ---- enrollments -----------------------------------------------------------
+
+/** Enroll (or re-enroll after removal). Idempotent. */
+export async function upsertEnrollment(
+  tx: Pick<typeof db, "insert">,
+  courseId: string,
+  studentId: string
+): Promise<void> {
+  await tx
+    .insert(courseEnrollments)
+    .values({ courseId, studentId })
+    .onConflictDoUpdate({
+      target: [courseEnrollments.courseId, courseEnrollments.studentId],
+      set: { removedAt: null, enrolledAt: new Date() },
+      setWhere: isNotNull(courseEnrollments.removedAt),
+    });
+}
+
+/** Enroll students of the owner's current group into the owner's course. */
+export async function enrollStudents(
+  ownerId: string,
+  courseId: string,
+  studentIds: string[]
+): Promise<void> {
+  const ids = [...new Set(studentIds)];
+  if (ids.length === 0) return;
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "course", courseId);
+    const own = await tx
+      .select({ id: teacherStudents.studentId })
+      .from(teacherStudents)
+      .where(
+        and(
+          eq(teacherStudents.teacherId, ownerId),
+          inArray(teacherStudents.studentId, ids),
+          isNull(teacherStudents.removedAt)
+        )
+      );
+    if (own.length !== ids.length) throw new CourseRuleError("O'quvchi topilmadi");
+    for (const id of ids) await upsertEnrollment(tx, courseId, id);
+  });
+}
+
+/** Remove from the course; the row stays (removed_at) for history. */
+export async function unenrollStudent(
+  ownerId: string,
+  courseId: string,
+  studentId: string
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "course", courseId);
+    const rows = await tx
+      .update(courseEnrollments)
+      .set({ removedAt: new Date() })
+      .where(
+        and(
+          eq(courseEnrollments.courseId, courseId),
+          eq(courseEnrollments.studentId, studentId),
+          isNull(courseEnrollments.removedAt)
+        )
+      )
+      .returning({ studentId: courseEnrollments.studentId });
+    if (rows.length === 0) throw new CourseRuleError("O'quvchi kursda emas");
+  });
+}

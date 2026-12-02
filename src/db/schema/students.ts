@@ -9,6 +9,7 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import { users } from "./users";
+import { courses } from "./courses";
 
 /** A Telegram-only account (Mini App). One row per Telegram user. */
 export const students = pgTable("students", {
@@ -59,8 +60,8 @@ export const invites = pgTable(
     teacherId: uuid("teacher_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** FK to courses is added in Phase 5.1.1. */
-    courseId: uuid("course_id"),
+    /** Course invite: redeeming also enrolls the student in this course. */
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     maxUses: integer("max_uses").notNull(),
     useCount: integer("use_count").notNull().default(0),

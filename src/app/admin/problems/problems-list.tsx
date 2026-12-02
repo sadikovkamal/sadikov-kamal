@@ -450,6 +450,11 @@ function ProblemCard({
                 Yechim
               </span>
             )}
+            {row.courseCount > 0 && (
+              <span className="inline-flex items-center rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-400 shrink-0">
+                {row.courseCount} ta kursda ishlatilgan
+              </span>
+            )}
             {row.sourceCode ? (
               <Link
                 href={`/admin/problems?source=${row.sourceCode}`}

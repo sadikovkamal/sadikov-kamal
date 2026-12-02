@@ -17,6 +17,7 @@ import {
 } from "@/db/schema";
 import { formatProblemCode, parseProblemCodeSeq } from "./codes";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
+import { usedInCoursesMessage } from "@/lib/courses/usage";
 
 /**
  * Thrown for taxonomy rule violations (parent node, or an id that isn't
@@ -98,7 +99,7 @@ export async function assertOwnProblems(
 
 /**
  * The subset of `keys` nothing references any more — no `images` row,
- * no problem body and no solution body. Solution images are tracked from
+ * no problem, solution or course text body. Solution images are tracked from
  * the body text, so a ref pasted into another body (or a problem image
  * reused in a solution) must survive the solution that also listed it.
  * Run after the deletes, inside the same transaction.
@@ -118,6 +119,7 @@ export async function unreferencedKeys(
     WHERE NOT EXISTS (SELECT 1 FROM ${images} WHERE ${images.storageKey} = t.k)
       AND NOT EXISTS (SELECT 1 FROM ${problems} WHERE strpos(${problems.bodyMd}, 'r2:' || t.k) > 0)
       AND NOT EXISTS (SELECT 1 FROM ${problemSolutions} WHERE strpos(${problemSolutions.bodyMd}, 'r2:' || t.k) > 0)
+      AND NOT EXISTS (SELECT 1 FROM course_steps WHERE strpos(course_steps.body_md, 'r2:' || t.k) > 0)
   `)) as unknown as Array<{ k: string }>;
   return rows.map((r) => r.k);
 }
@@ -339,6 +341,8 @@ export async function deleteProblemTx(
 ): Promise<{ orphanStorageKeys: string[] }> {
   return db.transaction(async (tx) => {
     await assertOwnProblems(tx, ownerId, [id]);
+    const used = await usedInCoursesMessage(tx, "problem", [id]);
+    if (used) throw new ProblemRuleError(used);
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
@@ -365,6 +369,8 @@ export async function bulkDeleteProblemsTx(
   if (ids.length === 0) return { orphanStorageKeys: [] };
   return db.transaction(async (tx) => {
     await assertOwnProblems(tx, ownerId, ids);
+    const used = await usedInCoursesMessage(tx, "problem", ids);
+    if (used) throw new ProblemRuleError(used);
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
