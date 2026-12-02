@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; password?: string }>;
 }) {
   const user = await getCurrentUser();
   if (user) redirect(homePathFor(user));
 
-  const { next } = await searchParams;
+  const { next, password } = await searchParams;
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
@@ -43,6 +43,11 @@ export default async function LoginPage({
             </p>
           </div>
         </div>
+        {password === "set" && (
+          <p className="text-sm text-center text-muted-foreground">
+            Parol o&apos;rnatildi. Endi yangi parol bilan kiring.
+          </p>
+        )}
         <LoginForm next={next} />
       </div>
     </main>

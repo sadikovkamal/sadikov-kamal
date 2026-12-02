@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { listTeachers } from "@/lib/teachers/queries";
 import { formatCount } from "@/lib/utils";
 import { PageHeader } from "../_components/page-header";
+import { CreateTeacherButton, TeacherRowActions } from "./teacher-dialogs";
 
 export const metadata: Metadata = {
   title: "O'qituvchilar — Admin",
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TeachersPage() {
-  await requireRole("admin");
+  const admin = await requireRole("admin");
   const teachers = await listTeachers();
 
   return (
@@ -18,6 +19,7 @@ export default async function TeachersPage() {
       <PageHeader
         title="O'qituvchilar"
         subtitle="Har bir o'qituvchining masalalar banki va taksonomiyasi alohida."
+        actions={<CreateTeacherButton />}
       />
 
       <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
@@ -36,6 +38,7 @@ export default async function TeachersPage() {
                   O&apos;quvchilar
                 </th>
                 <th className="text-left font-medium px-3 py-2">Holat</th>
+                <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -64,6 +67,18 @@ export default async function TeachersPage() {
                     ) : (
                       <span className="text-muted-foreground">Faol</span>
                     )}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <TeacherRowActions
+                      isSelf={t.id === admin.id}
+                      teacher={{
+                        id: t.id,
+                        fullName: t.fullName,
+                        email: t.email,
+                        telegramId: t.telegramId,
+                        disabled: t.disabledAt !== null,
+                      }}
+                    />
                   </td>
                 </tr>
               ))}
