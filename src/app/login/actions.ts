@@ -13,6 +13,7 @@ import {
   setSessionCookie,
   isLoginAllowed,
   recordLoginAttempt,
+  deleteLoginAttempts,
 } from "@/lib/auth";
 
 const loginSchema = z.object({
@@ -38,17 +39,36 @@ function getDummyHash(): string {
 }
 
 /**
- * Sanitize the `next` redirect param. Must be a same-origin path:
- * - starts with "/"
- * - is NOT protocol-relative ("//evil.com")
- * - is NOT backslash-prefixed ("/\\evil.com" — some browsers normalize)
+ * Sanitize the `next` redirect param to a same-origin path. Parsed with
+ * the URL parser so browser normalisation tricks ("//evil.com",
+ * "/\evil.com", "/%09/evil.com" once decoded) resolve to a foreign
+ * origin and are rejected; control chars and backslashes are refused.
  */
 function safeNext(next: string | undefined): string {
-  if (!next) return "/admin";
-  if (!next.startsWith("/")) return "/admin";
-  if (next.startsWith("//")) return "/admin";
-  if (next.startsWith("/\\")) return "/admin";
-  return next;
+  if (!next || /[\p{Cc}\\]/u.test(next)) return "/admin";
+  try {
+    const u = new URL(next, "http://x");
+    return u.origin === "http://x" ? u.pathname + u.search + u.hash : "/admin";
+  } catch {
+    return "/admin";
+  }
+}
+
+/**
+ * Client IP for rate limiting. `cf-connecting-ip` is set by Cloudflare's
+ * edge and can't be forged through it; `x-forwarded-for` is
+ * client-controlled, so it's only trusted in local dev. Null when unknown
+ * — the caller then applies only the email-scoped limit rather than
+ * lumping every unknown client into one shared bucket.
+ */
+function clientIp(hdrs: Headers): string | null {
+  const ip =
+    hdrs.get("cf-connecting-ip") ??
+    hdrs.get("x-real-ip") ??
+    (process.env.NODE_ENV !== "production"
+      ? hdrs.get("x-forwarded-for")?.split(",")[0]
+      : null);
+  return ip?.trim() || null;
 }
 
 export async function loginAction(
@@ -69,31 +89,23 @@ export async function loginAction(
   // --- Rate limit ----------------------------------------------------------
   // Two dimensions so a noisy IP can't lock out a single email and a
   // distributed credential-stuffing attack can't slip past per-IP limits.
-  // Vercel forwards the real IP in `x-forwarded-for`; strip the comma list.
-  const hdrs = await headers();
-  const fwd = hdrs.get("x-forwarded-for") ?? hdrs.get("x-real-ip") ?? "unknown";
-  const ip = fwd.split(",")[0]!.trim() || "unknown";
-  const ipKey = `ip:${ip}`;
-  const emailKey = `email:${email.toLowerCase()}`;
+  // The attempt is recorded BEFORE counting (the count includes it), so a
+  // parallel burst can't all pass the check; and before bcrypt, so a
+  // timed-out request still counts. Only failures stay recorded.
+  const ip = clientIp(await headers());
+  const keys = [`email:${email.toLowerCase()}`];
+  if (ip) keys.push(`ip:${ip}`);
 
-  // Both gate checks run in parallel: each is a small SELECT, no need to
-  // serialize. There is a benign TOCTOU race (two near-simultaneous logins
-  // could both pass the check just before the counter increments) but the
-  // window is single-digit milliseconds and rate-limit isn't a hard wall.
-  const [ipAllowed, emailAllowed] = await Promise.all([
-    isLoginAllowed(ipKey),
-    isLoginAllowed(emailKey),
-  ]);
-  if (!ipAllowed || !emailAllowed) {
+  const attemptIds = await Promise.all(keys.map(recordLoginAttempt));
+  const allowed = await Promise.all(keys.map(isLoginAllowed));
+  if (allowed.includes(false)) {
+    // A refused attempt never ran, so it mustn't extend the lockout.
+    await deleteLoginAttempts(attemptIds);
     return {
       error:
         "Juda ko'p urinish. 15 daqiqadan keyin yana urinib ko'ring.",
     };
   }
-
-  // Record the attempt before bcrypt so even if the request times out the
-  // counter still increments — better to over-count than to under-count.
-  await Promise.all([recordLoginAttempt(ipKey), recordLoginAttempt(emailKey)]);
 
   // --- Auth ----------------------------------------------------------------
   const user = await db.query.users.findFirst({
@@ -109,6 +121,9 @@ export async function loginAction(
   if (!user || !passwordOk) {
     return { error: "Email yoki parol noto'g'ri" };
   }
+
+  // Successful logins don't count toward the limit.
+  await deleteLoginAttempts(attemptIds);
 
   const { token, expiresAt } = await createSession(user.id);
   await setSessionCookie(token, expiresAt);

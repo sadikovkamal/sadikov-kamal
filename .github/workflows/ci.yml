@@ -19,7 +19,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies
@@ -31,21 +31,12 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Build
-        # Provide a dummy DATABASE_URL so next build's static analysis doesn't
-        # fail trying to connect; real DB checks happen in vercel-build via
-        # scripts/run-migrate.ts which is NOT invoked during CI.
+      - name: Build (OpenNext / Cloudflare Workers)
+        # Builds exactly what deploys. No DB or real secrets needed: nothing
+        # connects at build time. R2_PUBLIC_URL feeds next/image + CSP.
         env:
-          DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
-          # Suppress the "R2_PUBLIC_URL not set" warn in next.config.ts
-          SKIP_ENV_VALIDATION: "1"
-          # Needed by instrumentation.ts → env.ts at build time in Node runtime
-          NODE_ENV: "production"
-          SESSION_SECRET: "0000000000000000000000000000000000000000000000000000000000000000"
-          CRON_SECRET: "ci-placeholder"
-          R2_ACCOUNT_ID: "ci"
-          R2_ACCESS_KEY_ID: "ci"
-          R2_SECRET_ACCESS_KEY: "ci"
-          R2_BUCKET_NAME: "ci"
           R2_PUBLIC_URL: "https://ci.example.com"
-        run: npm run build
+        run: npx opennextjs-cloudflare build
+
+      - name: Bundle size check (Workers Paid limit 10 MB gzip)
+        run: npx wrangler deploy --dry-run --outdir /tmp/worker | grep "Total Upload"

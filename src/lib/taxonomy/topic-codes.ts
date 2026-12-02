@@ -91,22 +91,3 @@ export function buildTopicTree<
 
   return build(null, "");
 }
-
-/**
- * Flatten the tree back into a list, preserving depth-first order and
- * carrying `path` + `depth` alongside each topic. Useful for table-style
- * rendering where each row needs to know its indent level.
- */
-export function flattenTopicTree<
-  T extends Pick<Topic, "id" | "parentId" | "code" | "name">,
->(roots: TopicTreeNode<T>[]): Array<{ topic: T; path: string; depth: number }> {
-  const out: Array<{ topic: T; path: string; depth: number }> = [];
-  function walk(nodes: TopicTreeNode<T>[], depth: number) {
-    for (const n of nodes) {
-      out.push({ topic: n.topic, path: n.path, depth });
-      walk(n.children, depth + 1);
-    }
-  }
-  walk(roots, 0);
-  return out;
-}

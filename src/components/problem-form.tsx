@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -228,7 +229,7 @@ function ImageUploadField({
 
   async function handleFile(file: File) {
     // Reject oversize images up front with a clear message — they'd otherwise
-    // fail with a confusing network error at Vercel's ~4.5 MB body boundary.
+    // fail with a confusing error at the 4 MB server-action body limit.
     const sizeErr = imageSizeError(file);
     if (sizeErr) {
       setError(sizeErr);
@@ -267,7 +268,7 @@ function ImageUploadField({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp"
+        accept={IMAGE_ACCEPT}
         className="sr-only"
         onChange={(e) => {
           const f = e.target.files?.[0];

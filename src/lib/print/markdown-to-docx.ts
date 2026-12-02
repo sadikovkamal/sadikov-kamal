@@ -637,9 +637,6 @@ function imageRunTypeFor(mime: string): "jpg" | "png" | "gif" | "bmp" {
   if (lower.includes("jpeg") || lower.includes("jpg")) return "jpg";
   if (lower.includes("gif")) return "gif";
   if (lower.includes("bmp")) return "bmp";
-  // WEBP/SVG/etc aren't a first-class `type` in docx v9; treat as png as a
-  // best-effort fallback. Word still renders most webp blobs even when the
-  // declared type is png, and this avoids a hard reject of the whole doc.
   return "png";
 }
 
@@ -756,7 +753,7 @@ const FALLBACK_DIMENSIONS = { width: 400, height: 400 } as const;
 
 /**
  * Sniff image dimensions in pixels by inspecting the file header.
- * Recognises PNG, JPEG, GIF, and WEBP. Any unparseable input returns a
+ * Recognises PNG, JPEG and GIF. Any unparseable input returns a
  * 400x400 fallback so the docx generator never trips on exotic blobs.
  *
  * `mime` is consulted as a hint but the actual format detection uses
@@ -779,11 +776,6 @@ export function getImageDimensions(
       const w = readUint16LE(bytes, 6);
       const h = readUint16LE(bytes, 8);
       if (w > 0 && h > 0) return { width: w, height: h };
-    }
-
-    if (isWebp(bytes)) {
-      const dims = readWebpDimensions(bytes);
-      if (dims) return dims;
     }
 
     if (isJpeg(bytes)) {
@@ -827,20 +819,6 @@ function isGif(b: Uint8Array): boolean {
   );
 }
 
-function isWebp(b: Uint8Array): boolean {
-  return (
-    b.length >= 16 &&
-    b[0] === 0x52 && // R
-    b[1] === 0x49 && // I
-    b[2] === 0x46 && // F
-    b[3] === 0x46 && // F
-    b[8] === 0x57 && // W
-    b[9] === 0x45 && // E
-    b[10] === 0x42 && // B
-    b[11] === 0x50 // P
-  );
-}
-
 function isJpeg(b: Uint8Array): boolean {
   return b.length >= 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 }
@@ -876,78 +854,6 @@ function readUint16BE(b: Uint8Array, offset: number): number {
   const c = b[offset + 1];
   if (a === undefined || c === undefined) return 0;
   return (a << 8) | c;
-}
-
-function readUint24LE(b: Uint8Array, offset: number): number {
-  if (offset + 2 >= b.length) return 0;
-  const a = b[offset];
-  const c = b[offset + 1];
-  const d = b[offset + 2];
-  if (a === undefined || c === undefined || d === undefined) return 0;
-  return (d << 16) | (c << 8) | a;
-}
-
-/**
- * WEBP supports three sub-chunks for the actual bitstream:
- *  - "VP8 " (simple lossy)
- *  - "VP8L" (lossless)
- *  - "VP8X" (extended; carries 24-bit width-1/height-1 directly)
- */
-function readWebpDimensions(
-  b: Uint8Array,
-): { width: number; height: number } | null {
-  if (b.length < 30) return null;
-  // FourCC at offset 12.
-  const c1 = b[12];
-  const c2 = b[13];
-  const c3 = b[14];
-  const c4 = b[15];
-  const tag = String.fromCharCode(
-    c1 ?? 0,
-    c2 ?? 0,
-    c3 ?? 0,
-    c4 ?? 0,
-  );
-
-  if (tag === "VP8X") {
-    const w = readUint24LE(b, 24) + 1;
-    const h = readUint24LE(b, 27) + 1;
-    if (w > 0 && h > 0) return { width: w, height: h };
-    return null;
-  }
-
-  if (tag === "VP8 ") {
-    // 26: 16-bit LE width (lower 14 bits), 28: 16-bit LE height (lower 14).
-    const wRaw = readUint16LE(b, 26);
-    const hRaw = readUint16LE(b, 28);
-    const w = wRaw & 0x3fff;
-    const h = hRaw & 0x3fff;
-    if (w > 0 && h > 0) return { width: w, height: h };
-    return null;
-  }
-
-  if (tag === "VP8L") {
-    // Signature byte 0x2f at offset 20, then 32 bits packed LE:
-    // 14 bits width-1, 14 bits height-1.
-    if (b[20] !== 0x2f) return null;
-    const b21 = b[21];
-    const b22 = b[22];
-    const b23 = b[23];
-    const b24 = b[24];
-    if (
-      b21 === undefined ||
-      b22 === undefined ||
-      b23 === undefined ||
-      b24 === undefined
-    ) {
-      return null;
-    }
-    const w = ((b22 & 0x3f) << 8) | b21;
-    const h = ((b24 & 0x0f) << 10) | (b23 << 2) | ((b22 & 0xc0) >> 6);
-    return { width: w + 1, height: h + 1 };
-  }
-
-  return null;
 }
 
 /**

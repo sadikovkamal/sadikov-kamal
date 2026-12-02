@@ -39,6 +39,8 @@ export interface ValidationReport {
 }
 
 export const MAX_ROWS = 500;
+/** XLSX is a ZIP that exceljs fully unpacks in memory — cap it up front. */
+export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_NAME_LEN = 100;
 export const MAX_DESCRIPTION_LEN = 1000;
 export const REQUIRED_HEADERS = ["name", "parent_id", "description"] as const;
@@ -47,6 +49,14 @@ export async function parseTopicsXlsx(
   bytes: Uint8Array
 ): Promise<ParsedBundle> {
   const bundleErrors: string[] = [];
+  if (bytes.byteLength > MAX_FILE_BYTES) {
+    return {
+      rows: [],
+      bundleErrors: [
+        `Fayl juda katta (maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB)`,
+      ],
+    };
+  }
   const workbook = new ExcelJS.Workbook();
   try {
     // exceljs declares its own Buffer as "extends ArrayBuffer", so pass a plain ArrayBuffer.
@@ -107,13 +117,16 @@ export async function parseTopicsXlsx(
       parentCode,
       description: description === "" ? null : description,
     });
+    // One past the cap is enough to report it; don't walk the rest of the
+    // sheet's (attacker-declared) row count.
+    if (rows.length > MAX_ROWS) break;
   }
 
   if (rows.length === 0) {
     bundleErrors.push("Faylda hech qanday qator topilmadi");
   } else if (rows.length > MAX_ROWS) {
     bundleErrors.push(
-      `Maksimum ${MAX_ROWS} qator. Faylda ${rows.length} qator bor.`
+      `Maksimum ${MAX_ROWS} qator. Faylda ${MAX_ROWS} dan ortiq qator bor.`
     );
   }
 

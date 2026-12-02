@@ -9,7 +9,6 @@ import "../src/db/load-env";
 import { eq } from "drizzle-orm";
 import { db } from "../src/db";
 import {
-  users,
   problems,
   ageCategories,
 } from "../src/db/schema";

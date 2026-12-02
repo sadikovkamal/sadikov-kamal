@@ -44,7 +44,11 @@ export type ProblemFrontmatter = z.infer<typeof problemFrontmatterSchema>;
 
 /** Bundle-wide caps. Pulled here so parse.ts and the UI share the numbers. */
 export const BUNDLE_LIMITS = {
-  maxBytes: 50 * 1024 * 1024,
+  // Workers isolates have 128 MB: the ZIP plus everything it unpacks to
+  // must fit, so both caps stay well under that.
+  maxBytes: 25 * 1024 * 1024,
+  maxUncompressedBytes: 50 * 1024 * 1024,
+  maxEntries: 2000,
   maxProblems: 500,
   /** Each problem carries at most one image (mirrors the single-problem form). */
   maxImagesPerProblem: 1,

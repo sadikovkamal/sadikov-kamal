@@ -19,8 +19,6 @@ async function noEnvAssertions() {
   try {
     await r2.uploadFile({
       file: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
-      mimeType: "image/png",
-      originalFilename: "x.png",
       prefix: "test",
     });
   } catch (e) {
@@ -42,7 +40,7 @@ async function noEnvAssertions() {
     throw new Error(`MAX_SIZE_BYTES wrong: ${r2.MAX_SIZE_BYTES}`);
   }
   console.log(`pass: MAX_SIZE_BYTES = ${r2.MAX_SIZE_BYTES}`);
-  if (r2.MAX_IMPORT_BYTES !== 50 * 1024 * 1024) {
+  if (r2.MAX_IMPORT_BYTES !== 25 * 1024 * 1024) {
     throw new Error(`MAX_IMPORT_BYTES wrong: ${r2.MAX_IMPORT_BYTES}`);
   }
   console.log(`pass: MAX_IMPORT_BYTES = ${r2.MAX_IMPORT_BYTES}`);
@@ -53,8 +51,6 @@ async function noEnvAssertions() {
   try {
     await r2.uploadFile({
       file: new Uint8Array([0]),
-      mimeType: "text/plain",
-      originalFilename: "x.txt",
       prefix: "test",
     });
   } catch (e) {
@@ -71,8 +67,6 @@ async function noEnvAssertions() {
   try {
     await r2.uploadFile({
       file: new Uint8Array(r2.MAX_SIZE_BYTES + 1),
-      mimeType: "image/png",
-      originalFilename: "huge.png",
       prefix: "test",
     });
   } catch (e) {
@@ -99,8 +93,6 @@ async function liveRoundtrip() {
 
   const upload = await r2.uploadFile({
     file: TINY_PNG,
-    mimeType: "image/png",
-    originalFilename: "smoke.png",
     prefix: "test/smoke",
   });
   console.log(`pass: uploaded ${upload.storageKey} (${upload.sizeBytes} bytes)`);

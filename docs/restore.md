@@ -16,6 +16,29 @@ Three layers, smallest scope first:
 3. **Your local mirror** — pull from R2 to `D:\Backups\sadikov-kamal\` monthly
    (or any cadence you like).
 
+## Backup security
+
+The workflow uploads to `backups/` in whatever bucket its `R2_BUCKET_NAME`
+secret names. If that is the image bucket with the public r2.dev URL
+enabled, every dump (the whole DB, including password hashes) may be
+downloadable at `<R2_PUBLIC_URL>/backups/backup-YYYY-MM-DD.sql.gz`. Check:
+
+```bash
+curl -I <R2_PUBLIC_URL>/backups/backup-<date>.sql.gz   # must NOT be 200
+```
+
+Fix (pick one):
+
+- **Recommended:** create a separate private bucket (e.g.
+  `sadikov-kamal-backups`, no public URL) with its own Object Read & Write
+  token, and add GitHub secrets `R2_BACKUP_BUCKET_NAME`,
+  `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. The workflow
+  switches to them automatically (until then it warns on every run). Then
+  copy the old `backups/` objects over and delete them from the image bucket.
+- Or disable r2.dev public access on the image bucket, serve images via a
+  custom domain, and add a WAF rule blocking `/backups/*` and `/imports/*`
+  on that domain.
+
 ## Pulling backups from R2 to your machine
 
 Use [rclone](https://rclone.org). One-time setup:
@@ -79,8 +102,10 @@ separate migration step is needed.
 
 ### 3. Point the app at the restored DB
 
-Update `DATABASE_URL` in Vercel → Settings → Environment Variables, save,
-redeploy. Or for a local check: update `.env.local` and `npm run dev`.
+`npx wrangler secret put DATABASE_URL` (or Worker → Settings → Variables
+and Secrets). If Hyperdrive is bound, update it instead:
+`npx wrangler hyperdrive update <id> --connection-string="<new direct URL>"`.
+Or for a local check: update `.env.local` and `npm run dev`.
 
 ### 4. Smoke test
 
@@ -93,7 +118,7 @@ redeploy. Or for a local check: update `.env.local` and `npm run dev`.
 | Failure | Use | Why |
 |---|---|---|
 | Accidental `DELETE FROM problems` 10 min ago | Neon PITR | Point-in-time recovery to 11 min ago, single command in Neon console |
-| Migration broke prod | Vercel rollback to previous deploy | Restores both code and runs the previous build's migration set (Drizzle is forward-only — actual schema rollback may need a hand-written DOWN migration) |
+| Migration broke prod | Worker rollback (`npx wrangler rollback`, or Worker → Deployments) + Neon PITR | Rollback restores the previous code only; the schema stays migrated (Drizzle is forward-only — use PITR or a hand-written DOWN migration) |
 | Neon project deleted / suspended | R2 daily backup | Restore most recent dump into a new Neon project / Hetzner Postgres |
 | Lost everything except your laptop | Local `D:\Backups\sadikov-kamal\` | The whole `backup-YYYY-MM-DD.sql.gz` mirror you've been keeping |
 

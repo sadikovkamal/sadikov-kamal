@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Git worktrees created by Claude Code — not production source:
     ".claude/**",
+    // Cloudflare build output and wrangler state:
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 

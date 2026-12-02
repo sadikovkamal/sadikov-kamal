@@ -28,8 +28,8 @@ import {
   type ExecuteSuccess,
 } from "./_actions";
 
-/** Mirror of the server-side import cap in `lib/storage/r2.ts`. */
-const MAX_IMPORT_MB = 50;
+/** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
+const MAX_IMPORT_MB = 25;
 
 /**
  * PUT a file straight to R2 via a presigned URL, reporting upload
@@ -121,7 +121,7 @@ export function ImportUploader() {
         setError(urlRes.error);
         return;
       }
-      // 2. Upload the ZIP straight to R2 (never touches Vercel).
+      // 2. Upload the ZIP straight to R2 (never touches the Worker).
       setUploadPct(0);
       try {
         await uploadToR2(

@@ -8,9 +8,9 @@
 
 import "../src/db/load-env";
 
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { db } from "../src/db";
-import { users, problems, ageCategories } from "../src/db/schema";
+import { problems, ageCategories } from "../src/db/schema";
 import {
   createSession,
   invalidateSession,

@@ -15,7 +15,7 @@ public read access in the future. Lives at `sadikov-kamal.uz`.
 | UI | Tailwind CSS v4 + shadcn/ui (base-nova style) |
 | Math rendering | KaTeX (server-rendered) |
 | Markdown editor | CodeMirror 6 |
-| Hosting | Vercel (app), Neon (production DB) |
+| Hosting | Cloudflare Workers via OpenNext (app), Neon (production DB) |
 
 ## Local development
 
@@ -88,17 +88,30 @@ mutually exclusive).
 
 ## Deployment
 
-Pushed to `main` auto-deploys via Vercel. Production runtime requires
-these env vars in Vercel project settings:
+Cloudflare Workers (Workers Paid plan) via `@opennextjs/cloudflare`.
+Pushes to `main` deploy through Cloudflare Workers Builds; migrations run
+after a successful build. Full guide: [`docs/deployment.md`](docs/deployment.md).
+
+| Command | Purpose |
+|---|---|
+| `npm run preview` | OpenNext build + run locally in workerd |
+| `npm run deploy` | Build → migrate → `opennextjs-cloudflare deploy` |
+
+> Don't run the OpenNext build on a machine whose `.env.local` holds
+> production secrets — they get inlined into the bundle. Build in CI.
+
+Runtime secrets (`npx wrangler secret put <NAME>`):
 
 ```
-DATABASE_URL                  # Neon connection string
-R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, R2_PUBLIC_URL
-SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_ADMIN_NAME    # only used by db:seed
+DATABASE_URL                  # Neon connection string (or bind Hyperdrive)
+SESSION_SECRET                # session token HMAC key
 CRON_SECRET                   # bearer token for /api/cron/* routes
+R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, R2_PUBLIC_URL
 ```
 
-Cron jobs (Vercel Cron, defined in `vercel.json`):
+`SEED_ADMIN_*` are only used by `npm run db:seed:prod`, run once locally.
+
+Cron jobs (Cloudflare Cron Triggers in `wrangler.jsonc`, dispatched by `worker.ts`):
 
 | Path | Schedule | Purpose |
 |---|---|---|
@@ -115,7 +128,8 @@ Cron jobs (Vercel Cron, defined in `vercel.json`):
 Daily DB backup runs from a GitHub Actions workflow
 (`.github/workflows/db-backup.yml`) at 02:00 UTC and uploads a
 gzipped `pg_dump` to `R2_BUCKET_NAME/backups/`. See `docs/admin-guide.md`
-for the GitHub secrets required.
+for the GitHub secrets required, and `docs/restore.md` before pointing it
+at a bucket with a public URL.
 
 ## Documentation
 
@@ -124,6 +138,7 @@ for the GitHub secrets required.
 | [`docs/format-spec.md`](docs/format-spec.md) | Bulk-import bundle format (v1) — source of truth for the importer |
 | [`docs/ai-import-prompt.md`](docs/ai-import-prompt.md) | LLM prompt that converts PDFs/web pages into the v1 format |
 | [`docs/admin-guide.md`](docs/admin-guide.md) | Day-to-day operations: how to add problems, manage taxonomy, restore backups |
+| [`docs/deployment.md`](docs/deployment.md) | Cloudflare Workers + Neon + R2 deployment |
 | [`docs/r2-setup.md`](docs/r2-setup.md) | Cloudflare R2 bucket setup — bucket, public URL, API token |
 | [`docs/examples/`](docs/examples/) | Reference bundles used by the importer smoke tests |
 

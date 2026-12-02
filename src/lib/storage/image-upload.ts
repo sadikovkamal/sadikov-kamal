@@ -1,15 +1,13 @@
 /**
  * Single-image upload limit + user-facing guard.
  *
- * Manual image uploads ("Rasm yuklash", editor drag-drop) stream the file
- * through a Vercel server action, whose request body is capped at ~4.5 MB on
- * the free tier. So a single image is capped at 4 MB and we surface a clear,
- * client-side message BEFORE attempting the upload — instead of the confusing
- * generic network error a >4.5 MB file would otherwise trigger at the platform
- * boundary.
+ * Manual image uploads ("Rasm yuklash", editor drag-drop) go through a
+ * server action whose body limit is 4 MB (next.config.ts). We surface a clear
+ * client-side message BEFORE attempting the upload instead of the generic
+ * error the framework limit would produce.
  *
  * Bulk ZIP import is NOT affected: it uploads straight to R2 via a presigned
- * PUT, bypassing Vercel entirely (cap there is the 50 MB bundle limit).
+ * PUT (cap there is the 25 MB bundle limit).
  *
  * Pure module (no I/O) — safe to import in both client and server bundles.
  */

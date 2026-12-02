@@ -13,7 +13,7 @@ double-check the format spec (`docs/format-spec.md`).
 ## Regenerating the zip
 
 ZIP entries should use forward-slash paths so the importer
-(running on Linux on Vercel) can read them. Windows' built-in
+(running on Cloudflare Workers) can read them. Windows' built-in
 `Compress-Archive` writes backslashes — use Python or 7-zip instead.
 
 ### Python (cross-platform)

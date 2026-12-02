@@ -63,7 +63,7 @@ function getSessionSecret(): Buffer | null {
     if (process.env.NODE_ENV === "production") {
       throw new Error(
         "SESSION_SECRET is required in production. Generate one with " +
-          "`openssl rand -hex 32` and set it in Vercel env vars."
+          "`openssl rand -hex 32` and set it with `wrangler secret put SESSION_SECRET`."
       );
     }
     return null;

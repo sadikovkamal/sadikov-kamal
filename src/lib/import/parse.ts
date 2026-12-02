@@ -17,7 +17,7 @@ export interface ParsedProblem {
 
 export interface ParsedBundle {
   problems: ParsedProblem[];
-  /** All entries under images/ found in the ZIP (filename → bytes). */
+  /** Entries under images/ referenced by some problem (filename → bytes). */
   images: Map<string, Uint8Array>;
   /** Errors at the bundle level, before per-problem validation. */
   bundleErrors: string[];
@@ -57,18 +57,28 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     ]);
   }
 
-  // 1. Images — anything under images/ at the root, no subdirectories.
-  //    No per-image cap: the bundle-wide maxBytes already bounds the
-  //    largest possible image to the ZIP size.
-  const images = new Map<string, Uint8Array>();
-  const imageEntries = zip.file(/^images\/[^/]+$/);
-  for (const entry of imageEntries) {
-    const filename = entry.name.replace(/^images\//, "");
-    const bytes = await entry.async("uint8array");
-    images.set(filename, bytes);
+  // Zip-bomb guards. Declared sizes come from the (untrusted) central
+  // directory, so they are only a fast pre-check — readCapped() enforces
+  // the real budget while inflating.
+  const entryCount = Object.keys(zip.files).length;
+  if (entryCount > BUNDLE_LIMITS.maxEntries) {
+    return emptyBundle([
+      `Bundle has ${entryCount} files, max is ${BUNDLE_LIMITS.maxEntries}`,
+    ]);
   }
+  const declaredBytes = Object.values(zip.files).reduce(
+    (sum, f) =>
+      sum +
+      ((f as unknown as { _data?: { uncompressedSize?: number } })._data
+        ?.uncompressedSize ?? 0),
+    0
+  );
+  if (declaredBytes > BUNDLE_LIMITS.maxUncompressedBytes) {
+    return emptyBundle([UNPACKED_TOO_LARGE]);
+  }
+  const budget = { left: BUNDLE_LIMITS.maxUncompressedBytes };
 
-  // 2. Problems — exactly one of problems.md or problems/*.md.
+  // 1. Problems — exactly one of problems.md or problems/*.md.
   const singleFile = zip.file("problems.md");
   const dirEntries = zip.file(/^problems\/[^/]+\.md$/);
 
@@ -76,34 +86,49 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     bundleErrors.push(
       "Bundle contains both problems.md and problems/*.md — pick one layout"
     );
-    return { problems: [], images, bundleErrors };
+    return { problems: [], images: new Map(), bundleErrors };
   }
 
   const problems: ParsedProblem[] = [];
+  const images = new Map<string, Uint8Array>();
 
-  if (singleFile) {
-    const text = await singleFile.async("string");
-    const blocks = splitProblemBlocks(text);
-    blocks.forEach((block, i) => {
-      const parsed = parseProblemMarkdown(
-        block,
-        `problems.md (#${i + 1})`,
-        i + 1
+  try {
+    if (singleFile) {
+      const text = await readText(singleFile, budget);
+      const blocks = splitProblemBlocks(text);
+      blocks.forEach((block, i) => {
+        const parsed = parseProblemMarkdown(
+          block,
+          `problems.md (#${i + 1})`,
+          i + 1
+        );
+        if (parsed) problems.push(parsed);
+      });
+    } else if (dirEntries.length > 0) {
+      const sorted = [...dirEntries].sort((a, b) => a.name.localeCompare(b.name));
+      for (let i = 0; i < sorted.length; i++) {
+        const entry = sorted[i]!;
+        const text = await readText(entry, budget);
+        const parsed = parseProblemMarkdown(text, entry.name, i + 1);
+        if (parsed) problems.push(parsed);
+      }
+    } else {
+      bundleErrors.push(
+        "Bundle must contain either problems.md or problems/*.md"
       );
-      if (parsed) problems.push(parsed);
-    });
-  } else if (dirEntries.length > 0) {
-    const sorted = [...dirEntries].sort((a, b) => a.name.localeCompare(b.name));
-    for (let i = 0; i < sorted.length; i++) {
-      const entry = sorted[i]!;
-      const text = await entry.async("string");
-      const parsed = parseProblemMarkdown(text, entry.name, i + 1);
-      if (parsed) problems.push(parsed);
     }
-  } else {
-    bundleErrors.push(
-      "Bundle must contain either problems.md or problems/*.md"
-    );
+
+    // 2. Images — under images/ at the root, no subdirectories. Only the
+    //    ones some problem references are inflated; the rest are ignored.
+    const refs = new Set(problems.flatMap((p) => p.imageRefs));
+    for (const entry of zip.file(/^images\/[^/]+$/)) {
+      const filename = entry.name.replace(/^images\//, "");
+      if (refs.has(filename)) images.set(filename, await readCapped(entry, budget));
+    }
+  } catch (e) {
+    return emptyBundle([
+      e instanceof Error ? e.message : "Cannot read ZIP entry",
+    ]);
   }
 
   if (problems.length > BUNDLE_LIMITS.maxProblems) {
@@ -117,6 +142,60 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
 
 function emptyBundle(bundleErrors: string[]): ParsedBundle {
   return { problems: [], images: new Map(), bundleErrors };
+}
+
+const UNPACKED_TOO_LARGE = `Bundle unpacks to more than ${
+  BUNDLE_LIMITS.maxUncompressedBytes / 1024 / 1024
+} MB`;
+
+async function readText(
+  entry: JSZip.JSZipObject,
+  budget: { left: number }
+): Promise<string> {
+  return new TextDecoder().decode(await readCapped(entry, budget));
+}
+
+/**
+ * Inflate one entry, counting the real output bytes against a shared
+ * budget. JSZip only compares against the declared size after inflating
+ * everything, which is too late for a lying header.
+ */
+function readCapped(
+  entry: JSZip.JSZipObject,
+  budget: { left: number }
+): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    // internalStream is documented JSZip API but missing from its .d.ts.
+    const stream = (
+      entry as unknown as {
+        internalStream(type: "uint8array"): JSZip.JSZipStreamHelper<Uint8Array>;
+      }
+    ).internalStream("uint8array");
+    stream
+      .on("data", (chunk) => {
+        size += chunk.byteLength;
+        if (size > budget.left) {
+          stream.pause();
+          reject(new Error(UNPACKED_TOO_LARGE));
+          return;
+        }
+        chunks.push(chunk);
+      })
+      .on("error", reject)
+      .on("end", () => {
+        budget.left -= size;
+        const out = new Uint8Array(size);
+        let offset = 0;
+        for (const c of chunks) {
+          out.set(c, offset);
+          offset += c.byteLength;
+        }
+        resolve(out);
+      })
+      .resume();
+  });
 }
 
 /**
@@ -157,6 +236,10 @@ export function splitProblemBlocks(text: string): string[] {
   return blocks;
 }
 
+function disabledEngine(): never {
+  throw new Error("JavaScript frontmatter is not allowed");
+}
+
 function parseProblemMarkdown(
   text: string,
   sourcePath: string,
@@ -164,7 +247,9 @@ function parseProblemMarkdown(
 ): ParsedProblem | null {
   let parsed: ReturnType<typeof matter>;
   try {
-    parsed = matter(text);
+    // gray-matter evals `---js` frontmatter by default. Passing options
+    // also turns off its unbounded module-level cache.
+    parsed = matter(text, { engines: { javascript: disabledEngine } });
   } catch {
     return {
       index,

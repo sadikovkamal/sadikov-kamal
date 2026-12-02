@@ -1,51 +1,43 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-  DeleteObjectCommand,
-  HeadObjectCommand,
-  CopyObjectCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { AwsClient } from "aws4fetch";
 import { nanoid } from "nanoid";
 import { IMAGE_MAX_BYTES } from "./image-upload";
+import {
+  IMAGE_EXTENSION,
+  IMAGE_MIME_TYPES,
+  sniffImageMime,
+  type ImageMime,
+} from "./image-mime";
 
 /**
- * Lazy-initialized R2 client.
+ * R2 over its S3 API, signed with aws4fetch (SigV4 on fetch + WebCrypto).
+ * Same code runs on Cloudflare Workers and in Node scripts, at ~1% of the
+ * AWS SDK's bundle weight.
  *
- * Module load must not throw when R2 env vars are missing — the build
- * step on Vercel hits this code without secrets, and we'd rather degrade
- * at call time than crash the whole app boot. So we validate inside
- * functions and cache the client on first successful build.
+ * Config is read lazily so module load never throws when R2 env vars are
+ * missing (build steps, smoke tests without secrets).
  */
 
 interface R2Config {
-  accountId: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  bucket: string;
+  client: AwsClient;
+  /** `https://<account>.r2.cloudflarestorage.com/<bucket>` */
+  bucketUrl: string;
   publicUrl: string;
 }
 
-let cachedClient: S3Client | null = null;
-let cachedConfig: R2Config | null = null;
+let cached: R2Config | null = null;
 
 function loadConfig(): R2Config {
-  if (cachedConfig) return cachedConfig;
+  if (cached) return cached;
 
-  const accountId = process.env.R2_ACCOUNT_ID;
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-  const bucket = process.env.R2_BUCKET_NAME;
-  const publicUrl = process.env.R2_PUBLIC_URL;
+  const {
+    R2_ACCOUNT_ID: accountId,
+    R2_ACCESS_KEY_ID: accessKeyId,
+    R2_SECRET_ACCESS_KEY: secretAccessKey,
+    R2_BUCKET_NAME: bucket,
+    R2_PUBLIC_URL: publicUrl,
+  } = process.env;
 
-  const missing: string[] = [];
-  if (!accountId) missing.push("R2_ACCOUNT_ID");
-  if (!accessKeyId) missing.push("R2_ACCESS_KEY_ID");
-  if (!secretAccessKey) missing.push("R2_SECRET_ACCESS_KEY");
-  if (!bucket) missing.push("R2_BUCKET_NAME");
-  if (!publicUrl) missing.push("R2_PUBLIC_URL");
-
+  const missing = getMissingVars();
   if (missing.length > 0) {
     throw new Error(
       `R2 storage is not configured. Missing env vars: ${missing.join(", ")}. ` +
@@ -53,185 +45,143 @@ function loadConfig(): R2Config {
     );
   }
 
-  // Strip trailing slash from public URL so concatenation is clean.
-  const trimmedPublicUrl = publicUrl!.replace(/\/+$/, "");
-
-  cachedConfig = {
-    accountId: accountId!,
-    accessKeyId: accessKeyId!,
-    secretAccessKey: secretAccessKey!,
-    bucket: bucket!,
-    publicUrl: trimmedPublicUrl,
-  };
-  return cachedConfig;
-}
-
-function getClient(): { s3: S3Client; cfg: R2Config } {
-  const cfg = loadConfig();
-  if (!cachedClient) {
-    cachedClient = new S3Client({
+  cached = {
+    client: new AwsClient({
+      accessKeyId: accessKeyId!,
+      secretAccessKey: secretAccessKey!,
+      service: "s3",
       region: "auto",
-      endpoint: `https://${cfg.accountId}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId: cfg.accessKeyId,
-        secretAccessKey: cfg.secretAccessKey,
-      },
-      // Don't auto-add CRC32 checksums (SDK default since v3.729 is
-      // "WHEN_SUPPORTED"). For presigned PUTs that default signs an
-      // `x-amz-sdk-checksum-algorithm` header; the browser's CORS
-      // preflight then asks R2 to allow that header, which our bucket
-      // CORS (content-type only) rejects — so the upload fails with a
-      // generic "CORS/network error". R2 doesn't need these checksums;
-      // WHEN_REQUIRED reverts to the pre-3.729 behavior that just works.
-      requestChecksumCalculation: "WHEN_REQUIRED",
-      responseChecksumValidation: "WHEN_REQUIRED",
-    });
-  }
-  return { s3: cachedClient, cfg };
+    }),
+    bucketUrl: `https://${accountId}.r2.cloudflarestorage.com/${bucket}`,
+    publicUrl: publicUrl!.replace(/\/+$/, ""),
+  };
+  return cached;
 }
 
-/**
- * Whitelist of accepted upload MIME types.
- *
- * SVG is intentionally NOT allowed: browsers render SVG inline from the
- * public R2 URL, and an attacker-supplied SVG can carry <script> /
- * <foreignObject>/event-handler XSS payloads that would run on
- * pub-*.r2.dev (and on any custom domain we later attach). The cost of
- * sanitizing SVGs server-side outweighs the benefit for an admin-only
- * uploader — admins can rasterize diagrams to PNG.
- */
-export const ALLOWED_MIME_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-]);
+function getMissingVars(): string[] {
+  return [
+    "R2_ACCOUNT_ID",
+    "R2_ACCESS_KEY_ID",
+    "R2_SECRET_ACCESS_KEY",
+    "R2_BUCKET_NAME",
+    "R2_PUBLIC_URL",
+  ].filter((name) => !process.env[name]);
+}
+
+/** Object URL with each key segment encoded (keys contain `/`). */
+function objectUrl(cfg: R2Config, storageKey: string): string {
+  return `${cfg.bucketUrl}/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+async function r2Fetch(
+  storageKey: string,
+  init: RequestInit
+): Promise<Response> {
+  const cfg = loadConfig();
+  const res = await cfg.client.fetch(objectUrl(cfg, storageKey), init);
+  if (!res.ok && res.status !== 404) {
+    throw new Error(
+      `R2 ${init.method ?? "GET"} ${storageKey} failed: ${res.status} ${await res.text()}`
+    );
+  }
+  return res;
+}
+
+/** Formats accepted for upload — see image-mime.ts for why. */
+export const ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set(IMAGE_MIME_TYPES);
+
+/** Per-file cap for ad-hoc uploads. Bulk import passes its own cap. */
+export const MAX_SIZE_BYTES = IMAGE_MAX_BYTES;
 
 /**
- * Default per-file cap for ad-hoc uploads (single-image form, markdown
- * editor drag-and-drop). Kept slightly below Vercel's ~4.5 MB
- * server-action body cap so the framework boundary doesn't reject
- * before our handler runs. The bulk-import path passes its own
- * (looser) cap — the ZIP-wide BUNDLE_LIMITS.maxBytes already bounds
- * individual images there.
+ * Hard cap for import ZIP staging objects (= BUNDLE_LIMITS.maxBytes).
+ * Bundles go browser → R2 via a presigned PUT that can't enforce a size,
+ * so readers check `getObjectSize` before downloading. 25 MB keeps the
+ * ZIP plus its unpacked images inside a 128 MB Worker isolate.
  */
-export const MAX_SIZE_BYTES = IMAGE_MAX_BYTES; // 4 MB — single source: image-upload.ts
-
-/**
- * Hard cap for import ZIP staging objects. Bundles are uploaded straight
- * to R2 via a presigned PUT (bypassing Vercel's ~4.5 MB body limit), so
- * the framework never gets a chance to bound them. The presigned URL
- * can't cheaply enforce a max either, so we enforce it server-side after
- * download — before handing the bytes to the parser.
- */
-export const MAX_IMPORT_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_IMPORT_BYTES = 25 * 1024 * 1024; // 25 MB
 
 export interface UploadResult {
   storageKey: string;
   publicUrl: string;
   sizeBytes: number;
-  mimeType: string;
+  mimeType: ImageMime;
 }
 
 /**
- * Upload a file to R2.
+ * Upload an image to R2. The format is taken from the file's magic bytes,
+ * never from the client-declared MIME or filename, so a renamed HTML/SVG
+ * file can't land in the public bucket.
  *
- * @param params.file              - the file body
- * @param params.mimeType          - validated against ALLOWED_MIME_TYPES
- * @param params.originalFilename  - used to derive the file extension
- * @param params.prefix            - logical folder, e.g. "problems/{id}"
- * @param params.maxBytes          - optional per-file cap (defaults to MAX_SIZE_BYTES)
+ * @param params.prefix   - logical folder, e.g. "problems/imported/123"
+ * @param params.maxBytes - optional per-file cap (defaults to MAX_SIZE_BYTES)
  */
 export async function uploadFile(params: {
   file: Uint8Array;
-  mimeType: string;
-  originalFilename: string;
   prefix: string;
   maxBytes?: number;
 }): Promise<UploadResult> {
-  const {
-    file,
-    mimeType,
-    originalFilename,
-    prefix,
-    maxBytes = MAX_SIZE_BYTES,
-  } = params;
-
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    throw new Error(`File type not allowed: ${mimeType}`);
-  }
+  const { file, prefix, maxBytes = MAX_SIZE_BYTES } = params;
 
   if (file.byteLength > maxBytes) {
     throw new Error(
       `File too large: ${file.byteLength} bytes (max ${maxBytes})`
     );
   }
+  const mimeType = sniffImageMime(file);
+  if (!mimeType) {
+    throw new Error("File type not allowed: only PNG, JPEG or GIF images");
+  }
 
-  const { s3, cfg } = getClient();
-  const ext = extractExtension(originalFilename, mimeType);
-  const id = nanoid(16);
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
-  const storageKey = `${cleanPrefix}/${id}${ext}`;
+  const storageKey = `${cleanPrefix}/${nanoid(16)}${IMAGE_EXTENSION[mimeType]}`;
 
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: cfg.bucket,
-      Key: storageKey,
-      Body: file,
-      ContentType: mimeType,
-      // Long browser cache. Keys are random, so contents are immutable.
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
+  await r2Fetch(storageKey, {
+    method: "PUT",
+    // Callers pass ArrayBuffer-backed views; TS can't prove it.
+    body: file as Uint8Array<ArrayBuffer>,
+    headers: {
+      "Content-Type": mimeType,
+      // Keys are random, so contents are immutable.
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+  });
 
   return {
     storageKey,
-    publicUrl: `${cfg.publicUrl}/${storageKey}`,
+    publicUrl: getPublicUrl(storageKey),
     sizeBytes: file.byteLength,
     mimeType,
   };
 }
 
 export async function deleteFile(storageKey: string): Promise<void> {
-  const { s3, cfg } = getClient();
-  await s3.send(
-    new DeleteObjectCommand({ Bucket: cfg.bucket, Key: storageKey })
-  );
+  await r2Fetch(storageKey, { method: "DELETE" });
 }
 
 /**
- * Server-side copy of an object within the same bucket. Used by the
- * one-off recovery script that relocates imported images out of the
- * auto-expiring `imports/` prefix. `CopySource` must be `{bucket}/{key}`
- * with the key URI-encoded so keys containing `/` or spaces are handled.
+ * Server-side copy within the bucket. Used by the one-off recovery script
+ * that relocates imported images out of the auto-expiring `imports/` prefix.
  */
 export async function copyFile(
   sourceKey: string,
   destKey: string
 ): Promise<void> {
-  const { s3, cfg } = getClient();
-  const copySource = `${cfg.bucket}/${sourceKey}`
-    .split("/")
-    .map(encodeURIComponent)
-    .join("/");
-  await s3.send(
-    new CopyObjectCommand({
-      Bucket: cfg.bucket,
-      Key: destKey,
-      CopySource: copySource,
-    })
-  );
+  const cfg = loadConfig();
+  const bucket = new URL(cfg.bucketUrl).pathname.slice(1);
+  const res = await r2Fetch(destKey, {
+    method: "PUT",
+    headers: {
+      "x-amz-copy-source": `/${bucket}/${sourceKey.split("/").map(encodeURIComponent).join("/")}`,
+    },
+  });
+  if (res.status === 404) throw new Error(`copyFile: ${sourceKey} not found`);
 }
 
 /**
- * Presign a PUT so the browser can upload a large object straight to R2,
- * bypassing the serverless request-body limit. Signing `contentType`
- * binds the URL to that exact `Content-Type` — the client must send the
- * same header or the signature check fails. Short expiry: the URL only
- * needs to live long enough to *start* the upload.
- *
- * Requires the bucket to allow cross-origin PUT (see
- * `scripts/setup-r2-cors.ts`), otherwise the browser preflight is blocked.
+ * Presign a PUT so the browser can upload a large object straight to R2.
+ * `Content-Type` is part of the signature — the client must send the same
+ * header. Requires bucket CORS for PUT (see docs/r2-setup.md).
  */
 export async function createPresignedUploadUrl(params: {
   storageKey: string;
@@ -239,42 +189,40 @@ export async function createPresignedUploadUrl(params: {
   expiresIn?: number; // seconds; default 10 minutes
 }): Promise<string> {
   const { storageKey, contentType, expiresIn = 600 } = params;
-  const { s3, cfg } = getClient();
-  const command = new PutObjectCommand({
-    Bucket: cfg.bucket,
-    Key: storageKey,
-    ContentType: contentType,
+  const cfg = loadConfig();
+  const url = new URL(objectUrl(cfg, storageKey));
+  url.searchParams.set("X-Amz-Expires", String(expiresIn));
+  const signed = await cfg.client.sign(url, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    // allHeaders: aws4fetch skips content-type by default; we want it bound.
+    aws: { signQuery: true, allHeaders: true },
   });
-  return getSignedUrl(s3, command, { expiresIn });
+  return signed.url;
 }
 
-/**
- * HEAD probe — used by smoke tests and diagnostics. Returns false on any
- * S3 error (404, network, permission); callers care only "is the object
- * there right now from our perspective".
- */
+/** Object size in bytes via HEAD, or null when the object doesn't exist. */
+export async function getObjectSize(storageKey: string): Promise<number | null> {
+  const res = await r2Fetch(storageKey, { method: "HEAD" });
+  return res.status === 404 ? null : Number(res.headers.get("content-length"));
+}
+
+/** HEAD probe for smoke tests. False on any error. */
 export async function fileExists(storageKey: string): Promise<boolean> {
-  const { s3, cfg } = getClient();
   try {
-    await s3.send(
-      new HeadObjectCommand({ Bucket: cfg.bucket, Key: storageKey })
-    );
-    return true;
+    return (await r2Fetch(storageKey, { method: "HEAD" })).ok;
   } catch {
     return false;
   }
 }
 
 export function getPublicUrl(storageKey: string): string {
-  const cfg = loadConfig();
-  return `${cfg.publicUrl}/${storageKey}`;
+  return `${loadConfig().publicUrl}/${storageKey}`;
 }
 
 /**
- * The configured public base URL (trailing slash stripped), or `""` when R2
- * isn't configured. Non-throwing — used to resolve/relativise portable
- * `r2:` image refs (see lib/storage/image-ref.ts), where a missing base
- * should degrade to "leave refs alone" rather than crash the page/build.
+ * Public base URL (trailing slash stripped), or `""` when R2 isn't
+ * configured — lets `r2:` image refs degrade instead of crashing.
  */
 export function getR2PublicUrlOrEmpty(): string {
   try {
@@ -285,61 +233,24 @@ export function getR2PublicUrlOrEmpty(): string {
 }
 
 /**
- * Download the raw bytes of an R2 object by storage key.
- *
- * Used by server-side flows that need to embed binary content (e.g. the
- * print/docx generator embedding image bytes). Goes through the S3 client
- * — not the public CDN — so it works for private buckets and avoids an
- * extra HTTP hop. Throws if the key is empty or the object is missing.
+ * Download an object's bytes via the S3 API (works for private buckets,
+ * skips the public CDN hop). Throws if the object is missing.
  */
 export async function getObjectBytes(
   storageKey: string
 ): Promise<Uint8Array> {
-  if (!storageKey || typeof storageKey !== "string") {
+  if (!storageKey) {
     throw new Error("getObjectBytes: storageKey must be a non-empty string");
   }
-  const { s3, cfg } = getClient();
-  const response = await s3.send(
-    new GetObjectCommand({ Bucket: cfg.bucket, Key: storageKey })
-  );
-  if (!response.Body) {
-    throw new Error(`getObjectBytes: empty body for key ${storageKey}`);
+  const res = await r2Fetch(storageKey, { method: "GET" });
+  if (res.status === 404) {
+    throw new Error(`getObjectBytes: ${storageKey} not found`);
   }
-  // The modern AWS SDK v3 wraps the Body in a SmithyStream that exposes
-  // `transformToByteArray()` — uniform across Node streams and web
-  // ReadableStreams.
-  return await response.Body.transformToByteArray();
+  return new Uint8Array(await res.arrayBuffer());
 }
 
-/**
- * Cheap probe used by health/diag endpoints: returns the missing env vars
- * (empty array == ready) without throwing.
- */
+/** Missing R2 env vars (empty == ready), without throwing. */
 export function getR2ConfigStatus(): { ready: boolean; missing: string[] } {
-  try {
-    loadConfig();
-    return { ready: true, missing: [] };
-  } catch {
-    const missing: string[] = [];
-    if (!process.env.R2_ACCOUNT_ID) missing.push("R2_ACCOUNT_ID");
-    if (!process.env.R2_ACCESS_KEY_ID) missing.push("R2_ACCESS_KEY_ID");
-    if (!process.env.R2_SECRET_ACCESS_KEY) missing.push("R2_SECRET_ACCESS_KEY");
-    if (!process.env.R2_BUCKET_NAME) missing.push("R2_BUCKET_NAME");
-    if (!process.env.R2_PUBLIC_URL) missing.push("R2_PUBLIC_URL");
-    return { ready: false, missing };
-  }
-}
-
-function extractExtension(filename: string, mimeType: string): string {
-  // Prefer the original extension if it looks safe.
-  const match = filename.match(/\.[a-zA-Z0-9]{1,8}$/);
-  if (match) return match[0].toLowerCase();
-  // Fall back to extension from mime type.
-  const map: Record<string, string> = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/gif": ".gif",
-    "image/webp": ".webp",
-  };
-  return map[mimeType] ?? "";
+  const missing = getMissingVars();
+  return { ready: missing.length === 0, missing };
 }

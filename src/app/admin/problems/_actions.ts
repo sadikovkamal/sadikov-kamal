@@ -47,6 +47,28 @@ function revalidateProblemSurfaces(detailCode?: string) {
   if (detailCode) revalidatePath(`/admin/problems/${detailCode}`);
 }
 
+/**
+ * Keys this app creates for problem images: `problems/<draft|id>/<nanoid>.<ext>`
+ * from the editor and `problems/imported/<ts>/<nanoid>.<ext>` from bulk
+ * import. The key comes from the client and is later passed to
+ * deleteFile(), so anything else (e.g. `backups/…`) must be refused.
+ * `.webp` stays for rows stored before WEBP was dropped.
+ */
+const PROBLEM_IMAGE_KEY_RE =
+  /^problems\/(?:imported\/\d+|[A-Za-z0-9_-]+)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp)$/;
+
+/**
+ * Leaf-guard errors from the mutations are written for the admin; any
+ * other error (Drizzle/Postgres) is logged and replaced by `fallback`.
+ */
+function userMessage(e: unknown, fallback: string): string {
+  if (e instanceof Error && e.message.startsWith("Parent guruh")) {
+    return e.message;
+  }
+  console.error("[problems]", e);
+  return fallback;
+}
+
 const problemSchema = z.object({
   bodyMd: z.string().min(1, "Problem body is required"),
   sourceId: z.string().uuid("Pick a source"),
@@ -62,10 +84,10 @@ const problemSchema = z.object({
   // that omit the key from the payload (e.g. older form revisions) keep
   // working without sending undefined into the mutation.
   methodIds: z.array(z.string().uuid()).optional().default([]),
+  // publicUrl from the client is ignored (stripped) — it's never stored.
   image: z
     .object({
-      storageKey: z.string().min(1),
-      publicUrl: z.string().url(),
+      storageKey: z.string().regex(PROBLEM_IMAGE_KEY_RE, "Invalid image key"),
       originalFilename: z.string(),
       sizeBytes: z.number().int().nonnegative(),
       mimeType: z.string().min(1),
@@ -86,6 +108,11 @@ async function cleanupOrphans(keys: string[]) {
   if (keys.length === 0) return;
   await Promise.allSettled(
     keys.map(async (key) => {
+      // Rows written before key validation may hold arbitrary keys.
+      if (!PROBLEM_IMAGE_KEY_RE.test(key)) {
+        console.warn(`[orphan-cleanup] refusing to delete unexpected key ${key}`);
+        return;
+      }
       try {
         await deleteFile(key);
       } catch (e) {
@@ -110,7 +137,7 @@ export async function createProblemAction(
   try {
     created = await createProblemTx(input, user.id);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Failed to create problem" };
+    return { error: userMessage(e, "Masalani saqlab bo'lmadi") };
   }
 
   revalidateProblemSurfaces(created.code);
@@ -139,7 +166,7 @@ export async function updateProblemAction(
     const result = await updateProblemTx(id, input);
     orphans = result.orphanStorageKeys;
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Failed to update problem" };
+    return { error: userMessage(e, "Masalani saqlab bo'lmadi") };
   }
 
   await cleanupOrphans(orphans);
@@ -162,7 +189,7 @@ export async function deleteProblemAction(
     const result = await deleteProblemTx(id);
     orphans = result.orphanStorageKeys;
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Masala o'chirilmadi" };
+    return { error: userMessage(e, "Masala o'chirilmadi") };
   }
 
   await cleanupOrphans(orphans);
@@ -202,9 +229,7 @@ export async function bulkDeleteProblemsAction(
     const result = await bulkDeleteProblemsTx(parsed.data);
     orphans = result.orphanStorageKeys;
   } catch (e) {
-    return {
-      error: e instanceof Error ? e.message : "Masalalarni o'chirib bo'lmadi",
-    };
+    return { error: userMessage(e, "Masalalarni o'chirib bo'lmadi") };
   }
 
   await cleanupOrphans(orphans);
@@ -260,12 +285,7 @@ export async function bulkUpdateProblemsAction(input: unknown) {
   try {
     await bulkUpdateProblemsTx(parsed.data);
   } catch (e) {
-    return {
-      error:
-        e instanceof Error
-          ? e.message
-          : "Masalalarni o'zgartirib bo'lmadi",
-    };
+    return { error: userMessage(e, "Masalalarni o'zgartirib bo'lmadi") };
   }
   revalidateProblemSurfaces();
   return;

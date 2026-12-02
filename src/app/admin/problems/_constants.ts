@@ -14,14 +14,12 @@ export const BULK_OP_LIMIT = 500;
  * is the most expensive bulk action by an order of magnitude:
  *
  *   - per-problem R2 image fetches (10-way concurrency)
- *   - sharp WEBP/AVIF/HEIC -> PNG normalisation
  *   - per-formula MathJax + mathml2omml conversion
  *   - docx Packer XML serialisation (single-threaded)
  *
- * Vercel caps our serverless function at `maxDuration: 30s` (see
- * `vercel.json`). 100 problems sits comfortably under that ceiling on
- * realistic problem sets; pushing higher risks platform timeouts that
- * surface as opaque 504s rather than a clean user-facing error.
+ * Workers cap CPU time per request (`limits.cpu_ms` in wrangler.jsonc).
+ * 100 problems sits comfortably under that ceiling on realistic problem
+ * sets; pushing higher risks the request being killed mid-generation.
  *
  * Mirrors {@link BULK_OP_LIMIT}'s shared-between-client-and-server
  * contract — the toolbar disables the Print button at this threshold

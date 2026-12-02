@@ -18,7 +18,15 @@ export async function setSessionCookie(token: string, expiresAt: Date) {
 
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE_NAME);
+  // Must repeat the set() attributes: a `__Host-` cookie is only
+  // overwritten by a Set-Cookie that is Secure with Path=/.
+  cookieStore.delete({
+    name: SESSION_COOKIE_NAME,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
 }
 
 /**

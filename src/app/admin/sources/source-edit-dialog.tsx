@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import Image from "next/image";
 import { ImagePlus, Layers, Loader2, X } from "lucide-react";
 import {
@@ -316,7 +317,7 @@ function LogoPicker({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept={IMAGE_ACCEPT}
         className="sr-only"
         onChange={(e) => {
           const f = e.target.files?.[0];

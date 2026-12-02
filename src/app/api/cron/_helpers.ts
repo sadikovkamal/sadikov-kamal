@@ -4,10 +4,9 @@ import { timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 
 /**
- * Verify a Vercel Cron request. Cron jobs hit the route with
- * `Authorization: Bearer <CRON_SECRET>` set in vercel.json's
- * environment. Without `CRON_SECRET` the route returns 503 instead of
- * silently allowing public access.
+ * Verify a cron request. The Worker's `scheduled` handler (worker.ts)
+ * calls the route with `Authorization: Bearer <CRON_SECRET>`. Without
+ * `CRON_SECRET` the route returns 503 instead of allowing public access.
  */
 export function verifyCron(request: Request): NextResponse | null {
   const expected = process.env.CRON_SECRET;

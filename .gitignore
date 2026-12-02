@@ -38,9 +38,6 @@ yarn-error.log*
 .env.production.local
 # .env.example is intentionally committed
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
@@ -51,3 +48,11 @@ next-env.d.ts
 # agent skills (installed locally via `npx skills add`)
 /.agents
 /skills-lock.json
+
+# cloudflare (opennext build output, wrangler state, local secrets)
+/.open-next
+/.wrangler
+.dev.vars*
+
+# local dev database (PGlite: npm run db:local)
+/.pglite*

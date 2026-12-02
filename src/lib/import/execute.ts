@@ -71,7 +71,7 @@ export async function executeImport(params: {
   //    CRITICAL: these are the problem images themselves — they must live
   //    forever. They must NOT go under `imports/`: that prefix is the
   //    browser-direct ZIP staging area, and the R2 lifecycle rule
-  //    (scripts/setup-r2-cors.ts) deletes everything under `imports/` one
+  //    (docs/r2-setup.md) deletes everything under `imports/` one
   //    day after upload. Storing problem images there meant every imported
   //    image silently vanished ~24h later (broken `<img>`, DB row intact).
   //    `problems/imported/{timestamp}` keeps them with the rest of the
@@ -97,11 +97,8 @@ export async function executeImport(params: {
   const entries = Array.from(bundle.images.entries());
   await runWithConcurrency(entries, UPLOAD_CONCURRENCY, async ([filename, bytes]) => {
     try {
-      const mimeType = guessMimeType(filename);
       const uploaded = await uploadFile({
         file: bytes,
-        mimeType,
-        originalFilename: filename,
         prefix: uploadPrefix,
         // Import images aren't bounded by the single-upload 4 MB form
         // cap — the ZIP itself is already capped at BUNDLE_LIMITS.maxBytes.
@@ -283,21 +280,4 @@ async function runWithConcurrency<T>(
     workers.push(next());
   }
   await Promise.all(workers);
-}
-
-function guessMimeType(filename: string): string {
-  const ext = filename.toLowerCase().split(".").pop() ?? "";
-  switch (ext) {
-    case "png":
-      return "image/png";
-    case "jpg":
-    case "jpeg":
-      return "image/jpeg";
-    case "gif":
-      return "image/gif";
-    case "webp":
-      return "image/webp";
-    default:
-      return "application/octet-stream";
-  }
 }

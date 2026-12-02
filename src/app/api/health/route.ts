@@ -24,12 +24,10 @@ export async function GET() {
       probe: result[0],
     });
   } catch (e) {
+    // Public endpoint: the raw error can leak hostnames/config — log only.
+    console.error("[health] db probe failed:", e);
     return NextResponse.json(
-      {
-        status: "degraded",
-        db: "down",
-        error: e instanceof Error ? e.message : String(e),
-      },
+      { status: "degraded", db: "down" },
       { status: 503 }
     );
   }

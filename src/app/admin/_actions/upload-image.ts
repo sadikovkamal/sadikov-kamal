@@ -2,10 +2,16 @@
 
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { uploadFile, type UploadResult } from "@/lib/storage/r2";
+import {
+  uploadFile,
+  MAX_SIZE_BYTES,
+  type UploadResult,
+} from "@/lib/storage/r2";
 
+// Only the folders the editors pass: `problems/draft`, `problems/<id>`,
+// `sources/<id|draft>`. No dots, so no `..` traversal.
 const schema = z.object({
-  prefix: z.string().min(1).max(100),
+  prefix: z.string().max(100).regex(/^(problems|sources)\/[A-Za-z0-9_-]+$/),
 });
 
 export type UploadActionResult =
@@ -33,8 +39,6 @@ export async function uploadImageAction(
     const arrayBuffer = await file.arrayBuffer();
     const result: UploadResult = await uploadFile({
       file: new Uint8Array(arrayBuffer),
-      mimeType: file.type,
-      originalFilename: file.name,
       prefix: parsed.data.prefix,
     });
     return {
@@ -45,6 +49,16 @@ export async function uploadImageAction(
       mimeType: result.mimeType,
     };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Upload failed" };
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.startsWith("File too large")) {
+      return {
+        error: `Fayl juda katta (maksimum ${MAX_SIZE_BYTES / 1024 / 1024} MB)`,
+      };
+    }
+    if (msg.startsWith("File type not allowed")) {
+      return { error: "Faqat PNG, JPEG yoki GIF rasm yuklash mumkin" };
+    }
+    console.error("[upload-image] failed:", e);
+    return { error: "Rasmni yuklab bo'lmadi" };
   }
 }

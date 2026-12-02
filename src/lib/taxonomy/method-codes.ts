@@ -79,19 +79,3 @@ export function buildMethodTree<
 
   return build(null, "");
 }
-
-export function flattenMethodTree<
-  T extends Pick<Method, "id" | "parentId" | "code" | "name">,
->(
-  roots: MethodTreeNode<T>[]
-): Array<{ method: T; path: string; depth: number }> {
-  const out: Array<{ method: T; path: string; depth: number }> = [];
-  function walk(nodes: MethodTreeNode<T>[], depth: number) {
-    for (const n of nodes) {
-      out.push({ method: n.method, path: n.path, depth });
-      walk(n.children, depth + 1);
-    }
-  }
-  walk(roots, 0);
-  return out;
-}

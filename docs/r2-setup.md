@@ -27,6 +27,13 @@ https://pub-XXXXXXXXXXXXXXXX.r2.dev
 
 That's `R2_PUBLIC_URL`. Save it.
 
+> ⚠️ **Everything in this bucket is public** at that URL — including
+> `backups/` if the daily DB backup workflow writes here, and `imports/`
+> staging ZIPs. Put backups in a separate private bucket (e.g.
+> `sadikov-kamal-backups`, no public URL, its own token) — see
+> `docs/restore.md` → "Backup security". Check with
+> `curl -I <R2_PUBLIC_URL>/backups/backup-<date>.sql.gz`.
+
 > The `pub-*.r2.dev` domain is throttled by Cloudflare and not meant
 > for production traffic. For real launches, attach a custom domain
 > (`assets.yourdomain.com`) under **Custom Domains** in the same
@@ -93,24 +100,29 @@ pass: fileExists=false after delete
 R2 smoke (live roundtrip): PASSED
 ```
 
-## 7. Mirror to Vercel
+## 7. Set as Worker secrets
 
-For the deployed app, add the same five env vars in:
+For the deployed app, add the same five vars as Worker secrets:
 
-Vercel project → **Settings** → **Environment Variables** → add for
-**Production**, **Preview**, and **Development**.
+```bash
+npx wrangler secret put R2_ACCOUNT_ID   # repeat for each R2_* var
+```
 
-After adding, trigger a redeploy (push a commit, or **Deployments**
-→ latest → **Redeploy**). Until those env vars exist on Vercel, the
-app's R2 helpers throw a clear "R2 storage is not configured" error
-on first call (module load still succeeds — see
+(or Worker → **Settings** → **Variables and Secrets**). `R2_PUBLIC_URL`
+must also be a **build** variable in Workers Builds — `next.config.ts`
+reads it at build time for `next/image` and the CSP `img-src`. Until the
+secrets exist, the app's R2 helpers throw a clear "R2 storage is not
+configured" error on first call (module load still succeeds — see
 `src/lib/storage/r2.ts`'s lazy validation).
+
+The app talks to R2 over its S3 API with `aws4fetch` (SigV4 over
+`fetch`). Uploads accept only PNG, JPEG and GIF, detected from the file
+bytes.
 
 ## 8. Enable browser-direct import uploads (CORS + lifecycle)
 
-Problem-import ZIPs can be larger than Vercel's ~4.5 MB request-body
-limit, so the browser uploads them **straight to R2** via a presigned
-PUT. For that the bucket needs a CORS policy allowing cross-origin PUT;
+Problem-import ZIPs are larger than the 4 MB server-action body limit,
+so the browser uploads them **straight to R2** via a presigned PUT. For that the bucket needs a CORS policy allowing cross-origin PUT;
 without it the browser blocks the upload and the import fails with a
 "Yuklab bo'lmadi — CORS xatosi" message.
 
@@ -148,16 +160,14 @@ can't make it, so use the dashboard (recommended) or an Admin token.
    > lifecycle rule can't reap them — a past bug where it did made every
    > imported image disappear ~24h later.
 
-### Option B — script (needs an "Admin Read & Write" R2 token)
+### Option B — wrangler CLI (needs `npx wrangler login`)
 
 ```bash
-npx tsx scripts/setup-r2-cors.ts
+npx wrangler r2 bucket cors set <bucket> --file scripts/r2-cors.json
+npx wrangler r2 bucket lifecycle add <bucket> expire-import-staging imports/ --expire-days 1
 ```
 
-Applies the same CORS + lifecycle via the S3 API. If the token lacks
-bucket-admin permission it fails and prints the dashboard JSON to paste
-instead. Idempotent — re-run after adding a deploy domain (edit
-`ALLOWED_ORIGINS` in the script first).
+Idempotent — re-run after adding a deploy domain to `scripts/r2-cors.json`.
 
 ## 9. Changing the public URL / migrating storage
 
@@ -171,12 +181,13 @@ So switching the public URL — attaching a custom domain
 (`assets.example.com`), or moving the bucket/provider — is a **one-env-var
 change**:
 
-1. Point `R2_PUBLIC_URL` at the new base (and update `next.config.ts`
-   `images.remotePatterns` if the hostname changed).
-2. Redeploy. Every image resolves against the new base — no database
+1. Point `R2_PUBLIC_URL` at the new base — both the Worker secret and the
+   Workers Builds variable (`next.config.ts` derives `remotePatterns` and
+   CSP `img-src` from it at build time).
+2. Rebuild and redeploy. Every image resolves against the new base — no database
    rewrite needed.
 
-Moving only the *app* (e.g. Vercel → another host) while keeping the same
+Moving only the *app* (e.g. Workers → another host) while keeping the same
 R2 bucket needs nothing beyond setting the same `R2_*` env vars on the new
 host.
 

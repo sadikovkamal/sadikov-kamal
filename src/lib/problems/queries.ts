@@ -102,10 +102,6 @@ export async function getProblemByCode(code: string) {
   return hydrateProblem(problem);
 }
 
-export type ProblemWithRelations = NonNullable<
-  Awaited<ReturnType<typeof getProblemById>>
->;
-
 // --- Print feature query ----------------------------------------------------
 
 /**

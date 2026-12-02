@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import {
   createPresignedUploadUrl,
   getObjectBytes,
+  getObjectSize,
   deleteFile,
   MAX_IMPORT_BYTES,
 } from "@/lib/storage/r2";
@@ -59,10 +60,8 @@ export async function createImportUploadUrlAction(): Promise<UploadUrlResult> {
     });
     return { success: true, uploadUrl, storageKey, contentType: IMPORT_CONTENT_TYPE };
   } catch (e) {
-    return {
-      error:
-        e instanceof Error ? e.message : "Yuklash manzilini olishda xatolik",
-    };
+    console.error("[import] presign failed:", e);
+    return { error: "Yuklash manzilini olishda xatolik" };
   }
 }
 
@@ -76,18 +75,21 @@ async function readStagedBundle(
   if (!IMPORT_KEY_RE.test(storageKey)) {
     return { error: "Yaroqsiz fayl kaliti" };
   }
+  const tooBig = {
+    error: `Arxiv juda katta (maksimum ${MAX_IMPORT_BYTES / (1024 * 1024)} MB).`,
+  };
   let bytes: Uint8Array;
   try {
+    // Check size before downloading: the presigned PUT can't cap it.
+    const size = await getObjectSize(storageKey);
+    if (size !== null && size > MAX_IMPORT_BYTES) return tooBig;
     bytes = await getObjectBytes(storageKey);
   } catch {
     return {
       error: "Yuklangan faylni o'qib bo'lmadi. Qaytadan urinib ko'ring.",
     };
   }
-  if (bytes.byteLength > MAX_IMPORT_BYTES) {
-    const maxMb = MAX_IMPORT_BYTES / (1024 * 1024);
-    return { error: `Arxiv juda katta (maksimum ${maxMb} MB).` };
-  }
+  if (bytes.byteLength > MAX_IMPORT_BYTES) return tooBig;
   return { bytes };
 }
 

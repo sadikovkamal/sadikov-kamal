@@ -6,14 +6,13 @@ import "server-only";
  * In production, missing critical env vars should fail loudly at boot
  * rather than surface as cryptic runtime errors deep inside a request
  * handler. This module collects required vars by use case so the error
- * message points at the right setting to add in Vercel.
+ * message points at the right Worker secret to add.
  *
  * Dev mode is lenient: only DATABASE_URL is required, the rest gate
  * the features that need them (R2 uploads, cron, etc.).
  */
 
 const isProd = process.env.NODE_ENV === "production";
-const isVercel = process.env.VERCEL === "1";
 
 interface EnvCheck {
   name: string;
@@ -54,8 +53,8 @@ const CHECKS: EnvCheck[] = [
   },
   {
     name: "CRON_SECRET",
-    required: isProd && isVercel,
-    reason: "Cron auth — required when Vercel Cron is active",
+    required: isProd,
+    reason: "Cron auth — Cron Triggers call /api/cron/* with it (worker.ts)",
   },
   {
     name: "SESSION_SECRET",
@@ -69,9 +68,8 @@ let validated = false;
 
 /**
  * Validate env vars. Call once at server boot. Throws AggregateError-like
- * if anything required is missing — Vercel will surface the message in
- * the function logs and the deploy stays alive but the function errors
- * 503 instead of 500ing with a confusing stack.
+ * if anything required is missing so the Worker logs name the missing
+ * setting instead of a confusing stack deep inside a request.
  */
 export function validateEnv(): void {
   if (validated) return;
@@ -87,19 +85,8 @@ export function validateEnv(): void {
     "Environment variables missing:",
     ...missing.map((c) => `  • ${c.name} — ${c.reason}`),
     "",
-    "Set these in Vercel → Project → Settings → Environment Variables,",
-    "then redeploy. For local dev, copy .env.example to .env.local.",
+    "Set them with `npx wrangler secret put <NAME>` (or Workers → Settings →",
+    "Variables and Secrets), then redeploy. Local dev: copy .env.example to .env.local.",
   ];
   throw new Error(lines.join("\n"));
-}
-
-/**
- * Cheap predicate for health/diag pages: returns the names of missing
- * required vars without throwing. Empty array = ready.
- */
-export function envReadiness(): { ready: boolean; missing: string[] } {
-  const missing = CHECKS.filter(
-    (c) => c.required && !process.env[c.name]
-  ).map((c) => c.name);
-  return { ready: missing.length === 0, missing };
 }

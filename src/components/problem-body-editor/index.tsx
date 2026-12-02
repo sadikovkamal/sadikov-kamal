@@ -9,12 +9,12 @@
  * (bold/lists/tables) is dropped to plain paragraphs/text by the schema itself.
  *
  * The single bordered surface IS the rendered view (no separate preview pane).
- * The header row hosts the formula toolbar, the image-upload control, and a
- * right-aligned reserved slot for the Phase 4 source ("Manba") toggle.
+ * The header row hosts the formula toolbar, the image-upload control, and the
+ * right-aligned source ("Manba") toggle.
  *
  * ── Controlled-value reconciliation ────────────────────────────────────────
  * `onUpdate` serializes the doc back to markdown and calls `onChange`. When the
- * `value` prop changes from OUTSIDE (edit-form load, or the Phase 4 toggle
+ * `value` prop changes from OUTSIDE (edit-form load, or the source toggle
  * writing new md) AND differs from the editor's current serialization, we push
  * it in with `setContent(..., false)`. The diff guard is essential — without it
  * every keystroke (which round-trips through `onChange` → parent → `value`)
@@ -28,6 +28,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { ImagePlus, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,12 +60,6 @@ export interface ProblemBodyEditorProps {
   r2PublicUrl?: string;
   minHeight?: string;
   /**
-   * Extra header content rendered right-aligned, to the LEFT of the built-in
-   * source ("Manba") toggle. The toggle itself is owned by this component as of
-   * Phase 4; this slot remains for any consumer-supplied header affordance.
-   */
-  sourceToggleSlot?: React.ReactNode;
-  /**
    * When `false`, the editor's OWN image-insertion UI is hidden — the header
    * "Rasm yuklash" button (both visual and source mode) and drag-drop upload.
    * Inline image RENDERING (the image node-view) is unaffected and always on.
@@ -82,7 +77,6 @@ export function ProblemBodyEditor({
   uploadPrefix,
   r2PublicUrl = "",
   minHeight = "240px",
-  sourceToggleSlot,
   enableImageInsertion = true,
 }: ProblemBodyEditorProps) {
   // Whole-document mode. Both modes read/write the SAME `value`/`onChange` —
@@ -189,7 +183,7 @@ export function ProblemBodyEditor({
     editor.commands.setContent(markdownToDoc(resolveImageRefs(value, r2PublicUrl)), {
       emitUpdate: false,
     });
-  }, [editor, value]);
+  }, [editor, value, r2PublicUrl]);
 
   // Mode switch with the guarded source → visual sync.
   const requestMode = useCallback(
@@ -269,9 +263,7 @@ export function ProblemBodyEditor({
           )
         )}
 
-        {/* Right-aligned: optional consumer slot, then the source toggle. */}
         <div className="ml-auto flex items-center gap-2">
-          {sourceToggleSlot}
           <SourceToggle mode={mode} onChange={requestMode} />
         </div>
       </header>
@@ -374,7 +366,7 @@ function SourceImageUploadButton({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp"
+        accept={IMAGE_ACCEPT}
         className="sr-only"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -419,7 +411,7 @@ async function uploadAndInsert(
   pos?: number
 ): Promise<string | null> {
   // Block oversize images before they hit the server action (clear message
-  // instead of a confusing failure at Vercel's body-size boundary).
+  // instead of a confusing failure at the server-action body limit).
   const sizeErr = imageSizeError(file);
   if (sizeErr) return sizeErr;
   const fd = new FormData();
@@ -502,7 +494,7 @@ function ImageUploadButton({
       <input
         ref={inputRef}
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp"
+        accept={IMAGE_ACCEPT}
         className="sr-only"
         onChange={(e) => {
           const f = e.target.files?.[0];

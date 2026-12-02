@@ -126,6 +126,59 @@ GOOD-1: valid content, no images.
   assert(good, "no ok problem found");
   console.log(`[5] one problem validated cleanly`);
 
+  // --- Security: `---js` frontmatter must never be eval'd -----------------
+  const g = globalThis as { __importPwned?: boolean };
+  const jsFm = `---js\n{ source: (globalThis.__importPwned = true, "${S}") }\n---\n\n# Shart\n\nx\n`;
+  for (const path of ["problems.md", "problems/p1.md"]) {
+    const z = new JSZip();
+    z.file(path, jsFm);
+    const b = await parseBundle(await z.generateAsync({ type: "uint8array" }));
+    assert(!g.__importPwned, `${path}: JS frontmatter was executed`);
+    assert(
+      b.problems.length > 0 && b.problems.every((p) => p.rawFrontmatter === null),
+      `${path}: JS frontmatter not rejected`
+    );
+  }
+  console.log(`[6] ---js frontmatter rejected without executing`);
+
+  // --- Security: zip-bomb guards -------------------------------------------
+  const many = new JSZip();
+  many.file("problems.md", "x");
+  for (let i = 0; i < 2000; i++) many.file(`junk/${i}.txt`, "");
+  const manyB = await parseBundle(await many.generateAsync({ type: "uint8array" }));
+  assert(
+    manyB.bundleErrors.some((e) => e.includes("files, max")),
+    `entry cap not enforced: ${manyB.bundleErrors.join("; ")}`
+  );
+  console.log(`[7] entry-count cap enforced`);
+
+  // 60 MB of zeros deflates to ~60 KB. Then lie in the headers so the
+  // declared size looks tiny — only the streaming budget can catch it.
+  const bomb = new JSZip();
+  bomb.file(
+    "problems.md",
+    `---\nsource: ${S}\nage_categories: [${A}]\ntopics: [${T}]\n---\n\n# Shart\n\n![x](images/a.png)\n`
+  );
+  bomb.file("images/a.png", new Uint8Array(60 * 1024 * 1024));
+  const bombBytes = await bomb.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const honest = await parseBundle(bombBytes);
+  assert(
+    honest.bundleErrors.some((e) => e.includes("unpacks to more than")),
+    `declared-size cap not enforced: ${honest.bundleErrors.join("; ")}`
+  );
+  const view = new DataView(bombBytes.buffer, bombBytes.byteOffset, bombBytes.byteLength);
+  for (let i = 0; i + 46 <= bombBytes.length; i++) {
+    const sig = view.getUint32(i, true);
+    if (sig === 0x04034b50 && view.getUint32(i + 22, true) > 1e6) view.setUint32(i + 22, 10, true);
+    if (sig === 0x02014b50 && view.getUint32(i + 24, true) > 1e6) view.setUint32(i + 24, 10, true);
+  }
+  const lying = await parseBundle(bombBytes);
+  assert(
+    lying.bundleErrors.some((e) => e.includes("unpacks to more than")),
+    `streaming cap not enforced: ${lying.bundleErrors.join("; ")}`
+  );
+  console.log(`[8] uncompressed-size cap enforced (declared + lying headers)`);
+
   console.log(`\nFailure-path smoke: PASSED`);
   process.exit(0);
 }

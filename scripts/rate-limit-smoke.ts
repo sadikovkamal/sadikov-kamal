@@ -10,6 +10,7 @@ import { loginAttempts } from "../src/db/schema";
 import {
   isLoginAllowed,
   recordLoginAttempt,
+  deleteLoginAttempts,
   purgeOldLoginAttempts,
   MAX_LOGIN_ATTEMPTS,
 } from "../src/lib/auth/rate-limit";
@@ -27,28 +28,32 @@ async function main() {
     assert(await isLoginAllowed(ID), "fresh id should be allowed");
     console.log(`[1] fresh identifier allowed`);
 
-    // Record MAX-1 attempts; still allowed.
-    for (let i = 0; i < MAX_LOGIN_ATTEMPTS - 1; i++) {
+    // The caller records BEFORE counting, so the count includes the current
+    // attempt: the MAX-th attempt itself is still allowed.
+    for (let i = 0; i < MAX_LOGIN_ATTEMPTS; i++) {
       await recordLoginAttempt(ID);
     }
     assert(
       await isLoginAllowed(ID),
-      `after ${MAX_LOGIN_ATTEMPTS - 1} attempts should still be allowed`
+      `with ${MAX_LOGIN_ATTEMPTS} attempts (incl. current) should be allowed`
     );
-    console.log(`[2] ${MAX_LOGIN_ATTEMPTS - 1} attempts -> still allowed`);
+    console.log(`[2] ${MAX_LOGIN_ATTEMPTS} attempts incl. current -> allowed`);
 
-    // Record one more; now blocked.
-    await recordLoginAttempt(ID);
+    // One more; now blocked.
+    const overId = await recordLoginAttempt(ID);
     assert(
       !(await isLoginAllowed(ID)),
-      `after ${MAX_LOGIN_ATTEMPTS} attempts should be blocked`
+      `with ${MAX_LOGIN_ATTEMPTS + 1} attempts should be blocked`
     );
-    console.log(`[3] ${MAX_LOGIN_ATTEMPTS} attempts -> blocked`);
+    console.log(`[3] ${MAX_LOGIN_ATTEMPTS + 1} attempts -> blocked`);
 
-    // Adding more keeps it blocked.
+    // Refused / successful attempts are deleted so they don't count.
+    await deleteLoginAttempts([overId]);
+    assert(await isLoginAllowed(ID), "deleted attempt should not count");
+    console.log(`[4] deleted attempt no longer counts`);
+
     await recordLoginAttempt(ID);
-    assert(!(await isLoginAllowed(ID)), "still blocked");
-    console.log(`[4] over-limit -> still blocked`);
+    assert(!(await isLoginAllowed(ID)), "blocked again");
 
     // Verify rows are visible in the table.
     const present = await db

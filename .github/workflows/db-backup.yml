@@ -61,23 +61,32 @@ jobs:
 
       - name: Upload to R2
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # Backups belong in a PRIVATE bucket (the uploads bucket is public
+          # via r2.dev). R2_BACKUP_* secrets select it; until they exist the
+          # old bucket is used so backups never silently stop.
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME || secrets.R2_BUCKET_NAME }}
         run: |
           set -euo pipefail
           aws s3 cp "$DUMP_FILE" \
             "s3://$R2_BUCKET_NAME/backups/$DUMP_FILE" \
             --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
           echo "Uploaded backups/$DUMP_FILE"
+          if [ -z "${{ secrets.R2_BACKUP_BUCKET_NAME }}" ]; then
+            echo "::warning::Backups are going to the PUBLIC uploads bucket. Set R2_BACKUP_BUCKET_NAME (+ R2_BACKUP_ACCESS_KEY_ID/SECRET) — see docs/restore.md."
+          fi
 
       - name: Prune old backups (keep newest 30)
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # Backups belong in a PRIVATE bucket (the uploads bucket is public
+          # via r2.dev). R2_BACKUP_* secrets select it; until they exist the
+          # old bucket is used so backups never silently stop.
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME || secrets.R2_BUCKET_NAME }}
           KEEP: 30
         run: |
           set -euo pipefail

@@ -110,48 +110,6 @@ function makeMinimalGif(width: number, height: number): Uint8Array {
   return out;
 }
 
-// Minimal WEBP VP8X:
-//   bytes  0..3   = "RIFF"
-//   bytes  4..7   = file size (LE u32, not validated by parser)
-//   bytes  8..11  = "WEBP"
-//   bytes 12..15  = "VP8X"
-//   bytes 16..19  = chunk size (LE u32, value 10)
-//   bytes 20..23  = flags + reserved
-//   bytes 24..26  = canvasWidth - 1  (LE u24)
-//   bytes 27..29  = canvasHeight - 1 (LE u24)
-function makeMinimalWebp(width: number, height: number): Uint8Array {
-  const out = new Uint8Array(30);
-  out.set([0x52, 0x49, 0x46, 0x46], 0); // "RIFF"
-  // file size (arbitrary)
-  out[4] = 22;
-  out[5] = 0;
-  out[6] = 0;
-  out[7] = 0;
-  out.set([0x57, 0x45, 0x42, 0x50], 8); // "WEBP"
-  out.set([0x56, 0x50, 0x38, 0x58], 12); // "VP8X"
-  // chunk size = 10
-  out[16] = 0x0a;
-  out[17] = 0x00;
-  out[18] = 0x00;
-  out[19] = 0x00;
-  // flags + reserved (4 bytes)
-  out[20] = 0x00;
-  out[21] = 0x00;
-  out[22] = 0x00;
-  out[23] = 0x00;
-  // canvasWidth - 1, 24-bit LE
-  const w = width - 1;
-  out[24] = w & 0xff;
-  out[25] = (w >> 8) & 0xff;
-  out[26] = (w >> 16) & 0xff;
-  // canvasHeight - 1, 24-bit LE
-  const h = height - 1;
-  out[27] = h & 0xff;
-  out[28] = (h >> 8) & 0xff;
-  out[29] = (h >> 16) & 0xff;
-  return out;
-}
-
 // ---------------------------------------------------------------------------
 // Checks
 // ---------------------------------------------------------------------------
@@ -247,26 +205,6 @@ function checkImageDimensions() {
       `GIF dims: got ${d.width}x${d.height}, want 64x48`,
     );
     console.log(`    ok: GIF 64x48 -> ${d.width}x${d.height}`);
-  }
-
-  // WEBP VP8X 320 x 240. The parser accepts a synthetic VP8X frame; if it
-  // ever falls back to 400x400 (e.g. parser tightened up) we accept that
-  // and emit a notice instead of failing — the design explicitly allows
-  // the fallback for fiddly WEBP cases.
-  {
-    const webp = makeMinimalWebp(320, 240);
-    const d = getImageDimensions(webp, "image/webp");
-    if (near(d.width, 320) && near(d.height, 240)) {
-      console.log(`    ok: WEBP 320x240 -> ${d.width}x${d.height}`);
-    } else if (d.width === 400 && d.height === 400) {
-      console.log(
-        `    note: WEBP fell back to 400x400 (design-allowed) — synthetic VP8X may not match parser's tighter checks`,
-      );
-    } else {
-      throw new Error(
-        `WEBP dims: got ${d.width}x${d.height}, want 320x240 or 400x400 fallback`,
-      );
-    }
   }
 }
 
@@ -395,13 +333,10 @@ async function checkEndToEndDocx() {
     `    ok: all <wp:extent> cx/cy values stay within the EMU sanity bound (< ${MAX_REASONABLE_CX_EMU.toLocaleString()})`,
   );
 
-  // Regression guard for the WEBP-mislabelled-as-PNG bug. docx@9.7 only
-  // embeds `jpg/png/gif/bmp` cleanly; if WEBP bytes ride along under a
-  // `.png` extension, Word rejects the whole file with "Word experienced
-  // an error trying to open the file". `normalizeImageForDocx` in
-  // `_print-actions.ts` runs sharp to convert WEBP→PNG before assembly.
-  // The smoke covers the docx-builder layer (no action involved), so we
-  // assert the embedded bytes start with the PNG signature.
+  // docx@9 only embeds jpg/png/gif/bmp cleanly; any other bytes under a
+  // `.png` name make Word reject the whole file. Uploads are sniffed to
+  // png/jpg/gif (lib/storage/image-mime.ts), so every embedded blob must
+  // carry one of those signatures.
   for (const path of mediaEntries) {
     const data = await zip.file(path)!.async("uint8array");
     const isSupportedSignature =

@@ -157,8 +157,8 @@ export function ProblemsList({
   // gate the bulk action buttons to keep the contract honest.
   const overBulkLimit = selected.size > BULK_OP_LIMIT;
   // Print has a stricter cap because the .docx pipeline is the
-  // most expensive bulk action (R2 fetches + sharp + MathJax + docx
-  // serialisation) and we have to stay inside Vercel's maxDuration.
+  // most expensive bulk action (R2 fetches + MathJax + docx
+  // serialisation) and we have to stay inside the Worker CPU limit.
   // See `_constants.ts` for the full rationale.
   const overPrintLimit = selected.size > PRINT_LIMIT;
 

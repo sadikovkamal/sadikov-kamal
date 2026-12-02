@@ -98,7 +98,7 @@ The `cleanup-login-attempts` cron also clears the table once a day.
 ### Rules of thumb
 
 - Keep batches under 50 problems for review-ability. The hard cap is
-  500 / 50 MB per the format spec.
+  500 problems and the bundle size limit shown in the import UI.
 - **Always Tekshirish before Import.** Errors at validation time are
   cheap; errors at execute time leave a partially-imported batch that
   has to be cleaned up by hand.
@@ -224,13 +224,17 @@ Actions**:
 | Secret | Value |
 |---|---|
 | `PROD_DATABASE_URL` | The Neon connection string |
-| `R2_ACCOUNT_ID` | Same as Vercel env |
+| `R2_ACCOUNT_ID` | Same as the Worker secret |
 | `R2_ACCESS_KEY_ID` | Same |
 | `R2_SECRET_ACCESS_KEY` | Same |
 | `R2_BUCKET_NAME` | Same |
 
 To trigger a manual run: Actions tab → "Daily DB Backup" → **Run
 workflow**.
+
+> ⚠️ If `R2_BUCKET_NAME` is the image bucket (public r2.dev URL), backups
+> may be publicly downloadable. Prefer a separate private backup bucket —
+> see `docs/restore.md` → "Backup security".
 
 ### Restoring from a backup
 
@@ -255,8 +259,9 @@ you've never restored from might not work.
 
 ## Cron jobs
 
-Vercel runs two cron jobs from `vercel.json`. Each is gated by
-`CRON_SECRET` (a long random string set as a Vercel env var):
+Cloudflare Cron Triggers (`triggers.crons` in `wrangler.jsonc`) run two
+jobs; `worker.ts` maps each schedule to its route and calls it with
+`Authorization: Bearer $CRON_SECRET` (a Worker secret):
 
 | Cron | Schedule | Effect |
 |---|---|---|
@@ -277,7 +282,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" \
 ```
 
 Without the bearer token: 401. Without `CRON_SECRET` configured at
-all on the server: 503.
+all on the server: 503. Past runs and failures: Worker → Settings →
+Triggers → Cron Triggers; logs in Worker → **Logs** or `npx wrangler tail`.
 
 ---
 
@@ -297,10 +303,10 @@ first then re-import.
 **"Login locked out"** — wait 15 minutes, or clear `login_attempts`
 via the SQL snippet above.
 
-**"Server action exceeded 1 MB / 4.5 MB body"** — Vercel caps server
-action payloads at ~4.5 MB on Hobby/Pro tiers. The local dev limit is
-50 MB (see `next.config.ts`'s `experimental.serverActions.bodySizeLimit`).
-For production bundles over 4.5 MB, split them.
+**"Server action body exceeded 4 MB"** — single image uploads go through
+a server action capped at 4 MB (`next.config.ts`'s
+`experimental.serverActions.bodySizeLimit`). Shrink the image. Bulk-import
+ZIPs don't hit this: the browser uploads them straight to R2.
 
 **"Sentry quota exceeded"** — if you wired up Sentry, the free tier
 caps at 5K events/month. Add `beforeSend` filters in

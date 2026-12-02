@@ -20,11 +20,6 @@ export function formatDate(d: Date | string): string {
   return `${pad2(date.getUTCDate())}.${pad2(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`
 }
 
-export function formatDateTime(d: Date | string): string {
-  const date = typeof d === "string" ? new Date(d) : d
-  return `${formatDate(date)} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`
-}
-
 /** Group digits with a non-breaking space (uz-UZ convention: 1 234). */
 export function formatCount(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")

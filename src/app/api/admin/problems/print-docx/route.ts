@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth";
 import { buildDocx } from "@/lib/print/docx";
-import { normalizeImageForDocx } from "@/lib/print/image-normalize";
 import { fetchImageBytesBatch } from "@/lib/print/r2-fetch";
 import { printConfigSchema } from "@/lib/print/types";
+import { sniffImageMime } from "@/lib/storage/image-mime";
 import { getProblemsForPrint } from "@/lib/problems/queries";
 
 import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
@@ -34,7 +34,6 @@ import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
  */
 
 export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
 
 // ---------------------------------------------------------------------------
 // Input schema — kept in lockstep with the legacy action's schema so old
@@ -101,61 +100,44 @@ export async function POST(request: Request): Promise<Response> {
       concurrency: 10,
     });
 
-    // Re-key by URL because the markdown body references images by the
-    // public URL, not by storage key. Pipe everything through the
-    // normaliser so WEBP/AVIF/HEIC bytes are converted to PNG before
-    // they reach `docx` — see `image-normalize.ts` for the rationale.
+    // Re-key by URL (the markdown references images by URL). Bytes are
+    // sniffed, not trusted: uploads only admit png/jpg/gif, which docx
+    // embeds natively; anything else becomes a placeholder.
     const imagesByUrl = new Map<string, { bytes: Uint8Array; mime: string }>();
-    let conversionFailures = 0;
+    let unsupportedImages = 0;
     for (const problem of problems) {
       for (const img of problem.images) {
-        const rawBytes = batchResult.results.get(img.storageKey);
-        if (!rawBytes) continue;
-        const normalised = await normalizeImageForDocx(rawBytes);
-        if (!normalised) {
-          conversionFailures += 1;
+        const bytes = batchResult.results.get(img.storageKey);
+        if (!bytes) continue;
+        const mime = sniffImageMime(bytes);
+        if (!mime) {
+          unsupportedImages += 1;
           continue;
         }
-        imagesByUrl.set(img.url, normalised);
+        imagesByUrl.set(img.url, { bytes, mime });
       }
     }
 
-    const failedImages = batchResult.failures.size + conversionFailures;
+    const failedImages = batchResult.failures.size + unsupportedImages;
 
     const doc = buildDocx(problems, parsed.data.config, imagesByUrl);
-    const buffer = await Packer.toBuffer(doc);
-
+    const body = await Packer.toArrayBuffer(doc);
     const filename = `masalalar-${new Date().toISOString().slice(0, 10)}.docx`;
 
-    // Slice a fresh, standalone ArrayBuffer out of the (possibly pooled)
-    // Node Buffer. Two reasons:
-    //   1. `Response` needs a `BodyInit`; under recent TS lib types,
-    //      `Uint8Array<ArrayBufferLike>` doesn't satisfy that because
-    //      the generic admits `SharedArrayBuffer` which `BodyInit`
-    //      rejects. A bare `ArrayBuffer` slice is unambiguous.
-    //   2. Node `Buffer` instances are views over a shared internal
-    //      allocator pool — passing the view directly would expose
-    //      unrelated bytes if the consumer ever serialised the whole
-    //      underlying buffer.
-    const bodyBytes = buffer.buffer.slice(
-      buffer.byteOffset,
-      buffer.byteOffset + buffer.byteLength,
-    ) as ArrayBuffer;
-
-    return new Response(bodyBytes, {
+    return new Response(body, {
       status: 200,
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Length": String(buffer.byteLength),
+        "Content-Length": String(body.byteLength),
         "Cache-Control": "private, no-store",
         "X-Print-Filename": filename,
         "X-Print-Failed-Images": String(failedImages),
       },
     });
   } catch (err) {
-    // Log the actual error so it shows up in Vercel runtime logs — the
+    // Log the actual error so it shows up in the runtime logs — the
     // user-facing message stays generic to avoid leaking internals.
     console.error("[print-docx] generation failed", err);
     return jsonError(500, "Hujjat tayyorlashda xatolik");
