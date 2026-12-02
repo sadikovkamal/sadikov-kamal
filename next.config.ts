@@ -17,18 +17,30 @@ if (r2PublicUrl) {
 // Next's inline hydration scripts until we add nonces. connect-src allows
 // the browser's presigned PUT of import ZIPs straight to R2 (URLs are
 // signature-gated; CSP only limits which origins the page may talk to).
-const csp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${r2Hostname ? `https://${r2Hostname}` : "https:"}`,
-  "font-src 'self'",
-  "connect-src 'self' https://*.r2.cloudflarestorage.com",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
+const csp = (scriptSrc: string, frameAncestors: string) =>
+  [
+    "default-src 'self'",
+    `script-src ${scriptSrc}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${r2Hostname ? `https://${r2Hostname}` : "https:"}`,
+    "font-src 'self'",
+    "connect-src 'self' https://*.r2.cloudflarestorage.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    `frame-ancestors ${frameAncestors}`,
+  ].join("; ");
+
+const commonHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+  // Vercel added HSTS implicitly; Cloudflare does not.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
+];
 
 const nextConfig: NextConfig = {
   // Pin Turbopack's workspace root to this directory. Without it, Next sees
@@ -53,21 +65,31 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // Everything except /tg and /tg/* — those must be frameable by
+        // Telegram Web, and header rules can't remove a key once set.
+        source: "/((?!tg(?:/|$)).*)",
         headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
+          ...commonHeaders,
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            key: "Content-Security-Policy",
+            value: csp("'self' 'unsafe-inline'", "'none'"),
           },
-          // Vercel added HSTS implicitly; Cloudflare does not.
+        ],
+      },
+      {
+        // Telegram Mini App. Telegram Web (web.telegram.org/k and /a, one
+        // origin) embeds it in an iframe; native clients use a webview.
+        source: "/tg/:path*",
+        headers: [
+          ...commonHeaders,
           {
-            key: "Strict-Transport-Security",
-            value: "max-age=63072000",
+            key: "Content-Security-Policy",
+            value: csp(
+              "'self' 'unsafe-inline' https://telegram.org",
+              "https://web.telegram.org https://*.telegram.org"
+            ),
           },
-          { key: "Content-Security-Policy", value: csp },
         ],
       },
     ];

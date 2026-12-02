@@ -62,6 +62,23 @@ const CHECKS: EnvCheck[] = [
     reason:
       "HMAC key for session cookie signing — generate with `openssl rand -hex 32`",
   },
+  // Telegram (Phase 4): optional until the bot exists. Without them the
+  // webhook and /api/tg/* fail closed (503) instead of accepting requests.
+  {
+    name: "TELEGRAM_BOT_TOKEN",
+    required: false,
+    reason: "Telegram bot token from BotFather — Mini App auth + Bot API",
+  },
+  {
+    name: "TELEGRAM_WEBHOOK_SECRET",
+    required: false,
+    reason: "Telegram webhook secret_token — authenticates /api/telegram/webhook",
+  },
+  {
+    name: "APP_URL",
+    required: false,
+    reason: "Public origin for the bot's Mini App button (e.g. https://sadikov-kamal.uz)",
+  },
 ];
 
 let validated = false;
