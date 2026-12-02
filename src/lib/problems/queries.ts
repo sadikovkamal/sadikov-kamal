@@ -8,6 +8,7 @@ import {
   eq,
   exists,
   inArray,
+  notExists,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -22,6 +23,8 @@ import {
   ageCategories,
   methods,
   sources,
+  problemSolutions,
+  solutionImages,
 } from "@/db/schema";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
@@ -150,8 +153,8 @@ export async function getProblemsForPrint(
 
   // Hydrate junctions + images in parallel, all bounded by `inArray` so
   // the query count stays at 4 no matter how big the input.
-  const [imageRows, topicRows, ageCategoryRows, methodRows] = await Promise.all(
-    [
+  const [imageRows, topicRows, ageCategoryRows, methodRows, solutionRows, solutionImageRows] =
+    await Promise.all([
       db
         .select({
           problemId: images.problemId,
@@ -191,8 +194,28 @@ export async function getProblemsForPrint(
         .from(problemMethods)
         .innerJoin(methods, eq(methods.id, problemMethods.methodId))
         .where(inArray(problemMethods.problemId, foundIds)),
-    ],
-  );
+      db
+        .select({
+          id: problemSolutions.id,
+          problemId: problemSolutions.problemId,
+          bodyMd: problemSolutions.bodyMd,
+        })
+        .from(problemSolutions)
+        .where(inArray(problemSolutions.problemId, foundIds))
+        .orderBy(asc(problemSolutions.position), asc(problemSolutions.createdAt)),
+      db
+        .select({
+          solutionId: solutionImages.solutionId,
+          storageKey: solutionImages.storageKey,
+          altText: solutionImages.altText,
+        })
+        .from(solutionImages)
+        .innerJoin(
+          problemSolutions,
+          eq(problemSolutions.id, solutionImages.solutionId),
+        )
+        .where(inArray(problemSolutions.problemId, foundIds)),
+    ]);
 
   // Bucket each junction by problemId for O(1) hydration below.
   const imagesByProblem = new Map<
@@ -233,12 +256,32 @@ export async function getProblemsForPrint(
     methodsByProblem.set(r.problemId, arr);
   }
 
+  const imagesBySolution = new Map<string, PrintProblem["images"]>();
+  for (const r of solutionImageRows) {
+    const arr = imagesBySolution.get(r.solutionId) ?? [];
+    arr.push({
+      storageKey: r.storageKey,
+      url: getPublicUrl(r.storageKey),
+      altText: r.altText,
+    });
+    imagesBySolution.set(r.solutionId, arr);
+  }
+
   // Assemble PrintProblem objects, indexed by id for the reorder step.
   // body_md stores portable `r2:` image refs; resolve them to absolute URLs
   // here so BOTH consumers work unchanged — the client HTML preview renders
   // the <img>, and the docx walker matches `node.url` against `images[].url`
   // (which is the same absolute getPublicUrl()).
   const base = getR2PublicUrlOrEmpty();
+  const solutionsByProblem = new Map<string, PrintProblem["solutions"]>();
+  for (const r of solutionRows) {
+    const arr = solutionsByProblem.get(r.problemId) ?? [];
+    arr.push({
+      bodyMd: resolveImageRefs(r.bodyMd, base),
+      images: imagesBySolution.get(r.id) ?? [],
+    });
+    solutionsByProblem.set(r.problemId, arr);
+  }
   const byId = new Map<string, PrintProblem>();
   for (const r of rows) {
     byId.set(r.id, {
@@ -257,6 +300,7 @@ export async function getProblemsForPrint(
       methods: (methodsByProblem.get(r.id) ?? []).sort((a, b) =>
         a.code.localeCompare(b.code),
       ),
+      solutions: solutionsByProblem.get(r.id) ?? [],
     });
   }
 
@@ -283,6 +327,8 @@ export interface ProblemListFilters {
   topicCodes?: string[];
   /** M###### codes; filter expands to descendants when a parent code is given. */
   methodCodes?: string[];
+  /** true = only problems with a solution, false = only without. */
+  hasSolutions?: boolean;
 }
 
 export interface ProblemListSort {
@@ -319,6 +365,7 @@ export interface ProblemListRow {
   topics: ProblemListTopic[];
   ageCategories: ProblemListAgeCategory[];
   methods: ProblemListMethod[];
+  hasSolutions: boolean;
 }
 
 export interface ProblemListResult {
@@ -461,6 +508,13 @@ export async function listProblems(
       );
     }
   }
+  if (filters.hasSolutions !== undefined) {
+    const solution = db
+      .select({ one: sql<number>`1` })
+      .from(problemSolutions)
+      .where(eq(problemSolutions.problemId, problems.id));
+    conds.push(filters.hasSolutions ? exists(solution) : notExists(solution));
+  }
   const whereClause = and(...conds);
 
   const orderColumn =
@@ -498,7 +552,7 @@ export async function listProblems(
   // Hydrate topics (id+code+name for chip links) + age categories + methods
   // in three batched queries.
   const ids = rows.map((r) => r.id);
-  const [topicRows, ageCategoryRows, methodRows] = await Promise.all([
+  const [topicRows, ageCategoryRows, methodRows, solvedRows] = await Promise.all([
     db
       .select({
         problemId: problemTopics.problemId,
@@ -532,7 +586,12 @@ export async function listProblems(
       .from(problemMethods)
       .innerJoin(methods, eq(methods.id, problemMethods.methodId))
       .where(inArray(problemMethods.problemId, ids)),
+    db
+      .selectDistinct({ problemId: problemSolutions.problemId })
+      .from(problemSolutions)
+      .where(inArray(problemSolutions.problemId, ids)),
   ]);
+  const solved = new Set(solvedRows.map((r) => r.problemId));
 
   const topicsByProblem = new Map<string, ProblemListTopic[]>();
   for (const r of topicRows) {
@@ -568,6 +627,7 @@ export async function listProblems(
       methods: (methodsByProblem.get(r.id) ?? []).sort((a, b) =>
         a.code.localeCompare(b.code)
       ),
+      hasSolutions: solved.has(r.id),
     })),
     total,
   };
