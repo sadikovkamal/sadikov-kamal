@@ -254,9 +254,15 @@ function LinkDialog({
             <Input readOnly value={url} onFocus={(e) => e.target.select()} />
             <Button
               variant="outline"
-              onClick={async () => {
-                await navigator.clipboard.writeText(url);
-                setCopied(true);
+              onClick={async (e) => {
+                const input = e.currentTarget.previousElementSibling as HTMLInputElement | null;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setCopied(true);
+                } catch {
+                  // Clipboard blocked (permission / insecure context): select for Ctrl+C.
+                  input?.select();
+                }
               }}
               aria-label="Havolani nusxalash"
             >
