@@ -138,6 +138,7 @@ at a bucket with a public URL.
 | [`docs/format-spec.md`](docs/format-spec.md) | Bulk-import bundle format (v1) — source of truth for the importer |
 | [`docs/ai-import-prompt.md`](docs/ai-import-prompt.md) | LLM prompt that converts PDFs/web pages into the v1 format |
 | [`docs/admin-guide.md`](docs/admin-guide.md) | Day-to-day operations: how to add problems, manage taxonomy, restore backups |
+| [`docs/teacher-guide.md`](docs/teacher-guide.md) | O'qituvchi uchun qo'llanma: kurs yaratish, o'quvchi qo'shish, baholash |
 | [`docs/deployment.md`](docs/deployment.md) | Cloudflare Workers + Neon + R2 deployment |
 | [`docs/r2-setup.md`](docs/r2-setup.md) | Cloudflare R2 bucket setup — bucket, public URL, API token |
 | [`docs/examples/`](docs/examples/) | Reference bundles used by the importer smoke tests |

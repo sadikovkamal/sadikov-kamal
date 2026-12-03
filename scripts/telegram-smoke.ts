@@ -8,7 +8,7 @@
 
 import { createHmac } from "node:crypto";
 import { verifyInitData } from "../src/lib/telegram/init-data";
-import { checkWebhookSecret, replyForUpdate } from "../src/lib/telegram/webhook";
+import { checkWebhookSecret, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
 import { sendMessage } from "../src/lib/telegram/bot-api";
 
 const TOKEN = "123456:FAKE-test-token-not-real";
@@ -85,7 +85,9 @@ async function main() {
     start.reply_markup?.inline_keyboard[0][0].web_app.url === "https://example.test/tg",
     "web_app button url"
   );
-  assert(replyForUpdate(msg("/help@SomeBot"), "https://example.test")?.text, "help reply");
+  const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test");
+  assert(help?.text === HELP_TEXT && /Kurslarim/.test(help.text) && /Baholarim/.test(help.text), "help = student guide");
+  assert(HELP_TEXT.length < 4096, "help fits one Telegram message");
   assert(replyForUpdate(msg("/started"), "https://x.test") === null, "/started is not /start");
   assert(replyForUpdate(msg("hello"), "https://x.test") === null, "plain text ignored");
   assert(replyForUpdate(msg("/start", "group"), "https://x.test") === null, "group ignored");

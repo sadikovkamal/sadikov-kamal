@@ -24,9 +24,21 @@ const START_TEXT = (name: string) =>
   `platformasining boti. Darslar va topshiriqlarni ko'rish uchun ` +
   `"Ilovani ochish" tugmasini bosing.`;
 
-const HELP_TEXT =
-  `Ilovani ochish uchun "Ilovani ochish" tugmasini yoki pastdagi menyu ` +
-  `tugmasini bosing. Savollar bo'lsa, o'qituvchingizga yozing.`;
+/** Short student guide (roadmap 9.2.2). Plain text: no parse_mode. */
+export const HELP_TEXT = [
+  `Qisqa yo'riqnoma`,
+  ``,
+  `1. "Ilovani ochish" tugmasini (yoki pastdagi menyu tugmasini) bosing.`,
+  `2. "Kurslarim" — o'qituvchingiz biriktirgan kurslar. Kursni tanlab, darslarni ketma-ket o'ting: ` +
+    `pastdagi tugmalar yoki ekranni chapga/o'ngga surish bilan.`,
+  `3. Test: javobni tanlang yoki yozing va yuboring — natija darhol chiqadi.`,
+  `4. Masala: yechimni qog'ozga yozib, 1–5 ta rasmga oling (JPEG, PNG yoki GIF, har biri 2 MB gacha) va yuboring. ` +
+    `O'qituvchi baholagach, sizga xabar keladi.`,
+  `5. "Baholarim" — ballaringiz va o'qituvchi izohlari.`,
+  ``,
+  `Muddat tugashidan bir kun oldin eslatma keladi. Muddat tugagach yechim qabul qilinmaydi.`,
+  `Taklif havolasi ishlamasa yoki kurs ko'rinmasa, o'qituvchingizga yozing.`,
+].join("\n");
 
 /**
  * Build the sendMessage reply for /start, /start <payload>, /help (also
