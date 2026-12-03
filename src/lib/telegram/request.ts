@@ -2,12 +2,24 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { findTelegramRoles, type TelegramRoles } from "@/lib/students/queries";
+import { hitRateLimit, RATE_LIMIT_MESSAGE, type LimitName } from "@/lib/rate-limit";
 import { verifyInitData, type InitDataResult } from "./init-data";
 
 type Verified = Extract<InitDataResult, { ok: true }>;
 
 export function telegramUnauthorized(): NextResponse {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+/** 429 with Retry-After when `subject` is over `name`'s limit, else null. */
+export async function rateLimited(name: LimitName, subject: string): Promise<NextResponse | null> {
+  const wait = await hitRateLimit(name, subject);
+  return wait === null
+    ? null
+    : NextResponse.json(
+        { error: RATE_LIMIT_MESSAGE },
+        { status: 429, headers: { "Retry-After": String(wait), "Cache-Control": "no-store" } }
+      );
 }
 
 /**
@@ -36,6 +48,9 @@ export async function requireTelegramInitData(
 
   const result = await verifyInitData(auth.slice(4), token);
   if (!result.ok) return { ok: false, response: telegramUnauthorized() };
+  // Roadmap 9.1.1: every Mini App API call counts against the account.
+  const limited = await rateLimited("api", `tg${result.user.id}`);
+  if (limited) return { ok: false, response: limited };
   return { ok: true, data: result };
 }
 

@@ -7,5 +7,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   return asStudent(request, async (studentId) => {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     return answerTest(studentId, id, body ?? {});
-  });
+  }, "answer");
 }

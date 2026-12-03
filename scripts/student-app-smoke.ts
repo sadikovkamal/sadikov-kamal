@@ -21,6 +21,7 @@ import {
   courses,
   courseSteps,
   problems,
+  rateLimits,
   sources,
   students,
   submissions,
@@ -44,6 +45,7 @@ import {
   updateStep,
 } from "../src/lib/courses/mutations";
 import { addStudent } from "../src/lib/students/mutations";
+import { LIMITS } from "../src/lib/rate-limit";
 import { createAgeCategory, createSource, createTopic } from "../src/lib/taxonomy/mutations";
 import { GET as coursesRoute } from "../src/app/api/tg/student/courses/route";
 import { GET as courseRoute } from "../src/app/api/tg/student/courses/[id]/route";
@@ -389,7 +391,24 @@ async function main() {
     assert(done.percent === 100 && done.completed === 5, "all 5 steps done → 100%");
     assert((await call(gradesRoute, s2)).body.courses[0].steps.every((s: { status: unknown }) => s.status === null), "S2 has nothing");
     console.log("[7] Baholarim: scores, comment, solutions per visibility; progress 100%");
+
+    // ---- [8] Rate limits (roadmap 9.1.1) --------------------------------------
+    // Answers are capped per student per minute; S2 hammers a test it can't
+    // pass validation on (400s still count) until it gets 429.
+    let limited: Awaited<ReturnType<typeof call>> | null = null;
+    for (let i = 0; i < LIMITS.answer.max + 2 && !limited; i++) {
+      const r = await call(answerRoute, s2, sClosed!, { json: { optionId: "x" } });
+      if (r.status === 429) limited = r;
+    }
+    assert(limited && typeof limited.body.error === "string", "answers past the limit → 429");
+    assert((await call(gradesRoute, s2)).status === 200, "other routes still answer");
+    console.log(`[8] rate limit: answers capped at ${LIMITS.answer.max}/min per student`);
   } finally {
+    if (tgIds.length) {
+      const sids = (await db.select({ id: students.id }).from(students).where(inArray(students.telegramId, tgIds))).map((r) => r.id);
+      const keys = [...tgIds.map((t) => `api:tg${t}`), ...sids.flatMap((id) => [`answer:${id}`, `submit:${id}`])];
+      await db.delete(rateLimits).where(inArray(rateLimits.key, keys));
+    }
     if (tgIds.length) await db.delete(students).where(inArray(students.telegramId, tgIds)); // cascades submissions
     if (teacherIds.length) {
       await db.delete(courses).where(inArray(courses.ownerId, teacherIds));

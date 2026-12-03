@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, index, uuid } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, index, uuid, integer, primaryKey } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
 /**
@@ -49,3 +49,19 @@ export const passwordTokens = pgTable(
 );
 
 export type PasswordToken = typeof passwordTokens.$inferSelect;
+
+/**
+ * Fixed-window request counters (roadmap 9.1.1): one row per key and
+ * window, bumped with an upsert. Keys are namespaced, e.g.
+ * `tg:<accountId>` or `submit:<studentId>`. The daily cleanup cron drops
+ * windows older than a day.
+ */
+export const rateLimits = pgTable(
+  "rate_limits",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] }), index("rate_limits_window_idx").on(t.windowStart)]
+);

@@ -26,5 +26,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = await submitProblem(studentId, id, images, submissionsBucket());
     await notifyNewSubmission(result.submissionId);
     return result;
-  });
+  }, "submit");
 }
