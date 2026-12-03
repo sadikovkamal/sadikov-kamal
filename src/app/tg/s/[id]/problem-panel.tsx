@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTelegram } from "../../telegram-provider";
+import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { TgMarkdown } from "../../tg-markdown";
 import { AttemptsLine, useStudentPost, type Attempts, type SubmissionRow } from "./test-panel";
@@ -155,14 +155,12 @@ export function ProblemPanel({
             </ul>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
-          <button
-            type="button"
-            onClick={onSend}
-            disabled={busy || files.length === 0}
-            className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
-          >
-            {busy ? "Yuborilmoqda…" : `Yechimni yuborish (${files.length}/${MAX_FILES})`}
-          </button>
+          <PrimaryAction
+            label={`Yechimni yuborish (${files.length}/${MAX_FILES})`}
+            onClick={() => void onSend()}
+            disabled={files.length === 0}
+            busy={busy}
+          />
         </div>
       )}
 

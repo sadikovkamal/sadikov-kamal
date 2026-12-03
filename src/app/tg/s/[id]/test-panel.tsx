@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTelegram } from "../../telegram-provider";
+import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { TgMarkdown } from "../../tg-markdown";
 
 export interface Attempts {
@@ -77,8 +77,9 @@ export function TestPanel({
   const [error, setError] = useState<string | null>(null);
   const chosen = attempts.canSubmit ? optionId : (last?.optionId ?? null);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const ready = test.kind === "closed" ? !!optionId : !!text.trim();
+  async function submit() {
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     const err = await post(
@@ -91,7 +92,13 @@ export function TestPanel({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-3 rounded-xl bg-card p-3">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+      className="space-y-3 rounded-xl bg-card p-3"
+    >
       {test.kind === "closed" ? (
         <fieldset className="space-y-2" disabled={!attempts.canSubmit || busy}>
           <legend className="sr-only">Variantlar</legend>
@@ -136,13 +143,7 @@ export function TestPanel({
       {error && <p className="text-sm text-destructive">{error}</p>}
       <AttemptsLine attempts={attempts} />
       {attempts.canSubmit && (
-        <button
-          type="submit"
-          disabled={busy || (test.kind === "closed" ? !optionId : !text.trim())}
-          className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
-        >
-          {busy ? "Yuborilmoqda…" : "Javob berish"}
-        </button>
+        <PrimaryAction label="Javob berish" onClick={() => void submit()} disabled={!ready} busy={busy} />
       )}
 
       {solution && (

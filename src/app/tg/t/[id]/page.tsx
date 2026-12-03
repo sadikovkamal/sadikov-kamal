@@ -6,6 +6,7 @@ import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
+import { PrimaryAction } from "../../telegram-provider";
 import { SubmissionImage } from "../../s/[id]/problem-panel";
 import { useStudentPost } from "../../s/[id]/test-panel";
 
@@ -121,9 +122,7 @@ function Grade({ view, query }: { view: View; query: string }) {
           <textarea className={input} rows={3} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} disabled={busy} />
         </label>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <button type="submit" disabled={busy || !score.trim()} className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40">
-          Baholash
-        </button>
+        <PrimaryAction label="Baholash" onClick={() => void send("grade")} disabled={!score.trim()} busy={busy} />
         <div className="flex gap-2">
           <button type="button" disabled={busy} onClick={() => void send("return")} className="flex-1 rounded-lg bg-secondary px-3 py-2 text-sm">
             Qaytarish (qayta yuborsin)

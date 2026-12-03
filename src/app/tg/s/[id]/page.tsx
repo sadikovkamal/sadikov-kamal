@@ -6,6 +6,7 @@ import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
+import { useSwipe } from "../../use-swipe";
 import { TestPanel, type Attempts, type SubmissionRow } from "./test-panel";
 import { ProblemPanel } from "./problem-panel";
 
@@ -38,13 +39,17 @@ export default function StudentStepPage() {
   const router = useRouter();
   useBack();
   const { state, reload } = useTgJson<StepView>(`/api/tg/student/steps/${id}`);
-  if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
-  const v = state.data;
+  const v = state.kind === "ok" ? state.data : null;
   // replace, not push: Telegram's back button returns to the course tree.
   const go = (stepId: string) => router.replace(`/tg/s/${stepId}`);
+  const swipe = useSwipe(
+    v?.prevId ? () => go(v.prevId!) : null,
+    v?.nextId && !v.nextLocked ? () => go(v.nextId!) : null
+  );
+  if (!v) return <LoadScreen state={state} reload={reload} />;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-4">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-4" {...swipe}>
       <header className="space-y-1">
         <p className="text-xs text-muted-foreground">
           {v.course.title} · {v.step.number}/{v.step.total}

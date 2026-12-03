@@ -25,6 +25,15 @@ interface WebApp {
     onClick(cb: () => void): void;
     offClick(cb: () => void): void;
   };
+  MainButton: {
+    setParams(p: { text?: string; is_active?: boolean; is_visible?: boolean }): void;
+    readonly isProgressVisible: boolean;
+    showProgress(leaveActive?: boolean): void;
+    /** Note: also re-enables the button, so call it before setParams. */
+    hideProgress(): void;
+    onClick(cb: () => void): void;
+    offClick(cb: () => void): void;
+  };
 }
 
 declare global {
@@ -118,7 +127,13 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
         onReady={init}
         onError={() => setStatus("error")}
       />
-      <div style={style} className="min-h-dvh bg-background text-foreground">
+      {/* Telegram (Bot API 8.0+) sets these inset variables: the device's
+          safe area and the area under Telegram's own header. Unset (older
+          clients, a plain browser) they fall back to the CSS env() insets. */}
+      <div
+        style={style}
+        className="min-h-dvh bg-background text-foreground pt-[calc(var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))+var(--tg-content-safe-area-inset-top,0px))] pb-[calc(var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+var(--tg-content-safe-area-inset-bottom,0px))] pl-[var(--tg-safe-area-inset-left,env(safe-area-inset-left,0px))] pr-[var(--tg-safe-area-inset-right,env(safe-area-inset-right,0px))]"
+      >
         {children}
       </div>
     </TelegramContext.Provider>
@@ -143,4 +158,58 @@ export function useTelegramBackButton(onBack: (() => void) | null) {
       webApp.BackButton.hide();
     };
   }, [webApp, onBack]);
+}
+
+/**
+ * The screen's primary action. Inside Telegram it is the native MainButton
+ * (bottom bar, shows a spinner while `busy`); in a plain browser (preview)
+ * the same action is an ordinary full-width button.
+ */
+export function PrimaryAction({
+  label,
+  onClick,
+  disabled = false,
+  busy = false,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}) {
+  const { webApp } = useTelegram();
+  const main = webApp?.MainButton;
+  useEffect(() => {
+    if (!main) return;
+    const click = () => {
+      if (!disabled && !busy) onClick();
+    };
+    main.onClick(click);
+    return () => main.offClick(click);
+  }, [main, onClick, disabled, busy]);
+  useEffect(() => {
+    if (!main) return;
+    // Progress first: the SDK's hideProgress() switches the button back on.
+    if (busy) main.showProgress(false);
+    else if (main.isProgressVisible) main.hideProgress();
+    main.setParams({ text: label, is_visible: true, is_active: !disabled && !busy });
+  }, [main, label, disabled, busy]);
+  useEffect(() => {
+    if (!main) return;
+    return () => {
+      main.hideProgress();
+      main.setParams({ is_visible: false });
+    };
+  }, [main]);
+
+  if (main) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || busy}
+      className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
+    >
+      {busy ? "Yuborilmoqda…" : label}
+    </button>
+  );
 }
