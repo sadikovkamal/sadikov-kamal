@@ -10,8 +10,8 @@ Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
 | `main` | Production (hozir Vercel'da). Tegilmagan. |
 | `feat/cloudflare-workers` | Phase 0: Cloudflare Workers'ga ko'chirish. Tayyor. |
 | `feat/phase-1-multitenant` | **Asosiy ish branchi.** Phase 0 + 1–6 + QA tuzatishlari + mavzu tuzatishi. Shundan davom eting. |
-| `feat/phase-7-grading` | Phase 7 **chala** (WIP commit, typecheck'dan o'tmaydi). |
-| `fix/qa-phases-5-6` | Phase 5–6 brauzer QA'sining boshlanishi (1 tuzatish, asosiy branchga qo'shilgan). |
+| `feat/phase-7-grading` | Phase 7 **chala**: 2 ta WIP commit, typecheck va lint o'tadi, lekin hali sinalmagan. |
+| `fix/qa-phases-5-6` | Phase 5–6 brauzer QA'si, yarmida to'xtatilgan (2 tuzatish, ikkalasi asosiy branchga qo'shilgan). |
 
 Boshqa `feat/phase-*` va `fix/qa-phases-1-4` branchlari allaqachon asosiy branchga
 qo'shilgan, ular faqat tarix uchun.
@@ -67,15 +67,20 @@ Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan, shunin
 
 ### Davom ettiriladigan kod ishlari
 
-1. **Phase 7 — baholashni tugatish.** `feat/phase-7-grading` branchida:
-   - `src/lib/courses/grading.ts` dagi tsc xatolarini tuzatish;
-   - baholash ekranini tugatish: rasmni kattalashtirish va burish, shart va yechimlar yonma-yon, "Baholash", "Qaytarish", "Keyingisi";
-   - kurs jurnali (o'quvchi × step) va o'quvchi kartochkasi;
-   - bildirishnomalar va `/api/cron/due-reminders` cron'i;
-   - `scripts/grading-smoke.ts`.
+1. **Phase 7 — baholashni tugatish.** `feat/phase-7-grading` branchida kodning katta qismi yozilgan:
+   - `0027_grading` migratsiyasi: `audit_log` va bildirishnoma yozuvlari;
+   - `/admin/submissions` navbati va baholash ekrani;
+   - Mini App'da o'qituvchi uchun baholash (`/tg/t`);
+   - kurs jurnali (`/admin/courses/[id]/gradebook`) va o'quvchi kartochkasi (`/admin/students/[id]`);
+   - `due-reminders` va `teacher-digest` cron'lari (`worker.ts`, `wrangler.jsonc`).
 
-   Tugagach asosiy branchga qo'shiladi.
-2. **Phase 5–6 brauzer QA'si.** Kurs konstruktori va Mini App'ni brauzerda to'liq bosib chiqish. Bu ish boshlangan edi, lekin to'xtab qoldi.
+   Qolgani:
+   - `scripts/grading-smoke.ts` ni yozish;
+   - tekshiruv skriptlarini ishga tushirish va brauzerda sinash;
+   - WIP commitlarni tartibga keltirib, asosiy branchga qo'shish.
+2. **Brauzer QA'sini davom ettirish.**
+   - Allaqachon tekshirilgan: kurs yaratish, steplar, o'quvchilarni biriktirish, nashr etish.
+   - Qolgan: Mini App'dagi test va rasm yuborish ekranlari, o'qituvchi Mini App'i, rol tanlash.
 3. **Phase 8 — admin paneli.** Statistika, istalgan o'qituvchini faqat o'qish rejimida ko'rish va audit jurnali UI'i. `audit_log` jadvali Phase 7'da yaratilgan.
 4. **Phase 9 — mustahkamlash va pilot ishga tushirish.**
 
