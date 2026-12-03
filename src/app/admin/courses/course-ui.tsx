@@ -20,6 +20,7 @@ import {
   deleteNodeAction,
   renameNodeAction,
   reorderAction,
+  copyCourseAction,
   setCourseStatusAction,
   type ActionResult,
 } from "./_actions";
@@ -125,6 +126,15 @@ export function StatusActions({
           Qoralamaga qaytarish
         </Button>
       )}
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={isPending}
+        title="Tuzilma va sozlamalar nusxalanadi; o'quvchilar va muddatlar nusxalanmaydi"
+        onClick={() => run(() => copyCourseAction(courseId))}
+      >
+        Nusxa olish
+      </Button>
       {status !== "archived" && (
         <Button
           size="sm"

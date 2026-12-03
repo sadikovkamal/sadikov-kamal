@@ -421,3 +421,79 @@ export async function unenrollStudent(
     if (rows.length === 0) throw new CourseRuleError("O'quvchi kursda emas");
   });
 }
+
+// ---- copy (roadmap 5.1.2) ----------------------------------------------------
+
+/**
+ * Copy `ownerId`'s course: settings and the whole tree (chapters → stages →
+ * points → visible steps), as a new draft titled "… (nusxa)". Not copied:
+ * students, enrollments, invites, submissions, progress and step deadlines
+ * (a new group gets new dates). Bank problems/tests are referenced, as in
+ * the original; text-step images keep pointing at the same files.
+ */
+export async function copyCourse(ownerId: string, courseId: string): Promise<string> {
+  return db.transaction(async (tx) => {
+    const [src] = await tx
+      .select()
+      .from(courses)
+      .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
+    if (!src) throw new CourseRuleError("Kurs topilmadi");
+    const [copy] = await tx
+      .insert(courses)
+      .values({
+        ownerId,
+        title: `${src.title} (nusxa)`,
+        descriptionMd: src.descriptionMd,
+        sequentialUnlock: src.sequentialUnlock,
+        solutionVisibility: src.solutionVisibility,
+        maxAttempts: src.maxAttempts,
+      })
+      .returning({ id: courses.id });
+    const newId = copy!.id;
+
+    // Each level: insert the copies in order, map old id → new id.
+    const copyLevel = async (level: Exclude<NodeLevel, "step">, parentMap: Map<string, string>) => {
+      const { table, parent } = LEVEL[level];
+      const map = new Map<string, string>();
+      if (parentMap.size === 0) return map;
+      const olds = sql.join([...parentMap.keys()].map((id) => sql`${id}::uuid`), sql`, `);
+      const rows = (await tx.execute(sql`
+        SELECT id, ${sql.raw(parent)} AS parent_id, title, position FROM ${sql.raw(table)}
+        WHERE ${sql.raw(parent)} IN (${olds}) ORDER BY position, id
+      `)) as unknown as Array<{ id: string; parent_id: string; title: string; position: number }>;
+      for (const r of rows) {
+        const [ins] = (await tx.execute(sql`
+          INSERT INTO ${sql.raw(table)} (${sql.raw(parent)}, title, position)
+          VALUES (${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position})
+          RETURNING id
+        `)) as unknown as Array<{ id: string }>;
+        map.set(r.id, ins!.id);
+      }
+      return map;
+    };
+    const chapters = await copyLevel("chapter", new Map([[courseId, newId]]));
+    const stages = await copyLevel("stage", chapters);
+    const points = await copyLevel("point", stages);
+    if (points.size) {
+      const steps = await tx
+        .select()
+        .from(courseSteps)
+        .where(and(inArray(courseSteps.pointId, [...points.keys()]), isNull(courseSteps.hiddenAt)));
+      if (steps.length) {
+        await tx.insert(courseSteps).values(
+          steps.map((s) => ({
+            pointId: points.get(s.pointId)!,
+            position: s.position,
+            kind: s.kind,
+            bodyMd: s.bodyMd,
+            problemId: s.problemId,
+            testQuestionId: s.testQuestionId,
+            videoUrl: s.videoUrl,
+            maxPoints: s.maxPoints,
+          }))
+        );
+      }
+    }
+    return newId;
+  });
+}

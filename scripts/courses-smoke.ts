@@ -38,6 +38,7 @@ import { listTests } from "../src/lib/tests/queries";
 import {
   addNode,
   addSteps,
+  copyCourse,
   createCourse,
   CourseRuleError,
   deleteNode,
@@ -347,6 +348,40 @@ async function main() {
       assert(parseYouTubeId(url) === null, `invalid ${url}`);
     }
     console.log("[9] YouTube URL validation");
+
+    // ---- [10] copy course (5.1.2) -------------------------------------------
+    const shape = (t: NonNullable<Awaited<ReturnType<typeof getCourseTree>>>, all: boolean) =>
+      JSON.stringify(
+        t.chapters.map((ch) => [
+          ch.title,
+          ch.stages.map((st) => [
+            st.title,
+            st.points.map((p) => [
+              p.title,
+              p.steps
+                .filter((x) => all || !x.hiddenAt)
+                .map((x) => [x.kind, x.problemId ?? x.testQuestionId ?? x.bodyMd ?? x.videoUrl, x.maxPoints]),
+            ]),
+          ]),
+        ])
+      );
+    const orig = (await getCourseTree(A.id, c))!;
+    const cp = await copyCourse(A.id, c);
+    const copied = (await getCourseTree(A.id, cp))!;
+    assert(copied.course.title === `${orig.course.title} (nusxa)` && copied.course.status === "draft", "draft named (nusxa)");
+    assert(copied.course.sequentialUnlock === orig.course.sequentialUnlock && copied.course.maxAttempts === orig.course.maxAttempts, "settings copied");
+    assert(shape(copied, true) === shape(orig, false), "same tree, hidden steps left out");
+    const copiedSteps = copied.chapters.flatMap((ch) => ch.stages.flatMap((st) => st.points.flatMap((p) => p.steps)));
+    assert(copiedSteps.length > 0 && copiedSteps.every((x) => x.dueAt === null && !x.hiddenAt), "no deadlines, nothing hidden");
+    assert((await listEnrollments(A.id, cp)).length === 0, "no students copied");
+    let foreignCopy = false;
+    try {
+      await copyCourse(B.id, c);
+    } catch (e) {
+      foreignCopy = e instanceof CourseRuleError;
+    }
+    assert(foreignCopy, "another teacher can't copy it");
+    console.log("[10] copy course: tree + settings, no students/deadlines/hidden steps");
   } finally {
     if (teacherIds.length) {
       await db.delete(courses).where(inArray(courses.ownerId, teacherIds));

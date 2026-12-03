@@ -7,6 +7,7 @@ import { getOwnerScope, requireWriteOwner } from "@/lib/auth/scope";
 import {
   addNode,
   addSteps,
+  copyCourse,
   createCourse,
   CourseRuleError,
   deleteNode,
@@ -61,6 +62,23 @@ export async function createCourseAction(raw: unknown): Promise<ActionResult> {
   const courseId = await createCourse(ownerId, parsed.data);
   revalidatePath("/admin/courses");
   redirect(`/admin/courses/${courseId}`);
+}
+
+/** 5.1.2: copy the course (tree + settings) as a draft and open it. */
+export async function copyCourseAction(courseId: unknown): Promise<ActionResult> {
+  const ownerId = await requireWriteOwner();
+  const parsed = id.safeParse(courseId);
+  if (!parsed.success) return { error: "Kurs topilmadi" };
+  let copyId: string;
+  try {
+    copyId = await copyCourse(ownerId, parsed.data);
+  } catch (e) {
+    if (e instanceof CourseRuleError) return { error: e.message };
+    console.error("[courses] copy", e);
+    return { error: "Nusxa olib bo'lmadi" };
+  }
+  revalidatePath("/admin/courses");
+  redirect(`/admin/courses/${copyId}`);
 }
 
 const settingsSchema = z.object({
