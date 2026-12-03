@@ -24,6 +24,9 @@ export const users = pgTable(
     telegramId: bigint("telegram_id", { mode: "number" }).unique(),
     /** Set = blocked: treated as logged out and can't log in. */
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    /** Teacher: one daily "yangi yechimlar" digest instead of a message per submission. */
+    notifyDigest: boolean("notify_digest").notNull().default(false),
+    lastDigestAt: timestamp("last_digest_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

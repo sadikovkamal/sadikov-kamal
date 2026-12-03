@@ -7,3 +7,4 @@ export * from "./students";
 export * from "./solutions";
 export * from "./courses";
 export * from "./submissions";
+export * from "./audit";

@@ -4,6 +4,7 @@ import {
   StudentStepError,
   submitProblem,
 } from "@/lib/courses/student";
+import { notifyNewSubmission } from "@/lib/courses/notifications";
 import { submissionsBucket } from "@/lib/storage/submissions-bucket";
 import { asStudent } from "../../../_shared";
 
@@ -22,6 +23,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       throw new StudentStepError(400, `Ko'pi bilan ${MAX_SUBMISSION_IMAGES} ta rasm yuborish mumkin`);
     }
     const images = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
-    return submitProblem(studentId, id, images, submissionsBucket());
+    const result = await submitProblem(studentId, id, images, submissionsBucket());
+    await notifyNewSubmission(result.submissionId);
+    return result;
   });
 }

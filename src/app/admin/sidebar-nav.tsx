@@ -14,6 +14,7 @@ import {
   ListChecks,
   Contact,
   Layers,
+  ClipboardCheck,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,7 @@ const SECTIONS: NavSection[] = [
       { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true },
       { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true },
       { href: "/admin/students", label: "O'quvchilar", icon: Contact, prefix: true },
+      { href: "/admin/submissions", label: "Topshiriqlar", icon: ClipboardCheck, prefix: true },
     ],
   },
   {
