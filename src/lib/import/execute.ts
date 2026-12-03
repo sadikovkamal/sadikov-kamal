@@ -7,6 +7,7 @@ import {
   problemTopics,
   problemAgeCategories,
   images,
+  problemSolutions,
 } from "@/db/schema";
 import { uploadFile } from "@/lib/storage/r2";
 import { toImageRef } from "@/lib/storage/image-ref";
@@ -147,7 +148,7 @@ export async function executeImport(params: {
     // anyway would persist an unresolved `images/foo.png` body ref (a
     // permanently broken `<img>`) with no `images` row. Skip it and log
     // the failure so the admin sees it instead of a silently broken row.
-    const missingImages = parsed.imageRefs.filter(
+    const missingImages = [...parsed.imageRefs, ...parsed.solutionImageRefs].filter(
       (ref) => !imageUrlByFilename.has(ref)
     );
     if (missingImages.length > 0) {
@@ -217,6 +218,20 @@ export async function executeImport(params: {
             ageCategoryId,
           }))
         );
+
+        // `# Yechim` sections become solutions, in order. Their imported
+        // images are not listed in solution_images: that table only
+        // tracks `problems/<id>/` keys, and an untracked key is simply
+        // never auto-deleted (a tracked one could be, on a later edit).
+        if (parsed.solutionsMd.length) {
+          await tx.insert(problemSolutions).values(
+            parsed.solutionsMd.map((md, position) => ({
+              problemId: createdProblem.id,
+              bodyMd: rewrite(md),
+              position,
+            }))
+          );
+        }
 
         // At most one image per problem (validator enforces it).
         for (const ref of parsed.imageRefs) {

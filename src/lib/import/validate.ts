@@ -153,6 +153,24 @@ function validateProblem(
     }
   }
 
+  // 3a. `# Yechim` sections (roadmap 2.2.5): same math and image rules.
+  parsed.solutionsMd.forEach((md, i) => {
+    const label = parsed.solutionsMd.length > 1 ? `${i + 1}-yechim` : "Yechim";
+    for (const mathErr of validateBodyMath(md)) {
+      const preview = mathErr.latex.length > 60 ? `${mathErr.latex.slice(0, 60)}…` : mathErr.latex;
+      errors.push(`${label}: formula xato: "${preview}" (${mathErr.message})`);
+    }
+    const refs = [...md.matchAll(/!\[[^\]]*\]\(images\/([^)]+)\)/g)].map((m) => m[1]!);
+    if (refs.length > BUNDLE_LIMITS.maxImagesPerProblem) {
+      errors.push(
+        `${label}: eng ko'pi bilan ${BUNDLE_LIMITS.maxImagesPerProblem} ta rasm bo'lishi mumkin (topildi: ${refs.length})`
+      );
+    }
+    for (const ref of refs) {
+      if (!imageNames.has(ref)) errors.push(`${label}: rasm arxivda yo'q: images/${ref}`);
+    }
+  });
+
   // 4. Resolve codes to UUIDs, then reject any parent (non-leaf) target.
   const sourceId = sourceIdByCode.get(fm.source);
   if (!sourceId) {

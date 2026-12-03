@@ -9,10 +9,14 @@ export interface ParsedProblem {
   sourcePath: string;
   /** Raw YAML object before validation. May be null if frontmatter parse failed. */
   rawFrontmatter: Record<string, unknown> | null;
-  /** Markdown between # Shart and end of document. */
+  /** Markdown between # Shart and the first # Yechim (or end of document). */
   bodyMd: string;
   /** Image filenames referenced in body, relative to images/. */
   imageRefs: string[];
+  /** One entry per `# Yechim` section, in order (roadmap 2.2.5). */
+  solutionsMd: string[];
+  /** Image filenames referenced in the solutions, relative to images/. */
+  solutionImageRefs: string[];
 }
 
 export interface ParsedBundle {
@@ -120,7 +124,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
 
     // 2. Images — under images/ at the root, no subdirectories. Only the
     //    ones some problem references are inflated; the rest are ignored.
-    const refs = new Set(problems.flatMap((p) => p.imageRefs));
+    const refs = new Set(problems.flatMap((p) => [...p.imageRefs, ...p.solutionImageRefs]));
     for (const entry of zip.file(/^images\/[^/]+$/)) {
       const filename = entry.name.replace(/^images\//, "");
       if (refs.has(filename)) images.set(filename, await readCapped(entry, budget));
@@ -257,6 +261,8 @@ function parseProblemMarkdown(
       rawFrontmatter: null,
       bodyMd: text.trim(),
       imageRefs: [],
+      solutionsMd: [],
+      solutionImageRefs: [],
     };
   }
 
@@ -265,34 +271,59 @@ function parseProblemMarkdown(
       ? (parsed.data as Record<string, unknown>)
       : null;
 
-  const bodyMd = extractShartBody(parsed.content);
-  const imageRefs = extractImageRefs(parsed.content);
+  const { body: bodyMd, solutions: solutionsMd } = splitSections(parsed.content);
 
   return {
     index,
     sourcePath,
     rawFrontmatter,
     bodyMd,
-    imageRefs,
+    imageRefs: extractImageRefs(bodyMd),
+    solutionsMd,
+    solutionImageRefs: solutionsMd.flatMap(extractImageRefs),
   };
 }
 
+const SHART = /^#\s+Shart\b/i;
+const YECHIM = /^#\s+Yechim\b/i;
+
 /**
- * Cut the markdown body at the top-level `# Shart` heading and return
- * everything after it.
- *
- * v2 dropped solution import, so there's no `# Yechim` handling — the
- * body runs to the end of the document. If `# Shart` is missing, the
- * validator surfaces the empty body as an error.
+ * Split a problem document at its top-level headings: the `# Shart`
+ * body (text above it is ignored) and one solution per `# Yechim`
+ * section after it (roadmap 2.2.5). Headings inside fenced code blocks
+ * don't count. A missing `# Shart` gives an empty body, which the
+ * validator reports.
  */
-export function extractShartBody(content: string): string {
+export function splitSections(content: string): { body: string; solutions: string[] } {
   const lines = content.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    if (/^#\s+Shart\b/i.test((lines[i] ?? "").trim())) {
-      return lines.slice(i + 1).join("\n").trim();
+  let inFence = false;
+  let section: "before" | "body" | "solution" = "before";
+  const body: string[] = [];
+  const solutions: string[][] = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (/^(```|~~~)/.test(t)) inFence = !inFence;
+    if (!inFence && section === "before" && SHART.test(t)) {
+      section = "body";
+      continue;
     }
+    if (!inFence && section !== "before" && YECHIM.test(t)) {
+      section = "solution";
+      solutions.push([]);
+      continue;
+    }
+    if (section === "body") body.push(line);
+    else if (section === "solution") solutions.at(-1)!.push(line);
   }
-  return "";
+  return {
+    body: body.join("\n").trim(),
+    solutions: solutions.map((l) => l.join("\n").trim()).filter(Boolean),
+  };
+}
+
+/** The `# Shart` body alone (see splitSections). */
+export function extractShartBody(content: string): string {
+  return splitSections(content).body;
 }
 
 /**

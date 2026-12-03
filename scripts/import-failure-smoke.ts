@@ -8,11 +8,13 @@
 import "../src/db/load-env";
 
 import JSZip from "jszip";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "../src/db";
-import { sources, ageCategories, topics } from "../src/db/schema";
-import { parseBundle } from "../src/lib/import/parse";
+import { sources, ageCategories, topics, problems, problemSolutions } from "../src/db/schema";
+import { parseBundle, splitSections } from "../src/lib/import/parse";
 import { validateBundle } from "../src/lib/import/validate";
+import { executeImport } from "../src/lib/import/execute";
+import { deleteProblemTx } from "../src/lib/problems/mutations";
 import { parentIdSet } from "../src/lib/taxonomy/hierarchy";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -186,6 +188,44 @@ GOOD-1: valid content, no images.
     `streaming cap not enforced: ${lying.bundleErrors.join("; ")}`
   );
   console.log(`[8] uncompressed-size cap enforced (declared + lying headers)`);
+
+  // --- # Yechim sections become solutions (roadmap 2.2.5) -----------------
+  const split = splitSections(
+    "intro\n# Shart\n\nBody\n```\n# Yechim inside fence\n```\n# Yechim\n\nS1\n\n# Yechim 2\n\nS2\n"
+  );
+  assert(split.body.includes("# Yechim inside fence"), "fenced heading split the body");
+  assert(!split.body.includes("intro"), "text above # Shart kept");
+  assert(split.solutions.length === 2 && split.solutions[0] === "S1" && split.solutions[1] === "S2",
+    `solutions=${JSON.stringify(split.solutions)}`);
+
+  const fm = `---\nsource: ${S}\nage_categories: [${A}]\ntopics: [${T}]\n---\n\n`;
+  const okZip = new JSZip();
+  okZip.file("problems/a.md", `${fm}# Shart\n\nYECHIM-SMOKE $x^2$\n\n# Yechim\n\nBirinchi $x=1$\n\n# Yechim\n\nIkkinchi\n`);
+  okZip.file("problems/b.md", `${fm}# Shart\n\nBad one\n\n# Yechim\n\n$\\frac{1}{$\n\n# Yechim\n\n![r](images/nope.png)\n`);
+  const solBundle = await parseBundle(await okZip.generateAsync({ type: "uint8array" }));
+  assert(solBundle.problems[0]!.solutionsMd.length === 2, "solutions not parsed");
+  const solReport = await validateBundle(solBundle, OWNER);
+  const bad = solReport.problems.find((p) => p.status !== "ok");
+  assert(bad && bad.errors.some((e) => e.includes("1-yechim")) && bad.errors.some((e) => e.includes("2-yechim")),
+    `solution errors: ${JSON.stringify(bad?.errors)}`);
+  assert(solReport.okCount === 1, `okCount=${solReport.okCount}`);
+
+  // Import only the valid one (no images, so R2 isn't touched).
+  const okOnly = { ...solBundle, problems: [solBundle.problems[0]!] };
+  const okReport = await validateBundle(okOnly, OWNER);
+  const res = await executeImport({ bundle: okOnly, validation: okReport, uploadedBy: OWNER });
+  assert(res.successCount === 1, `import failed: ${JSON.stringify(res.errorLog)}`);
+  const created = await db.query.problems.findFirst({ where: eq(problems.code, res.createdCodes[0]!) });
+  assert(created, "imported problem missing");
+  const sols = await db
+    .select({ bodyMd: problemSolutions.bodyMd })
+    .from(problemSolutions)
+    .where(eq(problemSolutions.problemId, created!.id))
+    .orderBy(asc(problemSolutions.position));
+  assert(sols.length === 2 && sols[0]!.bodyMd.startsWith("Birinchi") && sols[1]!.bodyMd === "Ikkinchi",
+    `stored solutions: ${JSON.stringify(sols)}`);
+  await deleteProblemTx(created!.id, OWNER);
+  console.log(`[9] # Yechim sections imported as solutions; bad ones reported`);
 
   console.log(`\nFailure-path smoke: PASSED`);
   process.exit(0);

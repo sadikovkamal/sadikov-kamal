@@ -96,9 +96,11 @@ relevant admin section) and re-upload.
 - Math: inline `$...$`, display `$$...$$`. KaTeX-supported commands
   only (https://katex.org/docs/supported).
 - Images: `![alt](images/filename.ext)`. Path must start with `images/`.
-- Solutions are NOT imported. The previous `# Yechim` convention was
-  removed in v2 — admins add solutions in the UI after import (or in a
-  future solution-specific flow).
+- Solutions (optional): each `# Yechim` heading after `# Shart` starts one
+  solution, kept in order (`# Yechim 2` etc. also work). The problem text
+  ends at the first `# Yechim`. Solutions follow the same math and image
+  rules as the body; errors are reported as `Yechim: …` (or `2-yechim: …`
+  when there are several). Headings inside fenced code blocks don't count.
 
 ---
 
