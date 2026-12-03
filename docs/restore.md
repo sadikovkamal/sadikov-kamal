@@ -15,6 +15,18 @@ Three layers, smallest scope first:
    snapshots are kept; older files are pruned by the same workflow.
 3. **Your local mirror** — pull from R2 to `D:\Backups\sadikov-kamal\` monthly
    (or any cadence you like).
+4. **Student photos (weekly)** — `.github/workflows/submissions-backup.yml`
+   copies the private `sadikov-kamal-submissions` bucket into
+   `r2://<R2_BACKUP_BUCKET_NAME>/submissions/` every Sunday 03:00 UTC with
+   `rclone copy` (adds/updates only, so a deleted photo stays in the
+   backup). It needs the private backup bucket plus one more R2 token —
+   **Object Read** on `sadikov-kamal-submissions` and **Object Read &
+   Write** on the backup bucket — stored as GitHub secrets
+   `R2_SUBMISSIONS_BACKUP_ACCESS_KEY_ID` / `R2_SUBMISSIONS_BACKUP_SECRET_ACCESS_KEY`
+   (plus `R2_ACCOUNT_ID`, `R2_BACKUP_BUCKET_NAME`). Without them the run
+   fails loudly instead of falling back to the public bucket. Restore:
+   `rclone copy r2:<backup>/submissions r2:sadikov-kamal-submissions`
+   (keys are unchanged, so `submission_images.storage_key` rows match).
 
 ## Backup security
 
