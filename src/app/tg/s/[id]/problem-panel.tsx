@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTelegram } from "../../telegram-provider";
+import { ImageViewer } from "@/components/image-viewer";
 import { TgMarkdown } from "../../tg-markdown";
 import { AttemptsLine, useStudentPost, type Attempts, type SubmissionRow } from "./test-panel";
 
@@ -33,8 +34,8 @@ async function compress(file: File): Promise<Blob> {
   }
 }
 
-/** A private submission photo: fetched with initData, shown as a blob URL. */
-function SubmissionImage({ id }: { id: string }) {
+/** A private submission photo: fetched with initData, shown as a blob URL (tap to zoom/rotate). */
+export function SubmissionImage({ id, thumbClass = "size-20" }: { id: string; thumbClass?: string }) {
   const { tgFetch } = useTelegram();
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
@@ -51,12 +52,7 @@ function SubmissionImage({ id }: { id: string }) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [id, tgFetch]);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element -- blob URL, not optimisable
-    <img src={src} alt="Yuborilgan yechim" className="size-20 rounded-lg object-cover" />
-  ) : (
-    <span className="block size-20 rounded-lg bg-muted" aria-hidden />
-  );
+  return <ImageViewer src={src} alt="Yuborilgan yechim" thumbClass={thumbClass} />;
 }
 
 const STATUS: Record<SubmissionRow["status"], string> = {

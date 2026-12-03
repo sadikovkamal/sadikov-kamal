@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   courses,
@@ -80,10 +81,8 @@ export function queueQuery(f: QueueFilters): string {
 }
 
 /** submissions → step → … → course, for queries that filter on the owner. */
-function fromSubmissions<T extends Record<string, unknown>>(fields: T) {
-  return db
-    .select(fields)
-    .from(submissions)
+function joinChain<T extends PgSelect>(q: T) {
+  return q
     .innerJoin(courseSteps, eq(courseSteps.id, submissions.stepId))
     .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
     .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
@@ -121,7 +120,7 @@ const queueOrder = [
 
 /** 7.1.1: problem submissions of the teacher's courses, ungraded first. */
 export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
-  return fromSubmissions({
+  return joinChain(db.select({
     id: submissions.id,
     status: submissions.status,
     score: submissions.score,
@@ -136,7 +135,7 @@ export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
     courseTitle: courses.title,
     studentId: submissions.studentId,
     studentName,
-  })
+  }).from(submissions).$dynamic())
     .where(queueWhere(ownerId, f))
     .orderBy(...queueOrder)
     .limit(limit);
@@ -144,7 +143,7 @@ export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
 
 /** Next waiting submission under the same filters ("Keyingisi"), or null. */
 export async function nextPendingId(ownerId: string, f: QueueFilters, afterId: string) {
-  const [row] = await fromSubmissions({ id: submissions.id })
+  const [row] = await joinChain(db.select({ id: submissions.id }).from(submissions).$dynamic())
     .where(
       and(
         queueWhere(ownerId, { ...f, status: "pending" }),
@@ -215,7 +214,7 @@ async function stepsOfCourse(ownerId: string, courseId: string, problemsOnly = f
 /** 7.1.2: one submission with the problem, its solutions, photos and the student's other attempts. */
 export async function getSubmissionForGrading(ownerId: string, submissionId: string) {
   if (!UUID.test(submissionId)) return null;
-  const [s] = await fromSubmissions({
+  const [s] = await joinChain(db.select({
     id: submissions.id,
     status: submissions.status,
     score: submissions.score,
@@ -234,7 +233,7 @@ export async function getSubmissionForGrading(ownerId: string, submissionId: str
     courseTitle: courses.title,
     studentId: submissions.studentId,
     studentName,
-  })
+  }).from(submissions).$dynamic())
     .where(
       and(
         eq(submissions.id, submissionId),
@@ -428,6 +427,7 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
       const due = s.dueAt?.getTime();
       return {
         stepId: s.id,
+        kind: s.kind,
         submissionId: latest?.id ?? null,
         status: latest?.status ?? null,
         score: mine.findLast((x) => x.status === "graded")?.score ?? null,

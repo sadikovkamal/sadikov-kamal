@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTelegram } from "./telegram-provider";
 import { LoadScreen, useTgJson } from "./tg-load";
 
@@ -53,7 +54,12 @@ export function TeacherStudents() {
   const input = "w-full rounded-lg border bg-card px-3 py-2";
   return (
     <main className="mx-auto max-w-md space-y-5 p-4">
-      <h1 className="text-lg font-semibold">O&apos;quvchilar ({students.length})</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-semibold">O&apos;quvchilar ({students.length})</h1>
+        <Link href="/tg/t" className="text-sm text-accent-brand">
+          Topshiriqlar
+        </Link>
+      </div>
 
       <form onSubmit={onAdd} className="space-y-2 rounded-xl bg-card p-3">
         <input

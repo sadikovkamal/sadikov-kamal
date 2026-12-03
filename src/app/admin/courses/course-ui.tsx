@@ -266,6 +266,7 @@ export function CourseTabs({ courseId }: { courseId: string }) {
     { href: base, label: "Tuzilma" },
     { href: `${base}/settings`, label: "Sozlamalar" },
     { href: `${base}/students`, label: "O'quvchilar" },
+    { href: `${base}/gradebook`, label: "Jurnal" },
     { href: `${base}/preview`, label: "O'quvchi ko'zi bilan" },
   ];
   return (

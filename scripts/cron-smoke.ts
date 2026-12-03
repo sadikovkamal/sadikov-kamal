@@ -15,6 +15,8 @@ const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 const ROUTES = [
   "/api/cron/cleanup-sessions",
   "/api/cron/cleanup-login-attempts",
+  "/api/cron/due-reminders",
+  "/api/cron/teacher-digest",
 ];
 
 function assert(cond: unknown, msg: string): asserts cond {

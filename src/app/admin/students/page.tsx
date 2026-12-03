@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { inviteUrl, listActiveInvites, listStudents } from "@/lib/students/queries";
 import { formatDate } from "@/lib/utils";
@@ -73,7 +74,11 @@ export default async function StudentsPage() {
               )}
               {students.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-3 py-2 font-medium">{s.fullName}</td>
+                  <td className="px-3 py-2 font-medium">
+                    <Link href={`/admin/students/${s.id}`} className="hover:underline">
+                      {s.fullName}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2 text-xs">
                     <span className="font-mono tabular-nums">{s.telegramId}</span>
                     {s.tgUsername && (
