@@ -270,7 +270,7 @@ export function CourseTabs({ courseId }: { courseId: string }) {
     { href: `${base}/preview`, label: "O'quvchi ko'zi bilan" },
   ];
   return (
-    <nav aria-label="Kurs bo'limlari" className="flex gap-1 overflow-x-auto border-b text-sm">
+    <nav aria-label="Kurs bo'limlari" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b text-sm">
       {tabs.map((t) => {
         const active = pathname === t.href;
         return (
