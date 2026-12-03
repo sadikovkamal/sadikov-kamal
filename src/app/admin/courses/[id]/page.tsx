@@ -141,7 +141,12 @@ export default async function CourseEditorPage({
         </ul>
       </aside>
 
-      <section className="min-w-0 rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4">
+      {/* Keyed by selection: the forms seed their state from props, so a
+          sidebar jump must remount them or they keep the previous node. */}
+      <section
+        key={sel ? `${sel.level}:${sel.id}` : "course"}
+        className="min-w-0 rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4"
+      >
         {readOnly ? (
           <p className="text-sm text-muted-foreground">
             Ko&apos;rish rejimi: kurs mazmunini &quot;O&apos;quvchi ko&apos;zi bilan&quot;
