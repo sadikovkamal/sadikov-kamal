@@ -97,9 +97,10 @@ openssl rand -hex 32   # CRON_SECRET
 
    | Key | Why |
    |---|---|
-   | `DATABASE_URL` | Migrations run in the deploy step (`run-migrate` fails hard without it) |
+   | `DATABASE_URL` | Neon **direct** (non-pooler) URL — migrations run in the deploy step (`run-migrate` fails hard without it; the pooler drops the long migration transaction) |
    | `R2_PUBLIC_URL` | `next.config.ts` reads it at build for `next/image` `remotePatterns` and CSP `img-src` |
    | `NODE_VERSION` | `22` |
+   | `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | Any dummy URL, e.g. `postgresql://local:local@localhost:5432/local` — `opennextjs-cloudflare deploy` refuses to start without it once Hyperdrive is bound |
 
 4. **Runtime secrets** — Worker → Settings → **Variables and Secrets**, or:
 

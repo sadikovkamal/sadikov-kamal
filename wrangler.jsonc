@@ -23,6 +23,11 @@
   "triggers": {
     "crons": ["0 3 * * *", "0 5 * * *", "0 * * * *", "0 14 * * *"]
   },
+  // Production domains (DNS + SSL are managed by Cloudflare).
+  "routes": [
+    { "pattern": "sadikov-kamal.uz", "custom_domain": true },
+    { "pattern": "www.sadikov-kamal.uz", "custom_domain": true }
+  ],
   "observability": {
     "enabled": true
   },
