@@ -19,6 +19,12 @@ const STEP_CHAIN = sql.raw(`course_steps s
   JOIN courses c ON c.id = ch.course_id`);
 
 /**
+ * A timestamp parameter for raw `sql`: postgres-js can't bind a JS Date
+ * there (it throws ERR_INVALID_ARG_TYPE), so send ISO text and cast.
+ */
+const ts = (d: Date) => sql`${d.toISOString()}::timestamptz`;
+
+/**
  * "Yangi yechim keldi" to the course's teacher right after a problem
  * submission — unless they opted into the daily digest. The lookup and
  * the send both run in the background (never hold the student's request).
@@ -59,6 +65,7 @@ export async function notifyNewSubmission(submissionId: string): Promise<void> {
  * retried; move to a queue with retries if delivery matters more.
  */
 export async function sendDueReminders(now = new Date()): Promise<number> {
+  const at = ts(now);
   const rows = (await db.execute(sql`
     WITH due AS (
       SELECT s.id AS step_id, e.student_id, s.due_at, s.kind, stu.telegram_id,
@@ -68,7 +75,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
       JOIN course_enrollments e ON e.course_id = c.id AND e.removed_at IS NULL
       JOIN students stu ON stu.id = e.student_id
       WHERE s.kind IN ('test', 'problem') AND s.hidden_at IS NULL
-        AND s.due_at > ${now} AND s.due_at <= ${now}::timestamptz + interval '24 hours'
+        AND s.due_at > ${at} AND s.due_at <= ${at} + interval '24 hours'
         AND c.status = 'published' AND u.disabled_at IS NULL AND stu.bot_blocked_at IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM submissions x
@@ -106,11 +113,12 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
  * their mark.
  */
 export async function sendTeacherDigests(now = new Date()): Promise<number> {
+  const at = ts(now);
   const rows = (await db.execute(sql`
-    UPDATE users u SET last_digest_at = ${now}
+    UPDATE users u SET last_digest_at = ${at}
     FROM (
       SELECT o.id,
-        count(*) FILTER (WHERE sub.created_at > coalesce(o.last_digest_at, ${now}::timestamptz - interval '24 hours'))::int AS fresh,
+        count(*) FILTER (WHERE sub.created_at > coalesce(o.last_digest_at, ${at} - interval '24 hours'))::int AS fresh,
         count(*) FILTER (WHERE sub.status = 'submitted')::int AS pending
       FROM users o
       JOIN courses c ON c.owner_id = o.id
@@ -120,7 +128,7 @@ export async function sendTeacherDigests(now = new Date()): Promise<number> {
       JOIN course_steps s ON s.point_id = p.id
       JOIN submissions sub ON sub.step_id = s.id AND sub.kind = 'problem'
       WHERE o.notify_digest AND o.telegram_id IS NOT NULL AND o.disabled_at IS NULL
-        AND sub.created_at <= ${now}
+        AND sub.created_at <= ${at}
       GROUP BY o.id
     ) d
     WHERE u.id = d.id AND d.fresh > 0
@@ -143,8 +151,9 @@ export async function getNotifyDigest(userId: string): Promise<boolean> {
 
 export async function setNotifyDigest(userId: string, on: boolean): Promise<void> {
   // Start the digest window now, so switching on doesn't replay old submissions.
+  // The DB clock, like submissions.created_at: the app's clock may be skewed.
   await db
     .update(users)
-    .set({ notifyDigest: on, lastDigestAt: on ? new Date() : null, updatedAt: new Date() })
+    .set({ notifyDigest: on, lastDigestAt: on ? sql`now()` : null, updatedAt: new Date() })
     .where(eq(users.id, userId));
 }
