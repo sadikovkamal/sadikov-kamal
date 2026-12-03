@@ -112,31 +112,46 @@ async function writeChildren(
  */
 export async function createTestTx(raw: TestInputRaw, ownerId: string) {
   const input = parseTestInput(raw);
-  return db.transaction(async (tx) => {
-    await assertOwnLeaves(tx, ownerId, {
-      topicIds: input.topicIds,
-      ageCategoryIds: input.ageCategoryIds,
-    });
-    const [maxRow] = await tx
-      .select({ maxCode: sql<string | null>`max(${testQuestions.code})` })
-      .from(testQuestions);
-    const seq = maxRow?.maxCode ? Number(maxRow.maxCode.slice(1)) : 0;
-    const code = `T${String(seq + 1).padStart(7, "0")}`;
+  return db.transaction((tx) => insertTest(tx, input, ownerId));
+}
 
-    const [created] = await tx
-      .insert(testQuestions)
-      .values({
-        code,
-        ownerId,
-        kind: input.kind,
-        bodyMd: input.bodyMd,
-        explanationMd: input.explanationMd,
-      })
-      .returning({ id: testQuestions.id });
-    if (!created) throw new Error("Test insert returned no rows");
-    await writeChildren(tx, created.id, input);
-    return { id: created.id, code };
+/**
+ * All-or-nothing bulk create (XLSX import, roadmap 3.2.5): every input is
+ * validated first, then all rows go in one transaction. Codes in order.
+ */
+export async function bulkCreateTestsTx(raws: TestInputRaw[], ownerId: string): Promise<string[]> {
+  const inputs = raws.map((raw) => parseTestInput(raw));
+  return db.transaction(async (tx) => {
+    const codes: string[] = [];
+    for (const input of inputs) codes.push((await insertTest(tx, input, ownerId)).code);
+    return codes;
   });
+}
+
+async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, ownerId: string) {
+  await assertOwnLeaves(tx, ownerId, {
+    topicIds: input.topicIds,
+    ageCategoryIds: input.ageCategoryIds,
+  });
+  const [maxRow] = await tx
+    .select({ maxCode: sql<string | null>`max(${testQuestions.code})` })
+    .from(testQuestions);
+  const seq = maxRow?.maxCode ? Number(maxRow.maxCode.slice(1)) : 0;
+  const code = `T${String(seq + 1).padStart(7, "0")}`;
+
+  const [created] = await tx
+    .insert(testQuestions)
+    .values({
+      code,
+      ownerId,
+      kind: input.kind,
+      bodyMd: input.bodyMd,
+      explanationMd: input.explanationMd,
+    })
+    .returning({ id: testQuestions.id });
+  if (!created) throw new Error("Test insert returned no rows");
+  await writeChildren(tx, created.id, input);
+  return { id: created.id, code };
 }
 
 export async function updateTestTx(

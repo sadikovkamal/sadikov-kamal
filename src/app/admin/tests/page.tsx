@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "../_components/page-header";
 import { loadTestTaxonomy } from "./_taxonomy";
+import { TestImportButton } from "./test-import-button";
 
 export const metadata: Metadata = {
   title: "Testlar — Admin",
@@ -22,7 +23,7 @@ export default async function TestsListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { ownerId } = await getOwnerScope();
+  const { ownerId, readOnly } = await getOwnerScope();
   const sp = await searchParams;
   const one = (k: string) => {
     const v = sp[k];
@@ -59,16 +60,19 @@ export default async function TestsListPage({
         title="Testlar"
         subtitle={`Jami ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}
         actions={
-          <Button
-            size="sm"
-            nativeButton={false}
-            render={
-              <Link href="/admin/tests/new">
-                <Plus data-icon="inline-start" />
-                Yangi test
-              </Link>
-            }
-          />
+          <div className="flex gap-2">
+            {!readOnly && <TestImportButton />}
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={
+                <Link href="/admin/tests/new">
+                  <Plus data-icon="inline-start" />
+                  Yangi test
+                </Link>
+              }
+            />
+          </div>
         }
       />
 
