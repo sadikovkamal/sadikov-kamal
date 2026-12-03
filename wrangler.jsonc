@@ -25,9 +25,8 @@
   },
   "observability": {
     "enabled": true
-  }
-  // Recommended: pooled, low-latency Postgres. Create once with
-  //   npx wrangler hyperdrive create sadikov-kamal-db --connection-string="<Neon DIRECT url>" --caching-disabled
-  // then uncomment (src/db/index.ts picks it up automatically):
-  // ,"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<hyperdrive-id>" }]
+  },
+  // Pooled, low-latency Postgres in front of Neon (direct, non-pooler URL),
+  // caching disabled. src/db/index.ts picks it up automatically.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "8441f5e9804f469fb6445cb07aec9585" }]
 }
