@@ -39,7 +39,7 @@ export function hasRole(user: User, role: Role): boolean {
 /** Where a logged-in user lands when a page isn't theirs. */
 export function homePathFor(user: User): string {
   if (user.isTeacher) return "/admin";
-  if (user.isAdmin) return "/admin/teachers";
+  if (user.isAdmin) return "/admin/platform";
   return "/";
 }
 

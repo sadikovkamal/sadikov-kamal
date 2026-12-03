@@ -10,7 +10,7 @@ import "../src/db/load-env";
 import bcrypt from "bcryptjs";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
-import { ageCategories, courses, students, users } from "../src/db/schema";
+import { ageCategories, auditLog, courses, students, users } from "../src/db/schema";
 import { listTeachers } from "../src/lib/teachers/queries";
 import { createCourse } from "../src/lib/courses/mutations";
 import { addStudent } from "../src/lib/students/mutations";
@@ -95,6 +95,7 @@ async function main() {
   } finally {
     await db.delete(students).where(eq(students.telegramId, tag + 1));
     if (ids.length) {
+      await db.delete(auditLog).where(inArray(auditLog.targetId, ids));
       await db.delete(courses).where(inArray(courses.ownerId, ids));
       await db.delete(ageCategories).where(inArray(ageCategories.ownerId, ids));
       await db.delete(users).where(inArray(users.id, ids));

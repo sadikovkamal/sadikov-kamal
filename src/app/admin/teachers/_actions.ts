@@ -57,13 +57,13 @@ function friendly(e: unknown, fallback: string): string {
 }
 
 export async function createTeacherAction(raw: unknown): Promise<LinkActionResult> {
-  await requireAdminWrite();
+  const admin = await requireAdminWrite();
   const parsed = teacherSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
   }
   try {
-    const { token } = await createTeacher(parsed.data);
+    const { token } = await createTeacher(parsed.data, admin.id);
     await sendLinkViaBot(parsed.data.telegramId, linkPath(token));
     revalidatePath("/admin/teachers");
     return { success: true, path: linkPath(token) };
@@ -110,7 +110,7 @@ export async function setTeacherDisabledAction(
   if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
   if (id === admin.id) return { error: "O'zingizni bloklay olmaysiz" };
   try {
-    await setTeacherDisabled(id, disabled);
+    await setTeacherDisabled(id, disabled, admin.id);
   } catch (e) {
     return { error: friendly(e, "Holatni o'zgartirib bo'lmadi") };
   }

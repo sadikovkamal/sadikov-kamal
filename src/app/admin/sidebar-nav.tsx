@@ -15,6 +15,8 @@ import {
   Contact,
   Layers,
   ClipboardCheck,
+  Activity,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -75,7 +77,9 @@ const SECTIONS: NavSection[] = [
     role: "admin",
     label: "Boshqaruv",
     items: [
+      { href: "/admin/platform", label: "Platforma", icon: Activity },
       { href: "/admin/teachers", label: "O'qituvchilar", icon: Users, prefix: true },
+      { href: "/admin/audit", label: "Audit jurnali", icon: ScrollText },
     ],
   },
 ];

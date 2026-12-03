@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { audit } from "@/lib/audit";
 import {
   courses,
   courseEnrollments,
@@ -130,12 +131,28 @@ export async function updateCourse(
   courseId: string,
   input: Partial<CourseSettings> & { status?: Course["status"] }
 ): Promise<void> {
-  const rows = await db
-    .update(courses)
-    .set({ ...input, updatedAt: new Date() })
-    .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
-    .returning({ id: courses.id });
-  if (rows.length === 0) throw new CourseRuleError("Kurs topilmadi");
+  await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ status: courses.status, title: courses.title })
+      .from(courses)
+      .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
+      .for("update");
+    if (!before) throw new CourseRuleError("Kurs topilmadi");
+    await tx
+      .update(courses)
+      .set({ ...input, updatedAt: new Date() })
+      .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
+    // Roadmap 8.1.3: status changes (archive above all) go to the audit log.
+    if (input.status && input.status !== before.status) {
+      await audit(tx, {
+        actorId: ownerId,
+        action: input.status === "archived" ? "course.archive" : "course.status",
+        targetType: "course",
+        targetId: courseId,
+        details: { title: input.title ?? before.title, from: before.status, to: input.status },
+      });
+    }
+  });
 }
 
 // ---- tree nodes ------------------------------------------------------------

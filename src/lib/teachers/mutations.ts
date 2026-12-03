@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sessions, users } from "@/db/schema";
+import { audit } from "@/lib/audit";
 import { defaultAgeCategories } from "@/lib/taxonomy/age-category-codes";
 import { createPasswordToken, unusablePasswordHash } from "./password-tokens";
 
@@ -38,7 +39,8 @@ function conflict(e: unknown): never {
  * problem bank and the rest of the taxonomy start empty.
  */
 export async function createTeacher(
-  input: TeacherInput
+  input: TeacherInput,
+  actorId: string | null = null
 ): Promise<{ id: string; token: string }> {
   const passwordHash = await unusablePasswordHash();
   let id: string;
@@ -55,6 +57,13 @@ export async function createTeacher(
         })
         .returning({ id: users.id });
       await tx.insert(ageCategories).values(defaultAgeCategories(u!.id));
+      await audit(tx, {
+        actorId,
+        action: "teacher.create",
+        targetType: "user",
+        targetId: u!.id,
+        details: { fullName: input.fullName, email: input.email.toLowerCase() },
+      });
       return u!.id;
     });
   } catch (e) {
@@ -83,14 +92,25 @@ export async function updateTeacher(id: string, input: TeacherInput): Promise<vo
 }
 
 /** Block (and log out everywhere) or unblock. Data is never deleted. */
-export async function setTeacherDisabled(id: string, disabled: boolean): Promise<void> {
+export async function setTeacherDisabled(
+  id: string,
+  disabled: boolean,
+  actorId: string | null = null
+): Promise<void> {
   await db.transaction(async (tx) => {
     const rows = await tx
       .update(users)
       .set({ disabledAt: disabled ? new Date() : null, updatedAt: new Date() })
       .where(and(eq(users.id, id), eq(users.isTeacher, true)))
-      .returning({ id: users.id });
+      .returning({ id: users.id, fullName: users.fullName });
     if (rows.length === 0) throw new Error("O'qituvchi topilmadi");
+    await audit(tx, {
+      actorId,
+      action: disabled ? "teacher.block" : "teacher.unblock",
+      targetType: "user",
+      targetId: id,
+      details: { fullName: rows[0]!.fullName },
+    });
     if (disabled) await tx.delete(sessions).where(eq(sessions.userId, id));
   });
 }

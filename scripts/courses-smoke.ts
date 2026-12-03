@@ -19,6 +19,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../src/db";
 import {
   ageCategories,
+  auditLog,
   courseEnrollments,
   courses,
   courseSteps,
@@ -384,6 +385,7 @@ async function main() {
     console.log("[10] copy course: tree + settings, no students/deadlines/hidden steps");
   } finally {
     if (teacherIds.length) {
+      await db.delete(auditLog).where(inArray(auditLog.actorId, teacherIds));
       await db.delete(courses).where(inArray(courses.ownerId, teacherIds));
       await db.delete(problems).where(inArray(problems.createdBy, teacherIds));
       await db.delete(testQuestions).where(inArray(testQuestions.ownerId, teacherIds));

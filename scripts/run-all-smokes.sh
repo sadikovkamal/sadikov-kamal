@@ -71,6 +71,7 @@ SERVER_ONLY=(
   "courses-smoke.ts"
   "student-app-smoke.ts"
   "grading-smoke.ts"
+  "admin-smoke.ts"
   "print-smoke.ts"
   "print-omml-coverage.ts"
 )

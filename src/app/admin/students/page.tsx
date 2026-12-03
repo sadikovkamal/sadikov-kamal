@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function StudentsPage() {
-  const { ownerId } = await getOwnerScope();
+  const { ownerId, readOnly } = await getOwnerScope();
   const [students, invites] = await Promise.all([
     listStudents(ownerId),
     listActiveInvites(ownerId),
@@ -31,10 +31,12 @@ export default async function StudentsPage() {
         title="O'quvchilar"
         subtitle="O'quvchilar Telegram Mini App orqali o'qiydi. Ism-familiyani siz kiritasiz."
         actions={
-          <>
-            {canInvite && <CreateInviteButton />}
-            <AddStudentButton />
-          </>
+          !readOnly && (
+            <>
+              {canInvite && <CreateInviteButton />}
+              <AddStudentButton />
+            </>
+          )
         }
       />
 
@@ -100,7 +102,7 @@ export default async function StudentsPage() {
                     {formatDate(s.createdAt)}
                   </td>
                   <td className="px-3 py-1.5">
-                    <StudentRowActions student={{ id: s.id, fullName: s.fullName }} />
+                    {!readOnly && <StudentRowActions student={{ id: s.id, fullName: s.fullName }} />}
                   </td>
                 </tr>
               ))}
@@ -127,7 +129,7 @@ export default async function StudentsPage() {
                 <span className="text-muted-foreground">
                   {formatDate(inv.expiresAt)} gacha · {inv.useCount}/{inv.maxUses} marta
                 </span>
-                <InviteRowActions id={inv.id} url={inviteUrl(inv.token)!} />
+                {!readOnly && <InviteRowActions id={inv.id} url={inviteUrl(inv.token)!} />}
               </li>
             ))}
           </ul>
