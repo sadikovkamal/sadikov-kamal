@@ -116,9 +116,14 @@ export async function listTests(
   pageSize: number
 ): Promise<{ rows: TestListRow[]; total: number }> {
   const conds: SQL[] = [eq(testQuestions.ownerId, ownerId)];
-  if (filters.search?.trim()) {
+  const search = filters.search?.trim();
+  if (search) {
+    // "T0000012" (or its prefix "T00000") finds the test by code; anything
+    // else is full-text search over the question.
     conds.push(
-      sql`to_tsvector('simple', ${testQuestions.bodyMd}) @@ websearch_to_tsquery('simple', ${filters.search})`
+      /^t\d+$/i.test(search)
+        ? sql`${testQuestions.code} LIKE ${`${search.toUpperCase()}%`}`
+        : sql`to_tsvector('simple', ${testQuestions.bodyMd}) @@ websearch_to_tsquery('simple', ${search})`
     );
   }
   if (filters.kind) conds.push(eq(testQuestions.kind, filters.kind));

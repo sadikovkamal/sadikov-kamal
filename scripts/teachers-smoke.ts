@@ -10,7 +10,10 @@ import "../src/db/load-env";
 import bcrypt from "bcryptjs";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
-import { ageCategories, users } from "../src/db/schema";
+import { ageCategories, courses, students, users } from "../src/db/schema";
+import { listTeachers } from "../src/lib/teachers/queries";
+import { createCourse } from "../src/lib/courses/mutations";
+import { addStudent } from "../src/lib/students/mutations";
 import {
   createTeacher,
   setTeacherDisabled,
@@ -82,8 +85,17 @@ async function main() {
     await setTeacherDisabled(a.id, false);
     assert(await consumePasswordToken(blocked, "Smoke-password-4"), "unblocked: link still usable");
     console.log("[4] blocked accounts can't use links");
+
+    await createCourse(a.id, "Smoke kurs 1");
+    await createCourse(a.id, "Smoke kurs 2");
+    await addStudent(a.id, { telegramId: tag + 1, fullName: "Smoke o'quvchi" });
+    const row = (await listTeachers()).find((t) => t.id === a.id);
+    assert(row?.courseCount === 2 && row.studentCount === 1 && row.problemCount === 0, `counts ${JSON.stringify(row)}`);
+    console.log("[5] teacher list counts courses and students");
   } finally {
+    await db.delete(students).where(eq(students.telegramId, tag + 1));
     if (ids.length) {
+      await db.delete(courses).where(inArray(courses.ownerId, ids));
       await db.delete(ageCategories).where(inArray(ageCategories.ownerId, ids));
       await db.delete(users).where(inArray(users.id, ids));
     }

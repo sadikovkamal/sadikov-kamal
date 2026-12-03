@@ -168,6 +168,8 @@ async function main() {
     assert((await list({ ageCategoryCodes: [a.ageCode] })) === closed.code, "age filter");
     assert((await list({ topicCodes: ["T999999"] })) === "", "unknown topic matches nothing");
     assert((await list({ search: "Poytaxt" })) === open.code, "FTS search");
+    assert((await list({ search: open.code.toLowerCase() })) === open.code, "search by T-code");
+    assert((await list({ search: "T9999999" })) === "", "unknown T-code matches nothing");
     console.log("[5] list filters (kind/topic/age/search)");
 
     // 6. Try-it == checkAnswer on the stored question.

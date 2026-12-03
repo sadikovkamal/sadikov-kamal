@@ -59,8 +59,12 @@ export default async function TeachersPage() {
                   <td className="px-3 py-2 text-right tabular-nums">
                     {formatCount(t.problemCount)}
                   </td>
-                  <td className="px-3 py-2 text-right text-muted-foreground">—</td>
-                  <td className="px-3 py-2 text-right text-muted-foreground">—</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {formatCount(t.courseCount)}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {formatCount(t.studentCount)}
+                  </td>
                   <td className="px-3 py-2 text-xs">
                     {t.disabledAt ? (
                       <span className="text-destructive">Bloklangan</span>
