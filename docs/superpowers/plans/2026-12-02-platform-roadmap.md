@@ -1,6 +1,8 @@
 # Platforma yo'l xaritasi: yechimlar, testlar, Telegram kurs platformasi
 
-> Holat: **tasdiqlash kutilmoqda** · Sana: 2026-12-02 · Tahrir: 2
+> Holat: **Phase 1–9 kodi tayyor** (2026-12-03). Qolganlari foydalanuvchi
+> akkauntlari kerak bo'lgan qadamlar: Phase 0 (deploy, cutover, backup bucket),
+> 4.1.1 (BotFather) va 9.2.3 (pilot). Sana: 2026-12-02 · Tahrir: 3
 > Tuzilma: **Phase → Stage → Point**. Har bir Stage oxirida "Tayyor mezoni"
 > bor. U bajarilmaguncha keyingi Stage boshlanmaydi.
 > Hajm belgilari: **S** (≤ 2 kun), **M** (3–5 kun), **L** (1–2 hafta).
@@ -185,56 +187,56 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 1 — Rollar va o'qituvchi bo'yicha ajratish (multi-tenant asos) · L
 
 ### Stage 1.1 — Rollar modeli
-- [ ] **1.1.1** Migratsiya: `users`ga `is_admin`, `is_teacher`, `telegram_id`
+- [x] **1.1.1** Migratsiya: `users`ga `is_admin`, `is_teacher`, `telegram_id`
   va `disabled_at` qo'shish. `role` qiymatini `is_admin=true`ga ko'chirish.
   Mavjud hisobga `is_teacher=true` berish.
-- [ ] **1.1.2** `requireAdmin()` funksiyasini `requireRole('admin')` va
+- [x] **1.1.2** `requireAdmin()` funksiyasini `requireRole('admin')` va
   `requireRole('teacher')` bilan almashtirish. Barcha server action, route
   handler va sahifalarni ko'rib chiqish. `disabled_at` bo'lsa, foydalanuvchi
   tizimdan chiqariladi. `seed.ts` ham yangilanadi.
-- [ ] **1.1.3** Ikkinchi migratsiya: `role` enum ustunini o'chirish (1.1.2
+- [x] **1.1.3** Ikkinchi migratsiya: `role` enum ustunini o'chirish (1.1.2
   deploy qilinib, barqaror ishlagandan keyin).
-- [ ] **1.1.4** Sidebar: admin bo'limi (O'qituvchilar) va o'qituvchi bo'limi
+- [x] **1.1.4** Sidebar: admin bo'limi (O'qituvchilar) va o'qituvchi bo'limi
   (Masalalar, Testlar, Kurslar, O'quvchilar). Bitta hisobda ikkalasi ham
   ko'rinadi.
 - **Tayyor mezoni:** `auth-smoke` yangi rollar bilan o'tadi. Admin bo'lmagan
   o'qituvchi `/admin/teachers`ga kira olmaydi. Bloklangan hisob kira olmaydi.
 
 ### Stage 1.2 — Ma'lumotlarni egasi bo'yicha ajratish
-- [ ] **1.2.1** Migratsiya:
+- [x] **1.2.1** Migratsiya:
   - `problems.created_by` masala egasi sifatida ishlatiladi va `NOT NULL`
     bo'ladi (nomi o'zgarmaydi);
   - taksonomiya jadvallariga `owner_id NOT NULL` qo'shiladi;
   - mavjud barcha qatorlar mavjud hisobga yoziladi.
-- [ ] **1.2.2** Taksonomiyada `unique(code)` → `unique(owner_id, code)`. Kod
+- [x] **1.2.2** Taksonomiyada `unique(code)` → `unique(owner_id, code)`. Kod
   generatorlari (`next*Code`) egasi bo'yicha raqamlaydi. Masala kodi (`P…`)
   global bo'lib qoladi.
-- [ ] **1.2.3** Markaziy `scopeToTeacher` helper yozish. `lib/problems/*` va
+- [x] **1.2.3** Markaziy `scopeToTeacher` helper yozish. `lib/problems/*` va
   `lib/taxonomy/*`dagi barcha query va mutation'larni shu helper orqali
   o'tkazish.
-- [ ] **1.2.4** URL'dagi kodlar (`/admin/topics/[code]`) endi egasi
+- [x] **1.2.4** URL'dagi kodlar (`/admin/topics/[code]`) endi egasi
   kontekstida qidiriladi. Begona o'qituvchining kodiga murojaat 404 qaytaradi.
-- [ ] **1.2.5** Import (ZIP, XLSX), Word eksport va dashboard statistikasi faqat
+- [x] **1.2.5** Import (ZIP, XLSX), Word eksport va dashboard statistikasi faqat
   o'qituvchining o'z ma'lumotlari bilan ishlaydi.
-- [ ] **1.2.6** Smoke test: ikki o'qituvchi bir-birining masala, mavzu va
+- [x] **1.2.6** Smoke test: ikki o'qituvchi bir-birining masala, mavzu va
   rasmlarini o'qiy olmaydi va o'zgartira olmaydi.
 - **Tayyor mezoni:** ajratish testi yashil. Mavjud 5094 masala va taksonomiya
   o'zgarishsiz ko'rinadi.
 
 ### Stage 1.3 — Admin: o'qituvchilarni boshqarish
-- [ ] **1.3.1** `/admin/teachers` ro'yxati: ism, email, Telegram ID,
+- [x] **1.3.1** `/admin/teachers` ro'yxati: ism, email, Telegram ID,
   masalalar, kurslar va o'quvchilar soni.
-- [ ] **1.3.2** O'qituvchi qo'shish (ism, email, Telegram ID):
+- [x] **1.3.2** O'qituvchi qo'shish (ism, email, Telegram ID):
   - tizim `password_tokens` jadvaliga 48 soatlik bir martalik havola yaratadi;
   - admin havolani nusxalab o'qituvchiga yuboradi;
   - Phase 4'dan keyin havolani bot o'zi yuboradi;
   - parol hech qachon ochiq ko'rinishda yuborilmaydi.
-- [ ] **1.3.3** "Parolni tiklash" ham xuddi shu havola mexanizmi bilan
+- [x] **1.3.3** "Parolni tiklash" ham xuddi shu havola mexanizmi bilan
   ishlaydi.
-- [ ] **1.3.4** O'qituvchini tahrirlash, bloklash (`disabled_at` qo'yiladi va
+- [x] **1.3.4** O'qituvchini tahrirlash, bloklash (`disabled_at` qo'yiladi va
   sessiyalari o'chiriladi) va qayta faollashtirish. O'chirish yo'q:
   ma'lumotlar saqlanadi.
-- [ ] **1.3.5** Admin ko'rish rejimi: istalgan o'qituvchining ma'lumotlarini
+- [x] **1.3.5** Admin ko'rish rejimi: istalgan o'qituvchining ma'lumotlarini
   faqat o'qish uchun ochish. Yozish amallari server tomonda bloklanadi.
 - **Tayyor mezoni:** admin yangi o'qituvchi qo'shadi, o'qituvchi havola orqali
   parol o'rnatadi, kiradi va bo'sh bankni ko'radi.
@@ -244,25 +246,25 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 2 — Masala yechimlari · M
 
 ### Stage 2.1 — Ma'lumotlar va server
-- [ ] **2.1.1** Migratsiya: `problem_solutions` va `solution_images`.
-- [ ] **2.1.2** Mutation'lar: yechim qo'shish, tahrirlash, o'chirish va tartibini
+- [x] **2.1.1** Migratsiya: `problem_solutions` va `solution_images`.
+- [x] **2.1.2** Mutation'lar: yechim qo'shish, tahrirlash, o'chirish va tartibini
   o'zgartirish. Rasmlar masala bilan bir xil prefiksda
   (`problems/<problem_id>/…`) saqlanadi. Shu bilan joriy kalit va prefiks
   validatsiyasi o'zgarishsiz ishlayveradi.
-- [ ] **2.1.3** Masala o'chirilganda yechimlar va ularning rasmlari ham
+- [x] **2.1.3** Masala o'chirilganda yechimlar va ularning rasmlari ham
   tozalanadi (`cleanupOrphans`).
 
 ### Stage 2.2 — Interfeys
-- [ ] **2.2.1** Masala sahifasida "Yechimlar" bo'limi: yechimlar kartochkalar
+- [x] **2.2.1** Masala sahifasida "Yechimlar" bo'limi: yechimlar kartochkalar
   ko'rinishida, "Yechim qo'shish" tugmasi bilan.
-- [ ] **2.2.2** Yechim tahrirlash oynasi shartdagi `ProblemBodyEditor`ni
+- [x] **2.2.2** Yechim tahrirlash oynasi shartdagi `ProblemBodyEditor`ni
   qayta ishlatadi: formulalar paneli, MathLive, "Manba" rejimi va rasm.
-- [ ] **2.2.3** Ro'yxatda yechimi bor masalalar belgilanadi. "Yechimi bor/yo'q"
+- [x] **2.2.3** Ro'yxatda yechimi bor masalalar belgilanadi. "Yechimi bor/yo'q"
   filtri qo'shiladi.
-- [ ] **2.2.4** Word eksport sozlamasiga "Yechimlarni qo'shish" opsiyasi
+- [x] **2.2.4** Word eksport sozlamasiga "Yechimlarni qo'shish" opsiyasi
   qo'shiladi: masala ostida yoki hujjat oxirida.
-- [ ] **2.2.5** (Ixtiyoriy) ZIP import formatida `## Yechim` bo'limi.
-  `docs/format-spec.md` yangilanadi.
+- [x] **2.2.5** (Ixtiyoriy) ZIP import formatida `## Yechim` bo'limi.
+  `docs/format-spec.md` yangilanadi. _(`# Yechim` sarlavhasi bilan.)_
 - **Tayyor mezoni:** 3 yechimli masala yaratiladi, tartibi o'zgartiriladi, Word
   eksportda formulalar va rasmlar to'g'ri chiqadi.
 
@@ -271,32 +273,32 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 3 — Test savollari (ochiq va yopiq) · M
 
 ### Stage 3.1 — Ma'lumotlar va avtomatik tekshirish
-- [ ] **3.1.1** Migratsiya: `test_questions`, `test_options`,
+- [x] **3.1.1** Migratsiya: `test_questions`, `test_options`,
   `test_open_answers` va taksonomiya bog'lovchi jadvallari. "Aynan bitta
   to'g'ri variant" qoidasi bazada partial unique index bilan kafolatlanadi.
-- [ ] **3.1.2** `checkAnswer(question, answer)` sof funksiyasi:
+- [x] **3.1.2** `checkAnswer(question, answer)` sof funksiyasi:
   - yopiq test: tanlangan variant `is_correct` bo'lsa to'g'ri;
   - ochiq, `text` rejimi: bosh va oxiridagi bo'shliqlar olib tashlanadi,
     ichki bo'shliqlar birlashtiriladi, katta-kichik harf farqlanmaydi;
   - ochiq, `number` rejimi: `1/2 = 0.5 = 0,5`, `tolerance` hisobga olinadi;
   - bir nechta qabul qilinadigan javob ruxsat etiladi.
-- [ ] **3.1.3** `checkAnswer` uchun unit-smoke: 30+ chegaraviy holat (vergul va
+- [x] **3.1.3** `checkAnswer` uchun unit-smoke: 30+ chegaraviy holat (vergul va
   nuqta, kasr, manfiy son, bo'sh javob, faqat bo'shliqdan iborat javob).
-- [ ] **3.1.4** Validatsiya: yopiq testda 2–8 variant va aynan bitta to'g'ri
+- [x] **3.1.4** Validatsiya: yopiq testda 2–8 variant va aynan bitta to'g'ri
   javob bo'ladi. Ochiq testda kamida bitta javob bo'ladi.
 
 ### Stage 3.2 — Interfeys
-- [ ] **3.2.1** `/admin/tests` banki: ro'yxat, filtrlar (tur, mavzu, yosh) va
+- [x] **3.2.1** `/admin/tests` banki: ro'yxat, filtrlar (tur, mavzu, yosh) va
   qidiruv (masalalar ro'yxati naqshida).
-- [ ] **3.2.2** Test yaratish va tahrirlash: savol matni editorda yoziladi.
+- [x] **3.2.2** Test yaratish va tahrirlash: savol matni editorda yoziladi.
   Yopiq test uchun variantlar ham editorda (formula bilan), to'g'risi radio
   tugma bilan belgilanadi. Ochiq test uchun qabul qilinadigan javoblar
   ro'yxati va rejimi kiritiladi.
-- [ ] **3.2.3** Ixtiyoriy izoh (`explanation_md`). U o'quvchiga kurs sozlamasi
+- [x] **3.2.3** Ixtiyoriy izoh (`explanation_md`). U o'quvchiga kurs sozlamasi
   bo'yicha ko'rsatiladi.
-- [ ] **3.2.4** "Sinab ko'rish" rejimi: o'qituvchi javob kiritib, avtomatik
+- [x] **3.2.4** "Sinab ko'rish" rejimi: o'qituvchi javob kiritib, avtomatik
   tekshirish natijasini ko'radi.
-- [ ] **3.2.5** (Ixtiyoriy) Testlarni XLSX orqali ommaviy import qilish.
+- [x] **3.2.5** (Ixtiyoriy) Testlarni XLSX orqali ommaviy import qilish.
 - **Tayyor mezoni:** ikkala turdagi testlar yaratiladi, sinab ko'rish rejimi
   `checkAnswer` bilan bir xil natija beradi.
 
@@ -310,20 +312,20 @@ ball emas, topshirish bilan belgilanadi.
   - "Main Mini App" yoqiladi va URL sifatida `https://sadikov-kamal.uz/tg`
     beriladi;
   - token `TELEGRAM_BOT_TOKEN` secret'iga yoziladi.
-- [ ] **4.1.2** Webhook route `/api/telegram/webhook`. Unga
+- [x] **4.1.2** Webhook route `/api/telegram/webhook`. Unga
   `X-Telegram-Bot-Api-Secret-Token` tekshiruvi qo'yiladi (`TELEGRAM_WEBHOOK_SECRET`).
   `/start` va `/help` buyruqlari "Ilovani ochish" tugmasi bilan javob beradi.
   `setWebhook` uchun skript yoziladi.
-- [ ] **4.1.3** `verifyInitData(header)`: HMAC-SHA256 tekshiruvi va
+- [x] **4.1.3** `verifyInitData(header)`: HMAC-SHA256 tekshiruvi va
   `auth_date` ≤ 24 soat. Unit-smoke: haqiqiy, soxta, eskirgan va o'zgartirilgan
   imzolar.
-- [ ] **4.1.4** `requireTelegramUser(role)` helper. U har so'rovda initData'ni
+- [x] **4.1.4** `requireTelegramUser(role)` helper. U har so'rovda initData'ni
   tekshiradi, `telegram_id` bo'yicha o'qituvchi yoki o'quvchini topadi va
   `disabled_at`ni tekshiradi.
-- [ ] **4.1.5** Bitta Telegram hisob ham o'qituvchi, ham o'quvchi bo'lsa, Mini
+- [x] **4.1.5** Bitta Telegram hisob ham o'qituvchi, ham o'quvchi bo'lsa, Mini
   App rol tanlash ekranini ko'rsatadi. Server tanlangan rolni har so'rovda
   qayta tekshiradi.
-- [ ] **4.1.6** `/tg/*` uchun alohida header'lar:
+- [x] **4.1.6** `/tg/*` uchun alohida header'lar:
   - `X-Frame-Options` olib tashlanadi;
   - CSP `frame-ancestors` Telegram veb-mijozlariga ruxsat beradi;
   - `script-src`ga `https://telegram.org` qo'shiladi.
@@ -334,34 +336,34 @@ ball emas, topshirish bilan belgilanadi.
   ochiladi.
 
 ### Stage 4.2 — Mini App qobig'i
-- [ ] **4.2.1** `/tg` layout: Telegram mavzu ranglari
+- [x] **4.2.1** `/tg` layout: Telegram mavzu ranglari
   (`themeParams` → CSS o'zgaruvchilar), BackButton, MainButton, safe-area.
-- [ ] **4.2.2** Mobil uchun yengil bundle: Tiptap, MathLive va CodeMirror bu
+- [x] **4.2.2** Mobil uchun yengil bundle: Tiptap, MathLive va CodeMirror bu
   yerga yuklanmaydi. Matematika KaTeX bilan faqat ko'rsatiladi.
-- [ ] **4.2.3** Xato, yuklanish va "internet yo'q" holatlari.
+- [x] **4.2.3** Xato, yuklanish va "internet yo'q" holatlari.
 - **Tayyor mezoni:** Mini App iOS, Android, Telegram Desktop va Telegram Web'da
   ochiladi, ochilish vaqti < 2 s (4G).
 
 ### Stage 4.3 — O'quvchilarni qo'shish va bildirishnomalar
-- [ ] **4.3.1** Migratsiya: `students`, `teacher_students`, `invites`
+- [x] **4.3.1** Migratsiya: `students`, `teacher_students`, `invites`
   (`course_id` hozircha null bo'ladi, FK Stage 5.1.1 da qo'shiladi).
-- [ ] **4.3.2** O'qituvchi paneli `/admin/students` (vebda va Mini App'da):
+- [x] **4.3.2** O'qituvchi paneli `/admin/students` (vebda va Mini App'da):
   - Telegram ID va ism-familiya bilan qo'shish, tahrirlash;
   - o'quvchini guruhdan chiqarish: kursga biriktirishlar olib tashlanadi,
     topshiriqlar tarixi saqlanadi.
-- [ ] **4.3.3** Taklif havolasi `https://t.me/<bot>?startapp=<token>`:
+- [x] **4.3.3** Taklif havolasi `https://t.me/<bot>?startapp=<token>`:
   - muddati va foydalanish soni cheklanadi;
   - o'quvchi havolani bosganda u yaratiladi va o'qituvchiga (Phase 5'dan
     keyin kursga ham) biriktiriladi;
   - ism Telegram'dan vaqtincha olinadi, o'qituvchi uni o'zgartiradi.
-- [ ] **4.3.4** Bildirishnoma moduli `notify(chatId, text)` `waitUntil` orqali
+- [x] **4.3.4** Bildirishnoma moduli `notify(chatId, text)` `waitUntil` orqali
   yuboradi. Telegram javoblari quyidagicha qayta ishlanadi:
   - 429 bo'lsa, `retry_after` vaqtidan keyin qayta yuboriladi;
   - 403 bo'lsa (bot bloklangan), `bot_blocked_at` belgisi qo'yiladi.
-- [ ] **4.3.5** O'quvchi botni hali ochmagan bo'lsa, unga xabar yetib bormaydi.
+- [x] **4.3.5** O'quvchi botni hali ochmagan bo'lsa, unga xabar yetib bormaydi.
   O'qituvchiga bu holat ogohlantirish bilan ko'rsatiladi va taklif havolasini
   yuborish tavsiya qilinadi.
-- [ ] **4.3.6** Stage 1.3.2 dagi parol havolasi endi o'qituvchiga bot orqali
+- [x] **4.3.6** Stage 1.3.2 dagi parol havolasi endi o'qituvchiga bot orqali
   yuboriladi.
 - **Tayyor mezoni:** o'qituvchi ID bo'yicha ham, havola orqali ham o'quvchi
   qo'sha oladi. Bot salomlashuv xabarini yuboradi.
@@ -371,43 +373,43 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 5 — Kurs konstruktori (o'qituvchi, veb) · L
 
 ### Stage 5.1 — Kurs va tuzilma
-- [ ] **5.1.1** Migratsiya: `courses`, `course_chapters`, `course_stages`,
+- [x] **5.1.1** Migratsiya: `courses`, `course_chapters`, `course_stages`,
   `course_points`, `course_steps` (CHECK constraint bilan),
   `course_enrollments`. Shu yerda `invites.course_id` uchun FK qo'shiladi.
-- [ ] **5.1.2** `/admin/courses`: kurslar ro'yxati, yaratish va arxivlash.
+- [x] **5.1.2** `/admin/courses`: kurslar ro'yxati, yaratish va arxivlash.
   Holat: qoralama, nashr etilgan yoki arxiv. Kursni nusxalash ixtiyoriy.
-- [ ] **5.1.3** Kurs tahrirlovchisi: chapda daraxt (Bob → Stage → Point → Step),
+- [x] **5.1.3** Kurs tahrirlovchisi: chapda daraxt (Bob → Stage → Point → Step),
   o'ngda tanlangan element. Elementlarni qo'shish, nomini o'zgartirish,
   o'chirish va drag-and-drop bilan tartiblash (`position` bitta tranzaksiyada
   qayta raqamlanadi).
-- [ ] **5.1.4** O'chirish himoyasi: topshiriqlari bor step o'chirilmaydi,
+- [x] **5.1.4** O'chirish himoyasi: topshiriqlari bor step o'chirilmaydi,
   faqat yashiriladi (`hidden_at`).
 
 ### Stage 5.2 — Step turlari
-- [ ] **5.2.1** **Matn** step: `ProblemBodyEditor` (formula va rasm bilan).
-- [ ] **5.2.2** Matn ostidagi **"+"** tugmasi bankdan tanlash oynasini ochadi:
+- [x] **5.2.1** **Matn** step: `ProblemBodyEditor` (formula va rasm bilan).
+- [x] **5.2.2** Matn ostidagi **"+"** tugmasi bankdan tanlash oynasini ochadi:
   - masala va testlar orasidan qidiruv, mavzu va yosh bo'yicha filtr;
   - bir nechtasini birdan tanlash mumkin;
   - har bir tanlangan element alohida masala yoki test step'iga aylanadi.
-- [ ] **5.2.3** **Masala** step: bankdagi masalaga havola beriladi, nusxa
+- [x] **5.2.3** **Masala** step: bankdagi masalaga havola beriladi, nusxa
   olinmaydi. `max_points` va `due_at` kiritiladi.
-- [ ] **5.2.4** **Test** step: test savoliga havola, `max_points`
+- [x] **5.2.4** **Test** step: test savoliga havola, `max_points`
   (standart 1).
-- [ ] **5.2.5** **Video** step: YouTube URL validatsiyasi va ko'rinishi
+- [x] **5.2.5** **Video** step: YouTube URL validatsiyasi va ko'rinishi
   (embed). CSP'ga `frame-src https://www.youtube-nocookie.com` qo'shiladi.
-- [ ] **5.2.6** Bankdagi masala tahrirlansa, kursda ham yangi holati
+- [x] **5.2.6** Bankdagi masala tahrirlansa, kursda ham yangi holati
   ko'rinadi. Kursda ishlatilayotgan masala yoki testni o'chirib bo'lmaydi.
   Ro'yxatda "N ta kursda ishlatilgan" belgisi ko'rsatiladi.
 
 ### Stage 5.3 — Kurs sozlamalari va biriktirish
-- [ ] **5.3.1** Sozlamalar: ketma-ket ochilish, yechim ko'rinishi
+- [x] **5.3.1** Sozlamalar: ketma-ket ochilish, yechim ko'rinishi
   (`never | after_submit | after_graded | always`) va qayta topshirishlar
   soni (`max_attempts`).
-- [ ] **5.3.2** Muddatlar har bir step'ning `due_at` maydonida saqlanadi.
+- [x] **5.3.2** Muddatlar har bir step'ning `due_at` maydonida saqlanadi.
   Qulaylik uchun "Point'dagi barcha steplarga muddat qo'yish" amali bor.
-- [ ] **5.3.3** O'quvchilarni kursga biriktirish va chiqarish. Kurs uchun
+- [x] **5.3.3** O'quvchilarni kursga biriktirish va chiqarish. Kurs uchun
   taklif havolasi yaratish.
-- [ ] **5.3.4** "O'quvchi ko'zi bilan" oldindan ko'rish rejimi.
+- [x] **5.3.4** "O'quvchi ko'zi bilan" oldindan ko'rish rejimi.
 - **Tayyor mezoni:** 2 bob, 3 stage va 10 stepli kurs to'liq tuziladi,
   nashr etiladi va o'quvchiga biriktiriladi.
 
@@ -416,33 +418,33 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 6 — O'quvchi Mini App'i · L
 
 ### Stage 6.1 — Navigatsiya va o'qish
-- [ ] **6.1.1** "Kurslarim": faqat biriktirilgan va nashr etilgan kurslar
+- [x] **6.1.1** "Kurslarim": faqat biriktirilgan va nashr etilgan kurslar
   (bir nechta o'qituvchidan bo'lishi mumkin) va har birining progress foizi.
-- [ ] **6.1.2** Kurs daraxti: Bob → Stage → Point. Ketma-ket rejimda yopiq
+- [x] **6.1.2** Kurs daraxti: Bob → Stage → Point. Ketma-ket rejimda yopiq
   qismlar qulf belgisi bilan ko'rsatiladi. Ochilish qoidasi 2-bo'limdagi
   "bajarilgan" ta'rifiga asoslanadi va serverda ham tekshiriladi.
-- [ ] **6.1.3** Step ko'rish: steplar orasida surish bilan o'tish. Matn
+- [x] **6.1.3** Step ko'rish: steplar orasida surish bilan o'tish. Matn
   (KaTeX) va video ko'rsatiladi. Ochilganda `step_progress` yoziladi.
 
 ### Stage 6.2 — Testga javob berish
-- [ ] **6.2.1** Yopiq test variantlari (formula bilan) va ochiq test uchun
+- [x] **6.2.1** Yopiq test variantlari (formula bilan) va ochiq test uchun
   javob maydoni (raqamli klaviatura rejimi).
-- [ ] **6.2.2** Server `checkAnswer` orqali tekshiradi va ball darhol
+- [x] **6.2.2** Server `checkAnswer` orqali tekshiradi va ball darhol
   qo'yiladi. Urinishlar soni `max_attempts` bilan, javob berish `due_at`
   bilan cheklanadi.
-- [ ] **6.2.3** To'g'ri javob va izoh kurs sozlamasiga ko'ra ko'rsatiladi.
+- [x] **6.2.3** To'g'ri javob va izoh kurs sozlamasiga ko'ra ko'rsatiladi.
 
 ### Stage 6.3 — Masala yechimini yuborish
-- [ ] **6.3.1** Kamera yoki galereyadan 1–5 rasm tanlash.
-- [ ] **6.3.2** Rasm brauzerda siqiladi: uzun tomoni ≤ 1600 px, JPEG,
+- [x] **6.3.1** Kamera yoki galereyadan 1–5 rasm tanlash.
+- [x] **6.3.2** Rasm brauzerda siqiladi: uzun tomoni ≤ 1600 px, JPEG,
   ≤ 1.5 MB.
-- [ ] **6.3.3** Rasmlar Worker orqali yopiq bucket'ga yuklanadi (R2 binding).
+- [x] **6.3.3** Rasmlar Worker orqali yopiq bucket'ga yuklanadi (R2 binding).
   Fayl turi baytlardan tekshiriladi (`image-mime.ts`). Bitta topshiriqqa
   ≤ 5 rasm qabul qilinadi.
-- [ ] **6.3.4** Holatlar: yuborildi → baholandi yoki qaytarildi. Qaytarilgan
+- [x] **6.3.4** Holatlar: yuborildi → baholandi yoki qaytarildi. Qaytarilgan
   topshiriq uchun qo'shimcha urinish beriladi. Muddat o'tgach yuborish
   yopiladi.
-- [ ] **6.3.5** "Baholarim": har bir step bo'yicha ball, o'qituvchi izohi va
+- [x] **6.3.5** "Baholarim": har bir step bo'yicha ball, o'qituvchi izohi va
   ruxsat bo'lsa masala yechimlari.
 - **Tayyor mezoni:** o'quvchi testni topshiradi va natijani darhol ko'radi.
   Masalaga rasm yuboradi va baholanganda bildirishnoma oladi.
@@ -452,25 +454,25 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 7 — Baholash va natijalar (o'qituvchi: veb + Mini App) · M
 
 ### Stage 7.1 — Topshiriqlar navbati
-- [ ] **7.1.1** `/admin/submissions` (vebda va Mini App'da): baholanmaganlar
+- [x] **7.1.1** `/admin/submissions` (vebda va Mini App'da): baholanmaganlar
   navbati, kurs, step va o'quvchi bo'yicha filtrlar.
-- [ ] **7.1.2** Baholash ekrani:
+- [x] **7.1.2** Baholash ekrani:
   - rasmlarni kattalashtirish va burish;
   - masala sharti va yechimlari yonma-yon ko'rinadi;
   - ball (0..max) va izoh kiritiladi;
   - tugmalar: "Baholash", "Qaytarish (qayta yuborsin)", "Keyingisi".
-- [ ] **7.1.3** Rasmlar 1-bo'limda tasvirlangan imzolangan `/api/files/...`
+- [x] **7.1.3** Rasmlar 1-bo'limda tasvirlangan imzolangan `/api/files/...`
   havolalari orqali ko'rsatiladi. Havola faqat shu kurs o'qituvchisiga va
   rasm egasi bo'lgan o'quvchiga beriladi.
-- [ ] **7.1.4** Bahoni keyin o'zgartirish mumkin. Har bir o'zgarish audit
+- [x] **7.1.4** Bahoni keyin o'zgartirish mumkin. Har bir o'zgarish audit
   jurnaliga yoziladi (Phase 8).
 
 ### Stage 7.2 — Jurnal va bildirishnomalar
-- [ ] **7.2.1** Kurs jurnali: o'quvchilar × steplar matritsasi, jami ball,
+- [x] **7.2.1** Kurs jurnali: o'quvchilar × steplar matritsasi, jami ball,
   progress va kechikkanlar.
-- [ ] **7.2.2** O'quvchi kartochkasi: shu o'qituvchining barcha kurslaridagi
+- [x] **7.2.2** O'quvchi kartochkasi: shu o'qituvchining barcha kurslaridagi
   natijalari.
-- [ ] **7.2.3** Bildirishnomalar:
+- [x] **7.2.3** Bildirishnomalar:
   - o'qituvchiga "yangi yechim keldi" xabari, kuniga bitta yig'ma xabar
     opsiyasi bilan;
   - o'quvchiga "bahoyingiz qo'yildi" va "muddat ertaga tugaydi" xabarlari.
@@ -484,11 +486,11 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 8 — Admin paneli (kuzatuv) · S
 
 ### Stage 8.1
-- [ ] **8.1.1** Admin dashboard: o'qituvchilar, kurslar, o'quvchilar,
+- [x] **8.1.1** Admin dashboard: o'qituvchilar, kurslar, o'quvchilar,
   topshiriqlar soni va 30 kunlik faollik grafigi.
-- [ ] **8.1.2** Istalgan o'qituvchining kurs, jurnal va o'quvchilarini faqat
+- [x] **8.1.2** Istalgan o'qituvchining kurs, jurnal va o'quvchilarini faqat
   o'qish rejimida ko'rish (Stage 1.3.5 asosida).
-- [ ] **8.1.3** Audit jurnali (`audit_log` jadvali). Quyidagi hodisalar
+- [x] **8.1.3** Audit jurnali (`audit_log` jadvali). Quyidagi hodisalar
   yoziladi: o'qituvchi yaratildi yoki bloklandi, kurs arxivlandi, ball
   o'zgartirildi.
 - **Tayyor mezoni:** admin har qanday o'qituvchining ma'lumotini ko'radi, lekin
@@ -499,22 +501,22 @@ ball emas, topshirish bilan belgilanadi.
 ## Phase 9 — Mustahkamlash va ishga tushirish · M
 
 ### Stage 9.1 — Xavfsizlik va unumdorlik
-- [ ] **9.1.1** Rate limit: Mini App API, rasm yuklash va javob yuborish
+- [x] **9.1.1** Rate limit: Mini App API, rasm yuklash va javob yuborish
   uchun (har bir o'quvchiga).
-- [ ] **9.1.2** Ruxsatlar matritsasi uchun avtomatik test: har bir endpoint ×
+- [x] **9.1.2** Ruxsatlar matritsasi uchun avtomatik test: har bir endpoint ×
   har bir rol (admin, o'qituvchi A, o'qituvchi B, o'quvchi, mehmon).
-- [ ] **9.1.3** Indekslar: `course_steps(point_id, position)`,
+- [x] **9.1.3** Indekslar: `course_steps(point_id, position)`,
   `submissions(step_id, student_id)`, `submissions(status, created_at)`
   va barcha `owner_id` ustunlari.
-- [ ] **9.1.4** Yuklama testi: 200 o'quvchi bir vaqtda testga javob beradi.
-  Workers CPU va Hyperdrive ulanishlari kuzatiladi.
-- [ ] **9.1.5** Submissions bucket'i uchun haftalik nusxa: GitHub Action
-  `rclone` orqali backup bucket'iga ko'chiradi.
+- [x] **9.1.4** Yuklama testi: 200 o'quvchi bir vaqtda testga javob beradi.
+  Workers CPU va Hyperdrive ulanishlari kuzatiladi. _(Lokal: 200/200 javob muvaffaqiyatli, `scripts/load-test.ts`. Workers CPU va Hyperdrive kuzatuvi prod deploydan keyin, staging URL bilan.)_
+- [x] **9.1.5** Submissions bucket'i uchun haftalik nusxa: GitHub Action
+  `rclone` orqali backup bucket'iga ko'chiradi. _(Workflow tayyor. Backup bucket va R2 token secret'larini foydalanuvchi qo'shadi, qarang: `docs/restore.md`.)_
 
 ### Stage 9.2 — Ishga tushirish
-- [ ] **9.2.1** O'qituvchi uchun qo'llanma: kurs yaratish, o'quvchi qo'shish,
+- [x] **9.2.1** O'qituvchi uchun qo'llanma: kurs yaratish, o'quvchi qo'shish,
   baholash.
-- [ ] **9.2.2** O'quvchi uchun qisqa yo'riqnoma (botda `/help`).
+- [x] **9.2.2** O'quvchi uchun qisqa yo'riqnoma (botda `/help`).
 - [ ] **9.2.3** Pilot: 1 o'qituvchi va 10–20 o'quvchi, 2 hafta. Fikr-mulohaza
   to'planib, tuzatishlar kiritiladi.
 - **Tayyor mezoni:** pilot davomida jiddiy xato yo'q, keyin hamma uchun

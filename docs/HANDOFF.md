@@ -9,96 +9,96 @@ Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
 |---|---|
 | `main` | Production (hozir Vercel'da). Tegilmagan. |
 | `feat/cloudflare-workers` | Phase 0: Cloudflare Workers'ga ko'chirish. Tayyor. |
-| `feat/phase-1-multitenant` | **Asosiy ish branchi.** Phase 0 + 1–6 + QA tuzatishlari + mavzu tuzatishi. Shundan davom eting. |
-| `feat/phase-7-grading` | Phase 7 **chala**: 2 ta WIP commit, typecheck va lint o'tadi, lekin hali sinalmagan. |
-| `fix/qa-phases-5-6` | Phase 5–6 brauzer QA'si, yarmida to'xtatilgan (2 tuzatish, ikkalasi asosiy branchga qo'shilgan). |
+| `feat/phase-1-multitenant` | **Asosiy ish branchi.** Phase 0 kodi + Phase 1–9 (yo'l xaritasidagi barcha kod ishlari). Shundan davom eting. |
+| `feat/phase-7-grading` | Phase 7. To'liq `feat/phase-1-multitenant`ga qo'shilgan (fast-forward), endi faqat tarix uchun. |
+| `fix/qa-phases-5-6` | Phase 5–6 brauzer QA'si. Tuzatishlari asosiy branchga qo'shilgan. |
 
 Boshqa `feat/phase-*` va `fix/qa-phases-1-4` branchlari allaqachon asosiy branchga
 qo'shilgan, ular faqat tarix uchun.
 
 ## 2. Nimalar qilindi
 
+Yo'l xaritasidagi barcha kod bandlari bajarilgan va reja faylida `[x]` bilan
+belgilangan. Belgilanmaganlari faqat sizning akkauntlaringizni talab qiladi:
+Phase 0, 4.1.1 (BotFather) va 9.2.3 (pilot).
+
 - **Phase 0 — Cloudflare.**
   - Ilova OpenNext orqali Workers'ga moslandi, `sharp` olib tashlandi.
   - R2 `aws4fetch` bilan ishlaydi. Har so'rovga alohida DB ulanishi ochiladi, Hyperdrive ixtiyoriy.
   - Cron `worker.ts` ichida.
   - Xavfsizlik: CSP va HSTS, import cheklovlari, login rate-limit.
-  - O'lik kod tozalandi.
 - **Phase 1 — Rollar va o'qituvchilar.**
-  - `users`da `is_admin` va `is_teacher` bayroqlari bor, bitta hisob ikkala rolni olishi mumkin.
-  - Har o'qituvchining masalalari va taksonomiyasi alohida.
-  - `/admin/teachers` sahifasi: o'qituvchi yaratish, bloklash, parol havolasi, "Ko'rish" (view-as) rejimi.
+  - `users`da `is_admin` va `is_teacher` bayroqlari bor.
+  - Har o'qituvchining ma'lumotlari alohida.
+  - `/admin/teachers` sahifasida o'qituvchilar ro'yxati (masala, kurs va o'quvchi soni bilan), bloklash, parol havolasi va "Ko'rish" (view-as) rejimi.
 - **Phase 2 — Yechimlar.**
-  - Masalaga bir nechta yechim qo'shiladi, editor formulalar bilan ishlaydi.
-  - Ro'yxatda "Yechimi bor/yo'q" filtri bor.
-  - Word eksportida yechimlar masala ostida yoki hujjat oxirida chiqadi.
+  - Masalaga bir nechta yechim qo'shiladi.
+  - Ular Word eksportida ham chiqadi.
+  - ZIP importda `# Yechim` bo'limlari yechim sifatida saqlanadi.
 - **Phase 3 — Testlar.**
-  - `/admin/tests` bo'limi. Yopiq testda 2–8 variant va aynan bitta to'g'ri javob bo'ladi.
-  - Ochiq test matn yoki son bo'yicha avtomatik tekshiriladi.
-  - "Sinab ko'rish" rejimi bor.
+  - Yopiq va ochiq testlar, "Sinab ko'rish" rejimi.
+  - Qidiruv T-kod bo'yicha ishlaydi.
+  - **XLSX import** bor, namuna fayl bilan. Xatoli qator bo'lsa, hech narsa yozilmaydi.
 - **Phase 4 — Telegram.**
   - Bot webhook va initData tekshiruvi.
-  - Mini App qobig'i, rol tanlash ekrani bilan.
-  - `/admin/students`: o'quvchi qo'shish, taklif havolalari, bildirishnomalar.
+  - Mini App'da Telegram MainButton va safe-area ishlatiladi.
+  - O'quvchilar va taklif havolalari, bildirishnomalar.
+  - `/help` o'quvchi uchun qisqa yo'riqnoma bilan javob beradi.
 - **Phase 5 — Kurs konstruktori.**
-  - `/admin/courses`: Bob → Stage → Point → Step tuzilmasi.
-  - Step turlari: matn, masala, test va YouTube video. "+" bilan bankdan tanlanadi.
-  - Kurs sozlamalari, o'quvchilarni biriktirish va "O'quvchi ko'zi bilan" ko'rish.
+  - Bob → Stage → Point → Step tuzilmasi.
+  - Kurs sozlamalari, biriktirish, "O'quvchi ko'zi bilan" ko'rish.
+  - **Kursdan nusxa olish.**
 - **Phase 6 — O'quvchi Mini App'i.**
-  - "Kurslarim" progress bilan, ketma-ket rejimdagi qulflar.
+  - "Kurslarim" va steplar orasida surish (swipe).
   - Test darhol tekshiriladi.
-  - Masala yechimi 1–5 rasm bilan yuboriladi. Rasmlar yopiq R2 bucket'ga tushadi va `SUBMISSIONS` binding orqali olinadi.
+  - Masala 1–5 rasm bilan yuboriladi.
   - "Baholarim" bo'limi.
-- **QA (Phase 1–4, brauzerda):** 4 xato tuzatildi.
-  - View-as xabari.
-  - Dev'da DB ulanishlari ko'payib ketishi.
-  - Chop etish preview'idagi raqamlar.
-  - Nusxa olish tugmalari.
-
-  Tekshiruv skriptlari faqat lokal bazada ishlaydi va hech qachon R2'ga tegmaydi.
+- **Phase 7 — Baholash.**
+  - `/admin/submissions` navbati va baholash ekrani.
+  - Mini App'da o'qituvchi baholashi (`/tg/t`).
+  - Jurnal va o'quvchi kartochkasi.
+  - Har ball o'zgarishi `audit_log`ga yoziladi.
+  - `due-reminders` va `teacher-digest` cron'lari.
+- **Phase 8 — Admin paneli.**
+  - `/admin/platform`: butun platforma bo'yicha sonlar va 30 kunlik grafik. Faqat admin bo'lgan hisob shu yerga tushadi.
+  - `/admin/audit`: audit jurnali (o'qituvchi yaratildi/bloklandi, kurs holati yoki arxivlandi, ball qo'yildi/qaytarildi).
+  - View-as rejimi o'qish uchun: yozish tugmalari yashiriladi va server ham rad etadi.
+- **Phase 9 — Mustahkamlash.**
+  - Mini App API rate limit (`rate_limits` jadvali, migratsiya `0028`):
+    - har bir Telegram hisobi uchun 120 so'rov/daqiqa;
+    - har bir o'quvchi uchun 20 javob/daqiqa;
+    - har bir o'quvchi uchun 10 rasm yuborish / 10 daqiqa.
+  - `submissions(status, created_at)` indeksi.
+  - `scripts/permissions-smoke.ts`: ruxsatlar matritsasi, 124 tekshiruv HTTP orqali.
+  - `scripts/load-test.ts`: lokalda 200 ta o'quvchidan 200 ta javob ham muvaffaqiyatli.
+  - Haftalik rasm backup workflow'i (`.github/workflows/submissions-backup.yml`).
+  - Qo'llanmalar: o'qituvchi uchun `docs/teacher-guide.md`, o'quvchi uchun bot `/help` yo'riqnomasi.
 - **Mavzu tuzatishi:** 414 ta masala ota-mavzudan ichki mavzuga ko'chirildi.
   - Skript: `scripts/move-to-leaf-topics.ts`, ro'yxat: `scripts/data/leaf-topic-moves.json`.
   - **Production'da hali ishlatilmagan.**
 
-Migratsiyalar: `0018`–`0026` asosiy branchda, `0027` Phase 7 WIP'da.
-Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan, shuning uchun `db:generate` ishlatmang.
+Tekshiruv skriptlari (`npm run smoke`, `scripts/run-all-smokes.sh`) faqat lokal bazada ishlaydi va R2'ga tegmaydi.
+
+Migratsiyalar: `0018`–`0028`. Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan, shuning uchun `db:generate` ishlatmang.
+Yangi migratsiya qo'shsangiz, `meta/_journal.json`dagi `when` qiymati oldingisidan katta bo'lishi shart.
 
 ## 3. Nimalar qilish kerak
-
-### Davom ettiriladigan kod ishlari
-
-1. **Phase 7 — baholashni tugatish.** `feat/phase-7-grading` branchida kodning katta qismi yozilgan:
-   - `0027_grading` migratsiyasi: `audit_log` va bildirishnoma yozuvlari;
-   - `/admin/submissions` navbati va baholash ekrani;
-   - Mini App'da o'qituvchi uchun baholash (`/tg/t`);
-   - kurs jurnali (`/admin/courses/[id]/gradebook`) va o'quvchi kartochkasi (`/admin/students/[id]`);
-   - `due-reminders` va `teacher-digest` cron'lari (`worker.ts`, `wrangler.jsonc`).
-
-   Qolgani:
-   - `scripts/grading-smoke.ts` ni yozish;
-   - tekshiruv skriptlarini ishga tushirish va brauzerda sinash;
-   - WIP commitlarni tartibga keltirib, asosiy branchga qo'shish.
-2. **Brauzer QA'sini davom ettirish.**
-   - Allaqachon tekshirilgan: kurs yaratish, steplar, o'quvchilarni biriktirish, nashr etish.
-   - Qolgan: Mini App'dagi test va rasm yuborish ekranlari, o'qituvchi Mini App'i, rol tanlash.
-3. **Phase 8 — admin paneli.** Statistika, istalgan o'qituvchini faqat o'qish rejimida ko'rish va audit jurnali UI'i. `audit_log` jadvali Phase 7'da yaratilgan.
-4. **Phase 9 — mustahkamlash va pilot ishga tushirish.**
 
 ### Ma'lum kamchiliklar (hali tuzatilmagan)
 
 - Formula editori dev'da `flushSync` ogohlantirishi beradi.
 - Bir qatorda yozilgan `$$…$$` markazga chiqmaydi.
-- Test qidiruvi T-kod bo'yicha ishlamaydi.
-- O'qituvchilar ro'yxatida "O'quvchilar" ustuni doim "—".
 - Sanalar UTC bo'yicha ko'rsatilishi mumkin.
-- Mini App'da steplar orasida surish (swipe) yo'q, tanlangan rol eslab qolinmaydi.
-- Course copy yo'q, kursga biriktirilganda o'quvchiga xabar ketmaydi.
+- Mini App'da tanlangan rol eslab qolinmaydi.
+- Kursga biriktirilganda o'quvchiga xabar ketmaydi.
 - To'g'ri test varianti o'zgartirilsa, eski javoblar qayta baholanmaydi.
 - Eng yaqin ichki mavzuga qo'yilgan 229 ta masala ko'rib chiqilishi kerak. P0000579 matni buzilgan, P0003875 aslida graflar nazariyasi.
+- Lokal `next dev` xotira chegarasiga yetganda o'zini qayta ishga tushiradi. HTTP smoke'lar buni qayta urinish bilan o'tkazadi.
 
 ### Deploy uchun sizning qadamlaringiz (Phase 0)
 
 1. Zaxira nusxalar ommaviy uploads bucket'da turibdi. Ular uchun **yopiq bucket** yarating va GitHub secret'larini qo'shing: `R2_BACKUP_BUCKET_NAME`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` (`docs/restore.md`).
+   - Haftalik rasm backup'i uchun yana bitta R2 token kerak: `sadikov-kamal-submissions` bucket'iga o'qish huquqi va backup bucket'iga yozish huquqi bilan. Uni GitHub secret'lari sifatida qo'shing: `R2_SUBMISSIONS_BACKUP_ACCESS_KEY_ID`, `R2_SUBMISSIONS_BACKUP_SECRET_ACCESS_KEY`.
 2. Workers **Paid** rejasini yoqing (bundle ~4 MB).
 3. `wrangler secret put` bilan qo'shing: `DATABASE_URL`, `R2_*`, `CRON_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `APP_URL`.
 4. O'quvchi rasmlari uchun yopiq bucket: `npx wrangler r2 bucket create sadikov-kamal-submissions`. Ommaviy kirish o'chiq qolsin.
@@ -110,7 +110,9 @@ Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan, shunin
 - `npm run deploy` avval migratsiyalarni, keyin kodni ishga tushiradi. `0021` `users.role` ustunini o'chiradi. Bu paytda eski kod hali ishlayotgan bo'lsa (Vercel yoki eski Worker), login buziladi.
   - Xavfsiz yo'l: avval `0021`siz deploy qiling, yangi kod ishga tushgach `0021`ni alohida qo'llang.
   - Yoki qisqa uzilishga rozi bo'ling.
-- `0022`–`0026` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
+- `0022`–`0028` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
+- Deploydan keyin staging URL bilan yuklama testi: `SMOKE_BASE_URL=<staging> SMOKE_TG_BOT_TOKEN=<bot token> LOAD_P95_MS=1500 NODE_OPTIONS=--conditions=react-server npx tsx scripts/load-test.ts`. Test vaqtida Cloudflare dashboard'da Workers CPU va Hyperdrive ulanishlarini kuzating. Eslatma: skript fixture'larni `DATABASE_URL` bazasiga yozadi va keyin o'chiradi, shuning uchun uni faqat staging bazasida ishlating.
+- Pilot (9.2.3): 1 o'qituvchi va 10–20 o'quvchi, 2 hafta.
 - Deploydan keyin: `DATABASE_URL=<prod> npx tsx scripts/move-to-leaf-topics.ts`. Bu avval faqat ko'rsatadi, hech narsa yozmaydi. Natija to'g'ri bo'lsa, `--apply` bilan qayta ishga tushiring.
 
 ## 4. Yangi kompyuterda sozlash
