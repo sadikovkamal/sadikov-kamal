@@ -20,7 +20,7 @@ if (!url) {
 
 async function run() {
   // One connection: Drizzle's migrator assumes a single session.
-  const sql = postgres(url!, { max: 1 });
+  const sql = postgres(url!, { max: 1, onnotice: () => {} });
   console.log("[migrate] applying migrations...");
   await migrate(drizzle(sql), { migrationsFolder: "./src/db/migrations" });
   console.log("[migrate] done.");

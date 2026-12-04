@@ -9,7 +9,7 @@ import {
   createSession,
   invalidateSession,
 } from "../src/lib/auth/sessions";
-import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
+import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 
 const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
@@ -19,7 +19,7 @@ async function main() {
   });
   if (!admin) throw new Error("admin missing");
   const { token } = await createSession(admin.id);
-  const cookie = `${SESSION_COOKIE_NAME}=${token}`;
+  const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken(token)}`;
 
   type Check = { path: string; mustInclude: string[] };
   const checks: Check[] = [

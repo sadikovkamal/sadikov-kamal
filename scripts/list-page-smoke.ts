@@ -15,7 +15,7 @@ import {
   createSession,
   invalidateSession,
 } from "../src/lib/auth/sessions";
-import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
+import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 import { createProblemTx } from "../src/lib/problems/mutations";
 
 const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
@@ -48,7 +48,7 @@ async function main() {
   }
 
   const { token } = await createSession(admin.id);
-  const cookie = `${SESSION_COOKIE_NAME}=${token}`;
+  const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken(token)}`;
   let failed: Error | null = null;
 
   try {

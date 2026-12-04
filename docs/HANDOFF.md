@@ -5,16 +5,12 @@ Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
 
 ## 1. Branchlar
 
-| Branch | Holati |
-|---|---|
-| `main` | Production (hozir Vercel'da). Tegilmagan. |
-| `feat/cloudflare-workers` | Phase 0: Cloudflare Workers'ga ko'chirish. Tayyor. |
-| `feat/phase-1-multitenant` | **Asosiy ish branchi.** Phase 0 kodi + Phase 1–9 (yo'l xaritasidagi barcha kod ishlari). Shundan davom eting. |
-| `feat/phase-7-grading` | Phase 7. To'liq `feat/phase-1-multitenant`ga qo'shilgan (fast-forward), endi faqat tarix uchun. |
-| `fix/qa-phases-5-6` | Phase 5–6 brauzer QA'si. Tuzatishlari asosiy branchga qo'shilgan. |
-
-Boshqa `feat/phase-*` va `fix/qa-phases-1-4` branchlari allaqachon asosiy branchga
-qo'shilgan, ular faqat tarix uchun.
+Faqat bitta branch qoldi: `main` — production (Cloudflare Workers). Barcha
+`feat/*`, `fix/*` va `claude/*` branchlari `main`ga to'liq qo'shilgan va
+o'chirilgan (2026-12-04). Eski, alohida tarixga ega
+`claude/awesome-elbakyan-4fa60a` (birinchi, Vercel davridagi versiya)
+`archive/awesome-elbakyan` tegi sifatida saqlangan; uning ishi `main`da
+qayta qilingan (`docs/archive/phases`).
 
 ## 2. Nimalar qilindi
 

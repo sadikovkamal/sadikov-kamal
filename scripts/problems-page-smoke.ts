@@ -11,7 +11,7 @@ import {
   createSession,
   invalidateSession,
 } from "../src/lib/auth/sessions";
-import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
+import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 import {
   createProblemTx,
   deleteProblemTx,
@@ -33,7 +33,7 @@ async function main() {
   if (!topic || !source || !grade9) throw new Error("seed data missing");
 
   const { token } = await createSession(admin.id);
-  const cookie = `${SESSION_COOKIE_NAME}=${token}`;
+  const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken(token)}`;
   let createdId: string | null = null;
   let createdCode: string | null = null;
   let failed: Error | null = null;

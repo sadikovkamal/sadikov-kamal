@@ -14,7 +14,7 @@ import {
   createSession,
   invalidateSession,
 } from "../src/lib/auth/sessions";
-import { SESSION_COOKIE_NAME } from "../src/lib/auth/tokens";
+import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 
 const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
 
@@ -45,7 +45,7 @@ async function main() {
     // With cookie -> /admin must render the admin layout.
     {
       const r = await fetch(`${BASE}/admin`, {
-        headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${signSessionToken(token)}` },
         redirect: "manual",
       });
       const body = await r.text();
@@ -66,7 +66,7 @@ async function main() {
     // /login with cookie -> redirect to /admin (already logged in)
     {
       const r = await fetch(`${BASE}/login`, {
-        headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${signSessionToken(token)}` },
         redirect: "manual",
       });
       if (r.status !== 307 && r.status !== 302) {
