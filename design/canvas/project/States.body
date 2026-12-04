@@ -1,0 +1,62 @@
+<div style="width:1440px;min-height:1500px;box-sizing:border-box;padding:56px 64px;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;gap:40px">
+<h1 class="serif" style="margin:0;font-size:56px;line-height:1">Holatlar, dark rejim, <i>harakat</i></h1>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+  <section class="card" style="padding:28px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+    <p class="mono" style="margin:0;align-self:flex-start;font-size:11px;color:#8A6417">404</p>
+    <p class="serif" style="margin:0;font-size:96px;line-height:1;color:#1E3A6E">∄</p>
+    <h2 class="serif" style="margin:0;font-size:32px">Bunday sahifa mavjud emas</h2>
+    <p style="margin:0;color:#4A5062;font-size:14px">Havola eskirgan yoki noto'g'ri yozilgan bo'lishi mumkin.</p>
+    <a href="#" style="height:44px;padding:0 18px;display:flex;align-items:center;border-radius:11px;background:#1E3A6E;color:#fff;text-decoration:none;font-size:14px">Bosh sahifaga</a>
+  </section>
+  <section class="card" style="padding:28px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+    <p class="mono" style="margin:0;align-self:flex-start;font-size:11px;color:#8A6417">BO'SH HOLAT</p>
+    <svg width="120" height="96" viewBox="0 0 120 96" aria-hidden="true"><rect x="20" y="14" width="80" height="68" rx="10" fill="#fff" stroke="#D9D0BD"/><path d="M34 36h52M34 50h40M34 64h28" stroke="#E6DFD0" stroke-width="4" stroke-linecap="round"/><circle cx="92" cy="72" r="16" fill="#F4E8CB" stroke="#B8862B"/><path d="M92 65v14M85 72h14" stroke="#8A6417" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <h2 class="serif" style="margin:0;font-size:32px">Hali masala yo'q</h2>
+    <p style="margin:0;color:#4A5062;font-size:14px">Birinchi masalani qo'lda yarating yoki ZIP bilan import qiling.</p>
+    <div style="display:flex;gap:8px"><a href="#" style="height:44px;padding:0 16px;display:flex;align-items:center;border-radius:11px;border:1px solid #D9D0BD;color:#161B2E;text-decoration:none;font-size:14px">Import</a><a href="#" style="height:44px;padding:0 16px;display:flex;align-items:center;border-radius:11px;background:#1E3A6E;color:#fff;text-decoration:none;font-size:14px">Yangi masala</a></div>
+  </section>
+  <section class="card" style="padding:28px;display:flex;flex-direction:column;gap:12px">
+    <p class="mono" style="margin:0;font-size:11px;color:#8A6417">XATO VA BILDIRISHNOMALAR</p>
+    <div role="status" style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#161B2E;color:#EEE9DD;box-shadow:0 18px 40px -20px rgba(0,0,0,.6);font-size:14px"><span style="width:22px;height:22px;border-radius:99px;background:#2E7D5B;display:flex;align-items:center;justify-content:center;font-size:12px">✓</span>Masala saqlandi<span style="margin-left:auto;color:#D9AE5B;font-size:13px">Ko'rish</span></div>
+    <div role="alert" style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#FBEAE6;color:#8E2F1F;font-size:14px"><span style="width:22px;height:22px;border-radius:99px;background:#B3412E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">!</span>Rasm yuklanmadi: 10 MB dan katta</div>
+    <div style="display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#FBEFD9;color:#6E4708;font-size:14px"><span style="width:22px;height:22px;border-radius:99px;background:#B7791F;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px">i</span>Ko'rish rejimi: faqat o'qish</div>
+    <div style="margin-top:auto;padding:16px;border-radius:14px;border:1px dashed #D9D0BD;font-size:13px;color:#4A5062">Global xato sahifasi: "Nimadir noto'g'ri ketdi" + "Qayta urinish" + xato kodi (digest) mono shriftda.</div>
+  </section>
+</div>
+
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:20px">
+  <section style="border-radius:20px;background:#0E1220;color:#EEE9DD;padding:28px;display:flex;flex-direction:column;gap:16px">
+    <p class="mono" style="margin:0;font-size:11px;color:#D9AE5B">DARK REJIM — PANEL</p>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="serif" style="margin:0;font-size:40px">Dashboard</h2><span style="display:flex;gap:4px;padding:4px;border-radius:10px;background:#151A2B;border:1px solid #262D44;font-size:12px"><span style="padding:6px 10px;border-radius:7px">☀ Yorug'</span><span style="padding:6px 10px;border-radius:7px;background:#262D44">☾ Qorong'i</span><span style="padding:6px 10px;border-radius:7px">Tizim</span></span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+      <div style="background:#151A2B;border:1px solid #262D44;border-radius:14px;padding:16px"><p style="margin:0;font-size:12px;color:#A3A8B8">Masalalar</p><p class="serif" style="margin:4px 0 0;font-size:38px">4 812</p></div>
+      <div style="background:#151A2B;border:1px solid #262D44;border-radius:14px;padding:16px"><p style="margin:0;font-size:12px;color:#A3A8B8">O'quvchilar</p><p class="serif" style="margin:4px 0 0;font-size:38px">186</p></div>
+      <div style="background:#D9AE5B;color:#161B2E;border-radius:14px;padding:16px"><p style="margin:0;font-size:12px">Baholanmagan</p><p class="serif" style="margin:4px 0 0;font-size:38px">12</p></div>
+    </div>
+    <div style="display:flex;gap:10px"><button type="button" style="height:42px;padding:0 16px;border-radius:11px;border:0;background:#D9AE5B;color:#161B2E;font:600 14px Geist,sans-serif">+ Yangi masala</button><button type="button" style="height:42px;padding:0 16px;border-radius:11px;border:1px solid #333B57;background:transparent;color:#EEE9DD;font:14px Geist,sans-serif">Import</button></div>
+  </section>
+  <section style="display:flex;gap:20px;align-items:flex-start">
+    <div style="width:300px;border-radius:32px;background:#FAF7F0;box-shadow:0 0 0 8px #161B2E;overflow:hidden;display:flex;flex-direction:column">
+      <div style="height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #E6DFD0"><span class="serif" style="font-size:18px">Sadikov Kamal</span><span aria-label="Menyu" style="font-size:18px">☰</span></div>
+      <div style="padding:22px 18px;display:flex;flex-direction:column;gap:12px;background-image:linear-gradient(#ECE5D6 1px,transparent 1px),linear-gradient(90deg,#ECE5D6 1px,transparent 1px);background-size:24px 24px"><h3 class="serif" style="margin:0;font-size:40px;line-height:.95">Matematikani <i style="color:#1E3A6E">tushunib</i> o'rganing.</h3><p style="margin:0;font-size:13px;color:#4A5062;line-height:1.5">Qadam-baqadam darslar va 4 800+ masala.</p><span style="height:46px;border-radius:12px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">Telegram'da boshlash</span></div>
+      <p class="mono" style="margin:0;padding:10px;text-align:center;font-size:10px;color:#4A5062">Landing · 375px</p>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:8px;font-size:13px;color:#4A5062"><p class="mono" style="margin:0;font-size:11px;color:#8A6417">BREAKPOINTLAR</p><p style="margin:0">≥1280 — sidebar ochiq, 4 ustun</p><p style="margin:0">1024 — sidebar yig'ilgan (ikonlar)</p><p style="margin:0">768 — sidebar → yuqori panel + drawer</p><p style="margin:0">≤480 — 1 ustun, 44px tegish nuqtasi</p></div>
+  </section>
+</div>
+
+<section style="display:flex;flex-direction:column;gap:14px">
+  <h2 class="serif" style="margin:0;font-size:36px">Harakat (motion) spetsifikatsiyasi</h2>
+  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #E6DFD0;border-radius:14px">
+    <thead><tr style="text-align:left;background:#F3EEE2"><th style="padding:12px 16px">Element</th><th style="padding:12px 16px">Animatsiya</th><th style="padding:12px 16px">Davom.</th><th style="padding:12px 16px">Easing</th></tr></thead>
+    <tbody>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Sahifa kontenti</td><td style="padding:12px 16px">fade-in + translateY(8px→0), bolalar 40ms stagger</td><td class="mono" style="padding:12px 16px">240ms</td><td class="mono" style="padding:12px 16px">cubic-bezier(.2,.7,.2,1)</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Karta hover</td><td style="padding:12px 16px">translateY(-2px), soya kuchayadi, chegara siyoh-ko'kka</td><td class="mono" style="padding:12px 16px">180ms</td><td class="mono" style="padding:12px 16px">ease-out</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Tugma bosish</td><td style="padding:12px 16px">scale(.98), translateY(1px)</td><td class="mono" style="padding:12px 16px">120ms</td><td class="mono" style="padding:12px 16px">ease-out</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Progress halqa / chiziq</td><td style="padding:12px 16px">0 dan qiymatgacha to'lish</td><td class="mono" style="padding:12px 16px">600ms</td><td class="mono" style="padding:12px 16px">cubic-bezier(.2,.7,.2,1)</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Hero geometriya</td><td style="padding:12px 16px">SVG chiziqlar chiziladi (stroke-dashoffset), nuqta suzadi</td><td class="mono" style="padding:12px 16px">1.2s / 6s loop</td><td class="mono" style="padding:12px 16px">ease-in-out</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">Test javobi</td><td style="padding:12px 16px">to'g'ri: yashil puls; noto'g'ri: 3px chapga-o'ngga silkinish</td><td class="mono" style="padding:12px 16px">320ms</td><td class="mono" style="padding:12px 16px">ease-out</td></tr>
+      <tr style="border-top:1px solid #EFE9DC"><td style="padding:12px 16px">prefers-reduced-motion</td><td style="padding:12px 16px">Barcha harakat o'chadi, faqat opacity qoladi</td><td class="mono" style="padding:12px 16px">—</td><td class="mono" style="padding:12px 16px">—</td></tr>
+    </tbody></table></div>
+</section>
+</div>

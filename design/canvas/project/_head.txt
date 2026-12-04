@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>TITLE</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+a{color:#1E3A6E}a:hover{color:#16305C}
+.card{background:#fff;border:1px solid #E6DFD0;border-radius:16px}
+</style>
+</helmet>

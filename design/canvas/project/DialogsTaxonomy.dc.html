@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Dialoglar: taksonomiya</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+a{color:#1E3A6E}a:hover{color:#16305C}
+.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid #D9D0BD;background:#fff;color:#161B2E;font:500 13.5px Geist,sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.p{background:#1E3A6E;border-color:#1E3A6E;color:#fff}.btn.g{background:transparent;border-color:transparent;color:#3A4053}.btn.d{background:#B3412E;border-color:#B3412E;color:#fff}.btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.inp{height:36px;border-radius:10px;border:1px solid #D9D0BD;background:#fff;padding:0 12px;font:13.5px Geist,sans-serif;color:#161B2E;box-sizing:border-box;width:100%}
+.lbl{font-size:12.5px;font-weight:600;color:#3A4053;display:block;margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;background:#F3EEE2;color:#3A4053;white-space:nowrap}
+.th{font:500 11px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#585E70;text-align:left;padding:10px 14px;border-bottom:1px solid #E6DFD0;white-space:nowrap}
+.td{padding:12px 14px;border-bottom:1px solid #EFE8D9;font-size:13.5px;vertical-align:top}
+.eyebrow{margin:0;font:500 11px 'Geist Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#8A6417}
+.h1{margin:4px 0 0;font-family:'Instrument Serif',serif;font-weight:400;font-size:40px;line-height:1.05;letter-spacing:-.01em}
+.muted{color:#585E70}
+.dlg{background:#fff;border-radius:18px;box-shadow:0 30px 60px -20px rgba(22,27,46,.45),0 0 0 1px rgba(22,27,46,.06);padding:22px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box}
+.scrim{background:rgba(22,27,46,.38);border-radius:16px;padding:40px 24px;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box}
+.cap{margin:0 0 10px;font:500 11px 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#585E70}
+.card{background:#fff;border:1px solid #E6DFD0;border-radius:16px}
+</style>
+</helmet>
+<div style="width:1440px;min-height:1500px;box-sizing:border-box;padding:48px;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;gap:28px">
+  <div><p class="eyebrow">Dialoglar · 2/3</p><h1 class="h1" style="font-size:44px">Taksonomiya va import</h1><p class="muted" style="margin:8px 0 0;font-size:15px">Mavzu va metod dialoglari bir xil: nomi, ta'rifi, asosiy (parent) tanlovi. Manbada logo ham bor.</p></div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+    <section>
+      <p class="cap">Yangi mavzu / metod</p>
+      <div class="scrim"><form class="dlg" role="dialog" aria-label="Yangi mavzu" style="width:100%">
+        <h2 class="serif" style="margin:0;font-size:26px">Yangi mavzu</h2>
+        <div><label class="lbl" for="tn">Nomi</label><input id="tn" class="inp" placeholder="Masalan: Tengsizliklar" style="box-shadow:0 0 0 3px rgba(30,58,110,.15);border-color:#1E3A6E"></div>
+        <div><label class="lbl" for="tp">Asosiy mavzu</label><button id="tp" type="button" class="inp" style="text-align:left;display:flex;align-items:center">Algebra<span style="margin-left:auto;color:#585E70">▾</span></button></div>
+        <div><label class="lbl" for="td">Ta'rifi</label><textarea id="td" class="inp" style="height:80px;padding:10px 12px"></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="submit" class="btn p">Saqlash</button></div>
+      </form></div>
+    </section>
+
+    <section>
+      <p class="cap">Manbani tahrirlash</p>
+      <div class="scrim"><form class="dlg" role="dialog" aria-label="Manbani tahrirlash" style="width:100%">
+        <h2 class="serif" style="margin:0;font-size:26px">Manbani tahrirlash</h2>
+        <div style="display:flex;gap:14px;align-items:center"><span style="width:64px;height:64px;border-radius:16px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font:28px 'Instrument Serif',serif">24</span><div style="display:flex;flex-direction:column;gap:6px"><span class="lbl" style="margin:0">Logo (ixtiyoriy)</span><span style="display:flex;gap:6px"><button type="button" class="btn sm">Almashtirish</button><button type="button" class="btn sm g" style="color:#B3412E">Olib tashlash</button></span></div></div>
+        <div><label class="lbl" for="sn">Nomi</label><input id="sn" class="inp" value="Respublika olimpiadasi 2024"></div>
+        <div><label class="lbl" for="sp">Asosiy manba</label><button id="sp" type="button" class="inp" style="text-align:left;display:flex">Respublika olimpiadasi<span style="margin-left:auto;color:#585E70">▾</span></button></div>
+        <div><label class="lbl" for="si">Ma'lumot (ixtiyoriy)</label><textarea id="si" class="inp" style="height:64px;padding:10px 12px" placeholder="Manba haqida qo'shimcha izoh, havola, eslatma…"></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="submit" class="btn p" disabled style="opacity:.7"><span style="width:12px;height:12px;border-radius:99px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff"></span>Saqlanmoqda…</button></div>
+      </form></div>
+    </section>
+
+    <section>
+      <p class="cap">Yosh toifasi + xato holati</p>
+      <div class="scrim"><form class="dlg" role="dialog" aria-label="Yangi yosh toifasi" style="width:100%">
+        <h2 class="serif" style="margin:0;font-size:26px">Yangi yosh toifasi</h2>
+        <div><label class="lbl" for="an">Nomi</label><input id="an" class="inp" value="8-sinf" aria-invalid="true" style="border-color:#B3412E;box-shadow:0 0 0 3px rgba(179,65,46,.12)"><p role="alert" style="margin:6px 0 0;font-size:12.5px;color:#B3412E">Bu nom allaqachon mavjud</p></div>
+        <div><label class="lbl" for="ad">Ta'rifi (ixtiyoriy)</label><textarea id="ad" class="inp" style="height:64px;padding:10px 12px" placeholder="Masalan: Talaba, 8-sinf, Professional"></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="submit" class="btn p">Saqlash</button></div>
+      </form></div>
+    </section>
+  </div>
+
+  <section>
+    <p class="cap">XLSX dan import — 3 holat</p>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+      <div class="dlg" role="dialog" aria-label="XLSX dan mavzularni import qilish">
+        <h2 class="serif" style="margin:0;font-size:24px">XLSX dan mavzularni import qilish</h2>
+        <div style="border:1.5px dashed #D9D0BD;border-radius:14px;padding:26px;text-align:center;background:#F8F4EA"><p class="serif" style="margin:0;font-size:30px;color:#1E3A6E">⇪</p><p style="margin:6px 0 2px;font-weight:600;font-size:14px">Faylni tanlang</p><p class="muted" style="margin:0;font-size:12.5px">.xlsx · ustunlar: name, description, parent_id</p></div>
+        <p class="muted" style="margin:0;font-size:12.5px">parent_id = 0 — yuqori daraja. Mavjud kod T###### bilan bog'lash mumkin.</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Yopish</button><button type="button" class="btn p" disabled style="opacity:.5">Tekshirish</button></div>
+      </div>
+      <div class="dlg" role="dialog" aria-label="Tekshirish natijasi">
+        <h2 class="serif" style="margin:0;font-size:24px">Tekshirish natijasi</h2>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center"><div style="border-radius:12px;background:#F8F4EA;padding:10px"><p class="serif" style="margin:0;font-size:26px">36</p><p class="muted" style="margin:0;font-size:11.5px">Jami</p></div><div style="border-radius:12px;background:#E2F1E9;padding:10px"><p class="serif" style="margin:0;font-size:26px;color:#2E7D5B">34</p><p style="margin:0;font-size:11.5px;color:#2E7D5B">To'g'ri</p></div><div style="border-radius:12px;background:#FBEAE6;padding:10px"><p class="serif" style="margin:0;font-size:26px;color:#B3412E">2</p><p style="margin:0;font-size:11.5px;color:#8E2F1F">Xato</p></div></div>
+        <div style="border-radius:10px;border:1px solid #E6DFD0;font-size:12.5px"><div style="padding:8px 10px;border-bottom:1px solid #EFE8D9"><span class="mono">12-qator</span> · <span style="color:#B3412E">parent_id 99 topilmadi</span></div><div style="padding:8px 10px"><span class="mono">27-qator</span> · <span style="color:#B3412E">name bo'sh</span></div></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Faylni olib tashlash</button><button type="button" class="btn p" disabled style="opacity:.5">Importni boshlash</button></div>
+      </div>
+      <div class="dlg" role="alertdialog" aria-label="Tasdiqlash">
+        <h2 class="serif" style="margin:0;font-size:24px">Tasdiqlash</h2>
+        <p style="margin:0;font-size:14px;line-height:1.6">36 ta mavzu qo'shiladi. Davom etamizmi?</p>
+        <div style="height:6px;border-radius:9px;background:#EFE8D9"><div style="width:100%;height:6px;border-radius:9px;background:#2E7D5B"></div></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Yopish</button><button type="button" class="btn p">Ha, qo'shamiz</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

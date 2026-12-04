@@ -1,0 +1,34 @@
+<div style="min-height:1100px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div><p class="eyebrow">Boshqaruv</p><h1 class="h1">Platforma</h1><p class="muted" style="margin:6px 0 0;font-size:14px">Butun platforma bo'yicha umumiy ko'rsatkichlar.</p></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
+      <div class="card" style="padding:18px"><p class="cap" style="margin-bottom:6px">O'qituvchilar</p><p class="serif" style="margin:0;font-size:44px;line-height:1">[N]</p></div>
+      <div class="card" style="padding:18px"><p class="cap" style="margin-bottom:6px">O'quvchilar</p><p class="serif" style="margin:0;font-size:44px;line-height:1">[N]</p></div>
+      <div class="card" style="padding:18px"><p class="cap" style="margin-bottom:6px">Kurslar</p><p class="serif" style="margin:0;font-size:44px;line-height:1">[N]</p></div>
+      <div class="card" style="padding:18px"><p class="cap" style="margin-bottom:6px">Topshiriqlar</p><p class="serif" style="margin:0;font-size:44px;line-height:1">[N]</p></div>
+    </div>
+    <div class="card" style="padding:20px">
+      <div style="display:flex;align-items:center;margin-bottom:12px"><b style="font-weight:600">Topshiriqlar</b><span class="muted" style="margin-left:auto;font-size:12.5px">So'nggi 30 kun</span></div>
+      <svg viewBox="0 0 600 150" style="width:100%;height:150px" role="img" aria-label="So'nggi 30 kundagi topshiriqlar grafigi (namuna)"><g stroke="#EFE8D9"><line x1="0" y1="30" x2="600" y2="30"/><line x1="0" y1="75" x2="600" y2="75"/><line x1="0" y1="120" x2="600" y2="120"/></g><path d="M0 120 L40 104 L80 110 L120 86 L160 92 L200 70 L240 78 L280 58 L320 66 L360 44 L400 52 L440 38 L480 46 L520 28 L560 34 L600 22 L600 140 L0 140Z" fill="#E3ECF9"/><path d="M0 120 L40 104 L80 110 L120 86 L160 92 L200 70 L240 78 L280 58 L320 66 L360 44 L400 52 L440 38 L480 46 L520 28 L560 34 L600 22" fill="none" stroke="#1E3A6E" stroke-width="2"/></svg>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap"><div><h2 class="h1" style="font-size:36px">Audit jurnali</h2><p class="muted" style="margin:6px 0 0;font-size:14px">Kim, qachon, nimani o'zgartirgani. Vaqt: Toshkent.</p></div><select class="inp" aria-label="Hodisa" style="width:auto;height:34px;margin-left:auto"><option>Barcha hodisalar</option></select></div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table style="border-collapse:collapse;width:100%;min-width:700px">
+        <thead><tr><th class="th">Vaqt</th><th class="th">Kim</th><th class="th">Hodisa</th><th class="th">Tafsilot</th></tr></thead>
+        <tbody>
+          <tr><td class="td mono" style="font-size:12.5px;white-space:nowrap">04.12 · 12:41</td><td class="td">Sadikov K.</td><td class="td"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">problem.update</span></td><td class="td muted">P0001204 — matn o'zgardi</td></tr>
+          <tr><td class="td mono" style="font-size:12.5px;white-space:nowrap">04.12 · 11:02</td><td class="td">Dilnoza K.</td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">course.publish</span></td><td class="td muted">Planimetriya asoslari</td></tr>
+          <tr><td class="td mono" style="font-size:12.5px;white-space:nowrap">03.12 · 18:20</td><td class="td">Sadikov K.</td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">teacher.block</span></td><td class="td muted">Bekzod Aliyev</td></tr>
+          <tr><td class="td mono" style="font-size:12.5px;white-space:nowrap">03.12 · 09:15</td><td class="td">Sadikov K.</td><td class="td"><span class="chip" style="background:#F4E8CB;color:#8A6417">import.problems</span></td><td class="td muted">48 ta masala, viloyat-2024.zip</td></tr>
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:flex-end;padding:12px 14px"><button type="button" class="btn sm g">Keyingi sahifa →</button></div>
+    </div>
+  </section>
+</main>
+</div>

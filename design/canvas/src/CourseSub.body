@@ -1,0 +1,57 @@
+<div style="min-height:1300px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap"><div><p class="eyebrow">Kontent</p><h1 class="h1">Kurslar</h1></div><button type="button" class="btn sm p" style="margin-left:auto">+ Yangi kurs</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px">
+      <a href="#" class="card" style="padding:18px;text-decoration:none;color:#161B2E;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between"><span style="width:40px;height:40px;border-radius:10px;background:#1E3A6E;color:#D9AE5B;display:flex;align-items:center;justify-content:center;font:italic 20px 'Instrument Serif',serif">x²</span><span class="chip" style="background:#E2F1E9;color:#2E7D5B">Nashr etilgan</span></div><b class="serif" style="font-weight:400;font-size:22px;line-height:1.15">Algebra: olimpiadaga tayyorlov</b><span class="muted" style="font-size:12.5px">46 step · 28 o'quvchi · 2 kun oldin</span></a>
+      <a href="#" class="card" style="padding:18px;text-decoration:none;color:#161B2E;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between"><span style="width:40px;height:40px;border-radius:10px;background:#F4E8CB;color:#8A6417;display:flex;align-items:center;justify-content:center;font:italic 20px 'Instrument Serif',serif">△</span><span class="chip">Qoralama</span></div><b class="serif" style="font-weight:400;font-size:22px;line-height:1.15">Planimetriya asoslari</b><span class="muted" style="font-size:12.5px">12 step · 0 o'quvchi · bugun</span></a>
+      <a href="#" class="card" style="padding:18px;text-decoration:none;color:#585E70;display:flex;flex-direction:column;gap:12px;opacity:.75"><div style="display:flex;justify-content:space-between"><span style="width:40px;height:40px;border-radius:10px;background:#EFE8D9;display:flex;align-items:center;justify-content:center;font:italic 20px 'Instrument Serif',serif">ℕ</span><span class="chip" style="background:#EFE8D9">Arxiv</span></div><b class="serif" style="font-weight:400;font-size:22px;line-height:1.15;color:#161B2E">Sonlar nazariyasi 2025</b><span style="font-size:12.5px">38 step · 31 o'quvchi</span></a>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2 class="serif" style="margin:0;font-size:32px">Algebra: olimpiadaga tayyorlov</h2><span class="chip" style="background:#E2F1E9;color:#2E7D5B">Nashr etilgan</span><span style="margin-left:auto;display:flex;gap:6px"><button type="button" class="btn sm">Qoralamaga qaytarish</button><button type="button" class="btn sm g">Arxivlash</button></span></div>
+    <nav aria-label="Kurs bo'limlari" style="display:flex;gap:4px;border-bottom:1px solid #E6DFD0;overflow-x:auto">
+      <a href="#" style="padding:10px 12px;text-decoration:none;color:#585E70;font-size:13.5px;white-space:nowrap">Tuzilma</a>
+      <a href="#" style="padding:10px 12px;text-decoration:none;color:#585E70;font-size:13.5px;white-space:nowrap">Jurnal</a>
+      <a href="#" style="padding:10px 12px;text-decoration:none;color:#585E70;font-size:13.5px;white-space:nowrap">O'quvchilar</a>
+      <a href="#" aria-current="page" style="padding:10px 12px;text-decoration:none;color:#1E3A6E;font-weight:600;font-size:13.5px;border-bottom:2px solid #B8862B;white-space:nowrap">Sozlamalar</a>
+      <a href="#" style="padding:10px 12px;text-decoration:none;color:#585E70;font-size:13.5px;white-space:nowrap">O'quvchi ko'zi bilan</a>
+    </nav>
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+      <form class="card" style="flex:1 1 420px;padding:22px;display:flex;flex-direction:column;gap:14px">
+        <div><label class="lbl" for="cn">Kurs nomi</label><input id="cn" class="inp" value="Algebra: olimpiadaga tayyorlov"></div>
+        <div><label class="lbl" for="cd">Tavsif</label><textarea id="cd" class="inp" style="height:76px;padding:10px 12px;resize:vertical">8–9-sinflar uchun 12 haftalik intensiv kurs.</textarea></div>
+        <label style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#F8F4EA;font-size:13.5px"><span style="width:38px;height:22px;border-radius:99px;background:#1E3A6E;position:relative;flex:none"><span style="position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:99px;background:#fff"></span></span><span><b style="font-weight:600">Ketma-ket ochilish</b><br><span class="muted" style="font-size:12.5px">Keyingi point oldingisi tugagach ochiladi</span></span></label>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px"><label class="lbl" for="ca">Urinishlar soni (bo'sh = cheksiz)</label><input id="ca" class="inp" value="3"></div>
+          <div style="flex:1;min-width:180px"><label class="lbl" for="cs">Masala yechimini o'quvchiga ko'rsatish</label><select id="cs" class="inp"><option>Baholangandan keyin</option></select></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px"><button type="button" class="btn p">Saqlash</button><span style="font-size:12.5px;color:#2E7D5B">✓ Saqlandi</span></div>
+      </form>
+      <section class="card" style="flex:1 1 360px;padding:0;overflow:hidden">
+        <div style="display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #EFE8D9"><b style="font-weight:600">O'quvchilar</b><span class="chip" style="margin-left:8px">28</span><button type="button" class="btn sm p" style="margin-left:auto">Biriktirish</button></div>
+        <div style="padding:8px 16px;border-bottom:1px solid #EFE8D9;display:flex;gap:8px;font-size:12.5px"><button type="button" class="btn sm g">Hammasini tanlash</button><button type="button" class="btn sm g">Hech birini</button></div>
+        <label style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #EFE8D9;font-size:13.5px"><input type="checkbox" checked style="accent-color:#1E3A6E"><span style="width:28px;height:28px;border-radius:99px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">AR</span>Aziz Rahimov<span class="muted" style="margin-left:auto;font-size:12px">72%</span></label>
+        <label style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #EFE8D9;font-size:13.5px"><input type="checkbox" style="accent-color:#1E3A6E"><span style="width:28px;height:28px;border-radius:99px;background:#F4E8CB;color:#8A6417;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">MS</span>Madina Saidova<span class="muted" style="margin-left:auto;font-size:12px">biriktirilmagan</span></label>
+        <label style="display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13.5px"><input type="checkbox" checked style="accent-color:#1E3A6E"><span style="width:28px;height:28px;border-radius:99px;background:#E2F1E9;color:#2E7D5B;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">JT</span>Jasur Toshev<span class="muted" style="margin-left:auto;font-size:12px">41%</span></label>
+      </section>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 class="serif" style="margin:0;font-size:28px">Jurnal</h2>
+    <div class="card" style="padding:0;overflow:auto">
+      <table style="border-collapse:collapse;width:100%;min-width:720px;font-size:13px">
+        <thead><tr><th class="th" style="position:sticky;left:0;background:#fff">O'quvchi</th><th class="th">Progress</th><th class="th" title="P0001204">1.1·M1</th><th class="th">1.1·T1</th><th class="th">1.2·M1</th><th class="th">1.2·M2</th><th class="th">2.1·T1</th></tr></thead>
+        <tbody>
+          <tr><td class="td" style="position:sticky;left:0;background:#fff;font-weight:500">Aziz Rahimov</td><td class="td"><span style="display:inline-block;width:90px;height:6px;border-radius:9px;background:#EFE8D9;vertical-align:middle"><span style="display:block;width:72%;height:6px;border-radius:9px;background:#2E7D5B"></span></span> 72%</td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">10/10</span></td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">5/5</span></td><td class="td"><span class="chip" style="background:#FBEFD9;color:#9A6512">● kutmoqda</span></td><td class="td"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">6/10</span></td><td class="td muted">—</td></tr>
+          <tr><td class="td" style="position:sticky;left:0;background:#fff;font-weight:500">Jasur Toshev</td><td class="td"><span style="display:inline-block;width:90px;height:6px;border-radius:9px;background:#EFE8D9;vertical-align:middle"><span style="display:block;width:41%;height:6px;border-radius:9px;background:#B8862B"></span></span> 41%</td><td class="td"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">7/10</span></td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">0/5</span></td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">kechikkan</span></td><td class="td muted">—</td><td class="td muted">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin:0;font-size:12.5px">Katakcha bosilsa — o'sha yechimni baholash ekrani ochiladi.</p>
+  </section>
+</main>
+</div>

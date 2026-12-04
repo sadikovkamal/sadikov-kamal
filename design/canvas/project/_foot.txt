@@ -1,0 +1,8 @@
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":W,"height":H}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Taksonomiya</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+a{color:#1E3A6E}a:hover{color:#16305C}
+.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid #D9D0BD;background:#fff;color:#161B2E;font:500 13.5px Geist,sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.p{background:#1E3A6E;border-color:#1E3A6E;color:#fff}.btn.g{background:transparent;border-color:transparent;color:#3A4053}.btn.d{background:#B3412E;border-color:#B3412E;color:#fff}.btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.inp{height:36px;border-radius:10px;border:1px solid #D9D0BD;background:#fff;padding:0 12px;font:13.5px Geist,sans-serif;color:#161B2E;box-sizing:border-box;width:100%}
+.lbl{font-size:12.5px;font-weight:600;color:#3A4053;display:block;margin-bottom:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;background:#F3EEE2;color:#3A4053;white-space:nowrap}
+.th{font:500 11px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#585E70;text-align:left;padding:10px 14px;border-bottom:1px solid #E6DFD0;white-space:nowrap}
+.td{padding:12px 14px;border-bottom:1px solid #EFE8D9;font-size:13.5px;vertical-align:top}
+.eyebrow{margin:0;font:500 11px 'Geist Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#8A6417}
+.h1{margin:4px 0 0;font-family:'Instrument Serif',serif;font-weight:400;font-size:40px;line-height:1.05;letter-spacing:-.01em}
+.muted{color:#585E70}
+.dlg{background:#fff;border-radius:18px;box-shadow:0 30px 60px -20px rgba(22,27,46,.45),0 0 0 1px rgba(22,27,46,.06);padding:22px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box}
+.scrim{background:rgba(22,27,46,.38);border-radius:16px;padding:40px 24px;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box}
+.cap{margin:0 0 10px;font:500 11px 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#585E70}
+.card{background:#fff;border:1px solid #E6DFD0;border-radius:16px}
+</style>
+</helmet>
+<div style="min-height:1100px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+<aside style="flex:1 1 240px;max-width:248px;min-width:220px;background:#F3EEE2;border-right:1px solid #E6DFD0;display:flex;flex-direction:column;padding:18px 12px;gap:18px;box-sizing:border-box">
+  <div style="display:flex;align-items:center;gap:10px;padding:0 8px"><svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1E3A6E"/><path d="M7.5 27.5l4-2 5 10.5 7-23.5h17.5" stroke="#D9AE5B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="32.6" y="32.5" font-family="Instrument Serif" font-style="italic" font-size="19" fill="#FAF7F0" text-anchor="middle">sk</text></svg><span class="serif" style="font-size:20px">Sadikov Kamal</span></div>
+  <button type="button" style="height:38px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;font:13px Geist,sans-serif;color:#4A5062">⌕ Qidirish…<span class="mono" style="margin-left:auto;font-size:11px">⌘K</span></button>
+  <nav style="display:flex;flex-direction:column;gap:2px;font-size:13.5px">
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Dashboard</a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#6B7080;text-transform:uppercase">Kontent</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Masalalar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Testlar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Kurslar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>O'quvchilar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Topshiriqlar<span style="margin-left:auto;padding:1px 7px;border-radius:99px;background:#1E3A6E;color:#fff;font-size:11px">12</span></a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#6B7080;text-transform:uppercase">Taksonomiya</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Masala yaratish</a>
+    <a href="#" aria-current="page" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;background:#fff;color:#1E3A6E;font-weight:600;box-shadow:0 1px 2px rgba(22,27,46,.08)"><span style="width:6px;height:6px;border-radius:9px;background:#B8862B"></span>Mavzular</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Metodlar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Manbalar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Yosh toifasi</a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#6B7080;text-transform:uppercase">Boshqaruv</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Platforma</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>O'qituvchilar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Audit jurnali</a>
+  </nav>
+  <div style="margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#fff;border:1px solid #E6DFD0"><span style="width:32px;height:32px;border-radius:99px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">SK</span><div style="min-width:0"><p style="margin:0;font-size:13px;font-weight:600">Sadikov Kamal</p><p style="margin:0;font-size:11.5px;color:#4A5062">O'qituvchi · Admin</p></div></div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+  <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div><p class="eyebrow">Taksonomiya</p><h1 class="h1">Mavzular</h1><p class="muted" style="margin:6px 0 0;font-size:14px">Masalalarni guruhlash uchun daraxt. Metodlar sahifasi xuddi shu ko'rinishda.</p></div>
+    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm">XLSX import</button><button type="button" class="btn sm p">+ Yangi mavzu</button></div>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <section class="card" style="flex:999 1 520px;min-width:0;padding:0;overflow:hidden">
+      <div style="display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid #EFE8D9;flex-wrap:wrap"><input class="inp" type="search" aria-label="Mavzu qidirish" placeholder="Mavzu qidirish…" style="max-width:280px;height:32px"><button type="button" class="btn sm g">Hammasini ochish</button><span class="muted" style="margin-left:auto;font-size:12.5px">42 mavzu · 1 284 masala</span></div>
+      <ul style="list-style:none;margin:0;padding:6px;font-size:14px">
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px"><span style="color:#585E70">▾</span><b style="font-weight:600">Algebra</b><span class="mono muted" style="font-size:11.5px">T000001</span><span class="chip" style="margin-left:auto">612</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 34px;border-radius:9px"><span style="color:#585E70">▾</span>Tenglamalar<span class="mono muted" style="font-size:11.5px">T000004</span><span class="chip" style="margin-left:auto">214</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 58px;border-radius:9px;background:#F3EEE2"><span style="width:10px"></span>Kvadrat tenglamalar<span class="mono muted" style="font-size:11.5px">T000012</span>
+          <span style="margin-left:auto;display:flex;gap:2px"><button type="button" class="btn sm g" aria-label="Ichki mavzu qo'shish" style="height:26px">+</button><button type="button" class="btn sm g" style="height:26px">Tahrirlash</button><button type="button" class="btn sm g" style="height:26px;color:#B3412E">O'chirish</button></span><span class="chip">96</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 58px;border-radius:9px"><span style="width:10px"></span>Viyet teoremasi<span class="mono muted" style="font-size:11.5px">T000013</span><span class="chip" style="margin-left:auto">41</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 58px;border-radius:9px"><span style="width:10px"></span>Parametrli tenglamalar<span class="mono muted" style="font-size:11.5px">T000014</span><span class="chip" style="margin-left:auto">77</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 34px;border-radius:9px"><span style="color:#585E70">▸</span>Tengsizliklar<span class="mono muted" style="font-size:11.5px">T000005</span><span class="chip" style="margin-left:auto">188</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 34px;border-radius:9px"><span style="color:#585E70">▸</span>Funksional tenglamalar<span class="mono muted" style="font-size:11.5px">T000006</span><span class="chip" style="margin-left:auto">57</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px"><span style="color:#585E70">▸</span><b style="font-weight:600">Geometriya</b><span class="mono muted" style="font-size:11.5px">T000002</span><span class="chip" style="margin-left:auto">401</span></li>
+        <li style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px"><span style="color:#585E70">▸</span><b style="font-weight:600">Sonlar nazariyasi</b><span class="mono muted" style="font-size:11.5px">T000003</span><span class="chip" style="margin-left:auto">271</span></li>
+      </ul>
+    </section>
+    <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="padding:18px"><p class="cap">Bo'sh holat</p><div style="text-align:center;padding:12px 0"><p class="serif" style="margin:0;font-size:40px;color:#B8862B">∅</p><p style="margin:6px 0 2px;font-weight:600">Metodlar topilmadi</p><p class="muted" style="margin:0 0 12px;font-size:13px">Yuqoridagi tugma orqali birinchi metodni qo'shing.</p><button type="button" class="btn sm p">+ Metod</button></div></div>
+      <div class="card" style="padding:18px;font-size:13px"><p class="cap">Maslahat</p><p class="muted" style="margin:0;line-height:1.6">Masalaga faqat ichki (barg) mavzu biriktiriladi. Guruhlar faqat tartib uchun.</p></div>
+    </aside>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <section style="flex:999 1 520px;min-width:0">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 class="serif" style="margin:0;font-size:28px">Manbalar</h2><nav aria-label="Breadcrumb" class="muted" style="font-size:13px">Barchasi / <b style="color:#161B2E;font-weight:500">Respublika olimpiadasi</b></nav><button type="button" class="btn sm p" style="margin-left:auto">+ Yangi manba</button></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px">
+        <a href="#" class="card" style="padding:16px;text-decoration:none;color:#161B2E;display:flex;flex-direction:column;gap:10px"><span style="width:40px;height:40px;border-radius:10px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font:20px 'Instrument Serif',serif">24</span><b style="font-weight:600">2024</b><span class="muted" style="font-size:12.5px">3 bosqich · 148 masala</span></a>
+        <a href="#" class="card" style="padding:16px;text-decoration:none;color:#161B2E;display:flex;flex-direction:column;gap:10px"><span style="width:40px;height:40px;border-radius:10px;background:#F4E8CB;color:#8A6417;display:flex;align-items:center;justify-content:center;font:20px 'Instrument Serif',serif">23</span><b style="font-weight:600">2023</b><span class="muted" style="font-size:12.5px">3 bosqich · 132 masala</span></a>
+        <a href="#" class="card" style="padding:16px;text-decoration:none;color:#161B2E;display:flex;flex-direction:column;gap:10px"><span style="width:40px;height:40px;border-radius:10px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font:20px 'Instrument Serif',serif">22</span><b style="font-weight:600">2022</b><span class="muted" style="font-size:12.5px">2 bosqich · 97 masala</span></a>
+        <button type="button" style="border:1.5px dashed #D9D0BD;border-radius:16px;background:transparent;min-height:130px;font:13.5px Geist,sans-serif;color:#585E70">+ Ichki manba</button>
+      </div>
+    </section>
+    <section style="flex:1 1 280px">
+      <h2 class="serif" style="margin:0 0 10px;font-size:28px">Yosh toifalari</h2>
+      <div class="card" style="padding:6px">
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:14px"><span style="color:#A3A8B8">⋮⋮</span>5–6-sinf<span class="chip" style="margin-left:auto">212</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:14px;background:#F3EEE2"><span style="color:#A3A8B8">⋮⋮</span>8-sinf<span class="chip" style="margin-left:auto">388</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;font-size:14px"><span style="color:#A3A8B8">⋮⋮</span>Talaba<span class="chip" style="margin-left:auto">64</span></div>
+        <form style="display:flex;gap:6px;padding:8px;border-top:1px solid #EFE8D9;margin-top:4px"><input class="inp" aria-label="Yangi yosh toifasi qo'shish" placeholder="Yangi toifa…" style="height:32px"><button type="button" class="btn sm p">Qo'shish</button></form>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<div style="min-height:1300px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:24px">
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap"><div><p class="eyebrow">Kontent</p><h1 class="h1">O'quvchilar</h1><p class="muted" style="margin:6px 0 0;font-size:14px">O'quvchilar ro'yxati va taklif havolalari.</p></div><div style="margin-left:auto;display:flex;gap:8px"><button type="button" class="btn sm">Taklif havolasi</button><button type="button" class="btn sm p">+ Yangi o'quvchi</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="inp" type="search" aria-label="O'quvchi qidirish" placeholder="Ism yoki Telegram ID…" style="max-width:280px;height:34px"><button type="button" class="chip" style="border:0;background:#1E3A6E;color:#fff">Hammasi · 64</button><button type="button" class="chip" style="border:0">Faol · 58</button><button type="button" class="chip" style="border:0">Botni bloklagan · 6</button></div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table style="border-collapse:collapse;width:100%;min-width:640px">
+        <thead><tr><th class="th">Ism</th><th class="th">Bot</th><th class="th">Kurslar</th><th class="th">Qo'shilgan</th><th class="th"></th></tr></thead>
+        <tbody>
+          <tr><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">AR</span><a href="#" style="text-decoration:none;font-weight:500">Aziz Rahimov</a></span></td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">Faol</span></td><td class="td muted">2</td><td class="td muted">03.09.2026</td><td class="td" style="text-align:right"><button type="button" class="btn sm g" aria-label="Amallar">⋯</button></td></tr>
+          <tr><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#F4E8CB;color:#8A6417;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">MS</span><a href="#" style="text-decoration:none;font-weight:500">Madina Saidova</a></span></td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">Botni bloklagan</span></td><td class="td muted">1</td><td class="td muted">11.10.2026</td><td class="td" style="text-align:right"><button type="button" class="btn sm g" aria-label="Amallar">⋯</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+      <p class="cap" style="margin:0">Taklif havolalari</p>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px"><code class="mono" style="padding:5px 9px;border-radius:8px;background:#F3EEE2">t.me/[BOT]?start=inv_8Kq2…</code><span class="muted">Algebra kursiga · 4/20 ishlatilgan · 6 kun qoldi</span><span style="margin-left:auto;display:flex;gap:4px"><button type="button" class="btn sm">Nusxalash</button><button type="button" class="btn sm g" style="color:#B3412E">Bekor qilish</button></span></div>
+    </div>
+  </section>
+
+  <section style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div class="card" style="flex:1 1 380px;padding:22px;display:flex;flex-direction:column;gap:16px">
+      <nav aria-label="Breadcrumb" class="muted" style="font-size:13px">O'quvchilar / Aziz Rahimov</nav>
+      <div style="display:flex;align-items:center;gap:14px"><span style="width:56px;height:56px;border-radius:99px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font:22px 'Instrument Serif',serif">AR</span><div><h2 class="serif" style="margin:0;font-size:30px">Aziz Rahimov</h2><p class="muted" style="margin:2px 0 0;font-size:13px">Telegram ID 5520…91 · @aziz_r · Faol</p></div><button type="button" class="btn sm" style="margin-left:auto">Ismni tahrirlash</button></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center">
+        <div style="border-radius:12px;background:#F8F4EA;padding:12px"><p class="serif" style="margin:0;font-size:28px">72%</p><p class="muted" style="margin:0;font-size:11.5px">o'rtacha progress</p></div>
+        <div style="border-radius:12px;background:#F8F4EA;padding:12px"><p class="serif" style="margin:0;font-size:28px">34</p><p class="muted" style="margin:0;font-size:11.5px">yechim</p></div>
+        <div style="border-radius:12px;background:#F8F4EA;padding:12px"><p class="serif" style="margin:0;font-size:28px;color:#B3412E">2</p><p class="muted" style="margin:0;font-size:11.5px">kechikkan</p></div>
+      </div>
+      <div><p class="cap">Kurslari</p>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EFE8D9;font-size:14px"><span style="flex:1">Algebra: olimpiadaga tayyorlov</span><span style="width:100px;height:6px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:72%;height:6px;border-radius:9px;background:#2E7D5B"></span></span><button type="button" class="btn sm g" style="color:#B3412E">Chiqarish</button></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;font-size:14px"><span style="flex:1">Planimetriya asoslari</span><span style="width:100px;height:6px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:12%;height:6px;border-radius:9px;background:#B8862B"></span></span><button type="button" class="btn sm g" style="color:#B3412E">Chiqarish</button></div>
+      </div>
+    </div>
+
+    <div style="flex:1 1 420px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap"><div><p class="eyebrow">Boshqaruv</p><h2 class="h1" style="font-size:36px">O'qituvchilar</h2></div><button type="button" class="btn sm p" style="margin-left:auto">+ Yangi o'qituvchi</button></div>
+      <div class="card" style="padding:0;overflow:auto">
+        <table style="border-collapse:collapse;width:100%;min-width:520px">
+          <thead><tr><th class="th">Ism</th><th class="th">Holat</th><th class="th">Masalalar</th><th class="th">Kurslar</th><th class="th"></th></tr></thead>
+          <tbody>
+            <tr><td class="td"><b style="font-weight:500">Dilnoza Karimova</b><br><span class="muted" style="font-size:12px">dilnoza@[maktab].uz</span></td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">Faol</span></td><td class="td">212</td><td class="td">3</td><td class="td" style="text-align:right"><button type="button" class="btn sm g">Ko'rish rejimi</button></td></tr>
+            <tr style="opacity:.7"><td class="td"><b style="font-weight:500">Bekzod Aliyev</b><br><span class="muted" style="font-size:12px">bekzod@[maktab].uz</span></td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">Bloklangan</span></td><td class="td">48</td><td class="td">1</td><td class="td" style="text-align:right"><button type="button" class="btn sm g">Faollashtirish</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div role="status" style="border-radius:12px;background:#FBEFD9;color:#6B4708;padding:10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Siz Dilnoza Karimova paneliga faqat ko'rish rejimida kirgansiz.<button type="button" class="btn sm" style="margin-left:auto">Chiqish</button></div>
+    </div>
+  </section>
+</main>
+</div>

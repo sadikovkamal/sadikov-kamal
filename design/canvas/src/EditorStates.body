@@ -1,0 +1,197 @@
+<div style="width:1440px;min-height:1500px;box-sizing:border-box;padding:48px;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;gap:28px">
+  <div>
+    <p class="eyebrow">Muharrir tizimi</p>
+    <h1 class="h1" style="font-size:44px">Bloklar, menyular va har bir holat</h1>
+    <p class="muted" style="margin:8px 0 0;max-width:820px;font-size:15px;line-height:1.6">Bitta muharrir masala, yechim, test savoli va kurs pointida ishlaydi. Matn Markdown sifatida saqlanadi, shuning uchun sayt, Telegram Mini App va Word eksporti o'zgarishsiz ishlaydi.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+
+    <!-- 1 Slash menu -->
+    <section>
+      <p class="cap">1 · "/" menyusi — to'liq ro'yxat</p>
+      <div role="listbox" aria-label="Bloklar" style="background:#fff;border-radius:14px;box-shadow:0 24px 48px -18px rgba(22,27,46,.35),0 0 0 1px rgba(22,27,46,.08);padding:6px;font-size:13.5px">
+        <div style="padding:6px 8px 8px;border-bottom:1px solid #EFE8D9;margin-bottom:4px"><input class="inp" aria-label="Blok qidirish" value="/" style="height:32px"></div>
+        <p class="cap" style="margin:6px 8px">Matn</p>
+        <div role="option" aria-selected="true" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px;background:#E3ECF9"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">Aa</span>Matn<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080"></span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;font-size:16px">H1</span>Sarlavha 1<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">#</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;font-size:15px">H2</span>Sarlavha 2<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">##</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:15px">•</span>Belgili ro'yxat<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">-</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:12px">1.</span>Raqamli ro'yxat<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">1.</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;font-size:18px;color:#8A6417">∴</span>Izoh (iqtibos)<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">&gt;</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:12px">▦</span>Jadval</div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:12px">—</span>Ajratgich<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">---</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Geist Mono',monospace;font-size:11px">{}</span>Kod bloki<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">```</span></div>
+        <p class="cap" style="margin:8px 8px 6px">Matematika va media</p>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;font-style:italic">x</span>Qator ichida formula<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">$</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;font-style:italic">√x</span>Formula bloki<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">$$</span></div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:13px">▣</span>Rasm</div>
+        <p class="cap" style="margin:8px 8px 6px">Faqat kurs pointida</p>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-size:12px">▶</span>Video (YouTube)</div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font-family:'Instrument Serif',serif;color:#1E3A6E">Σ</span>Masala (bankdan)</div>
+        <div role="option" style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:9px"><span style="width:30px;height:30px;border-radius:8px;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;color:#8A6417;font-weight:600;font-size:12px">A</span>Test savoli (bankdan)</div>
+      </div>
+    </section>
+
+    <!-- 2 Bubble + turn into + block menu -->
+    <section style="display:flex;flex-direction:column;gap:24px">
+      <div>
+        <p class="cap">2 · Matn belgilanganda — format paneli</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:64px 18px 18px;position:relative">
+          <div role="toolbar" aria-label="Matn formati" style="position:absolute;top:14px;left:18px;display:flex;align-items:center;gap:2px;background:#161B2E;border-radius:10px;padding:4px;box-shadow:0 12px 30px -12px rgba(22,27,46,.6)">
+            <button type="button" style="height:28px;padding:0 8px;border:0;border-radius:7px;background:#2C3350;color:#EEE9DD;font:13px Geist,sans-serif">Sarlavha 2 ▾</button>
+            <button type="button" aria-label="Qalin" style="width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#EEE9DD;font-weight:700">B</button>
+            <button type="button" aria-label="Kursiv" style="width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#EEE9DD;font:italic 16px 'Instrument Serif',serif">i</button>
+            <button type="button" aria-label="Chizilgan" style="width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#EEE9DD;text-decoration:line-through">S</button>
+            <button type="button" aria-label="Kod" style="width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#EEE9DD;font:12px 'Geist Mono',monospace">&lt;&gt;</button>
+            <button type="button" aria-label="Havola" style="width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#EEE9DD">↗</button>
+            <button type="button" style="height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:#D9AE5B;font:italic 15px 'Instrument Serif',serif">√x</button>
+          </div>
+          <div style="position:absolute;top:52px;left:18px;width:190px;background:#fff;border-radius:12px;box-shadow:0 20px 40px -16px rgba(22,27,46,.4),0 0 0 1px rgba(22,27,46,.08);padding:5px;font-size:13px;z-index:2">
+            <p class="cap" style="margin:4px 8px">Turini o'zgartirish</p>
+            <div style="padding:6px 8px;border-radius:8px">Matn</div>
+            <div style="padding:6px 8px;border-radius:8px">Sarlavha 1</div>
+            <div style="padding:6px 8px;border-radius:8px;background:#E3ECF9;display:flex">Sarlavha 2<span style="margin-left:auto;color:#1E3A6E">✓</span></div>
+            <div style="padding:6px 8px;border-radius:8px">Belgili ro'yxat</div>
+            <div style="padding:6px 8px;border-radius:8px">Izoh (iqtibos)</div>
+          </div>
+          <p class="serif" style="margin:150px 0 0;font-size:24px"><span style="background:#DCE6F7">Viyet teoremasi</span></p>
+        </div>
+      </div>
+      <div>
+        <p class="cap">3 · Blok menyusi (⋮⋮) va sudrab ko'chirish</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:18px;display:flex;gap:16px;flex-wrap:wrap">
+          <div role="menu" aria-label="Blok amallari" style="width:200px;background:#fff;border-radius:12px;box-shadow:0 20px 40px -16px rgba(22,27,46,.4),0 0 0 1px rgba(22,27,46,.08);padding:5px;font-size:13px">
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px;display:flex">Turini o'zgartirish<span style="margin-left:auto">›</span></div>
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px;display:flex">Nusxa olish<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">⌘D</span></div>
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px;display:flex">Yuqoriga<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">⌥↑</span></div>
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px;display:flex">Pastga<span class="mono" style="margin-left:auto;font-size:11px;color:#6B7080">⌥↓</span></div>
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px">O'quvchilardan yashirish</div>
+            <div style="height:1px;background:#EFE8D9;margin:4px 0"></div>
+            <div role="menuitem" style="padding:7px 8px;border-radius:8px;color:#B3412E;display:flex">O'chirish<span class="mono" style="margin-left:auto;font-size:11px">Del</span></div>
+          </div>
+          <div style="flex:1;min-width:150px;display:flex;flex-direction:column;gap:6px;font-size:13.5px">
+            <div style="padding:8px 10px;border-radius:8px;background:#F3EEE2">Diskriminant ta'rifi</div>
+            <div style="height:3px;border-radius:3px;background:#1E3A6E"></div>
+            <div style="padding:8px 10px;border-radius:8px;background:#fff;box-shadow:0 12px 24px -12px rgba(22,27,46,.5);transform:rotate(-1.5deg);border:1px solid #E6DFD0;opacity:.92">Masala P0001204</div>
+            <div style="padding:8px 10px;border-radius:8px;background:#F3EEE2">Video: tahlil</div>
+            <p class="muted" style="margin:4px 0 0;font-size:12px">Ko'k chiziq — tashlanadigan joy.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Formula editing -->
+    <section style="display:flex;flex-direction:column;gap:24px">
+      <div>
+        <p class="cap">4 · Formula tahrirlash</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px">
+          <div role="toolbar" aria-label="Formula andozalari" style="display:flex;gap:4px;flex-wrap:wrap">
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">a/b</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">√x</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">xⁿ</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">Σ</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">∫</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">α β γ</button>
+            <button type="button" class="btn sm" style="font:italic 15px 'Instrument Serif',serif">≤ ≠ ∈</button>
+            <button type="button" class="btn sm">Andozalar ▾</button>
+          </div>
+          <div style="border:2px solid #1E3A6E;border-radius:10px;padding:16px;text-align:center;font:italic 24px 'Instrument Serif',serif;box-shadow:0 0 0 4px rgba(30,58,110,.12)">x₁ + x₂ = −<span style="display:inline-flex;flex-direction:column;vertical-align:middle;font-size:18px"><span style="border-bottom:1px solid #161B2E">b</span><span>a</span></span><span style="display:inline-block;width:1.5px;height:22px;background:#1E3A6E;vertical-align:-3px"></span></div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12px"><code class="mono" style="background:#F3EEE2;border-radius:6px;padding:3px 7px;color:#3A4053">x_1+x_2=-\frac{b}{a}</code><span class="muted" style="margin-left:auto">↵ tayyor · Esc bekor</span></div>
+        </div>
+      </div>
+      <div>
+        <p class="cap">5 · Jadval bloki</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:18px;position:relative">
+          <table style="border-collapse:collapse;width:100%;font-size:13.5px">
+            <tr><th style="border:1px solid #E6DFD0;padding:7px 9px;background:#F8F4EA;text-align:left;font-weight:600">D</th><th style="border:1px solid #E6DFD0;padding:7px 9px;background:#F8F4EA;text-align:left;font-weight:600">Ildizlar soni</th></tr>
+            <tr><td style="border:1px solid #E6DFD0;padding:7px 9px">D &gt; 0</td><td style="border:1px solid #E6DFD0;padding:7px 9px">2 ta</td></tr>
+            <tr><td style="border:1px solid #E6DFD0;padding:7px 9px">D = 0</td><td style="border:2px solid #1E3A6E;padding:7px 9px">1 ta</td></tr>
+            <tr><td style="border:1px solid #E6DFD0;padding:7px 9px">D &lt; 0</td><td style="border:1px solid #E6DFD0;padding:7px 9px">yo'q</td></tr>
+          </table>
+          <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm">+ Qator</button><button type="button" class="btn sm">+ Ustun</button><button type="button" class="btn sm g">Qatorni o'chirish</button><button type="button" class="btn sm g">Ustunni o'chirish</button></div>
+        </div>
+      </div>
+      <div>
+        <p class="cap">6 · Rasm: yuklanmoqda va xato</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div style="border-radius:12px;border:1px solid #E6DFD0;background:#fff;padding:10px;font-size:12.5px"><div class="skeleton" style="height:70px;border-radius:8px;background:#F3EEE2"></div><div style="height:4px;border-radius:4px;background:#EFE8D9;margin-top:8px"><div style="width:62%;height:4px;border-radius:4px;background:#1E3A6E"></div></div><p class="muted" style="margin:6px 0 0">Yuklanmoqda… 62%</p></div>
+          <div style="border-radius:12px;border:1px solid #F0C9BF;background:#FBEAE6;padding:10px;font-size:12.5px;color:#8E2F1F"><p style="margin:0;font-weight:600">Yuklab bo'lmadi</p><p style="margin:4px 0 8px">Fayl 5 MB dan katta.</p><button type="button" class="btn sm">Boshqa fayl</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 390px;gap:24px;align-items:start">
+    <section>
+      <p class="cap">7 · Markdown yorliqlari</p>
+      <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:6px 0;font-size:13px">
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">#  ##  ###</code><span style="margin-left:auto" class="muted">Sarlavhalar</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">-  yoki  1.</code><span style="margin-left:auto" class="muted">Ro'yxatlar</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">&gt;</code><span style="margin-left:auto" class="muted">Izoh</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">$x^2$  ·  $$</code><span style="margin-left:auto" class="muted">Formula</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">**qalin**  *kursiv*</code><span style="margin-left:auto" class="muted">Format</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">⌘B  ⌘I  ⌘K  ⌘E</code><span style="margin-left:auto" class="muted">Qalin, kursiv, havola, kod</span></div>
+        <div style="display:flex;padding:7px 16px;border-bottom:1px solid #EFE8D9"><code class="mono">⌘Z  ⇧⌘Z</code><span style="margin-left:auto" class="muted">Bekor / qaytarish</span></div>
+        <div style="display:flex;padding:7px 16px"><code class="mono">⌘/</code><span style="margin-left:auto" class="muted">Markdown manba rejimi</span></div>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:16px">
+      <div>
+        <p class="cap">8 · Saqlash holatlari</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+          <span style="display:flex;align-items:center;gap:8px;color:#585E70"><span style="width:12px;height:12px;border-radius:99px;border:2px solid #D9D0BD;border-top-color:#1E3A6E"></span>Saqlanmoqda…</span>
+          <span style="display:flex;align-items:center;gap:8px;color:#2E7D5B">✓ Saqlandi · hozirgina</span>
+          <span style="display:flex;align-items:center;gap:8px;color:#9A6512">● Saqlanmagan o'zgarishlar</span>
+          <span style="display:flex;align-items:center;gap:8px;color:#B3412E">Saqlab bo'lmadi <button type="button" class="btn sm" style="margin-left:auto">Qayta urinish</button></span>
+          <span style="display:flex;align-items:center;gap:8px;color:#585E70">Internet yo'q — o'zgarishlar qurilmada kutib turibdi</span>
+        </div>
+      </div>
+      <div>
+        <p class="cap">9 · Bo'sh hujjat va yuklanish</p>
+        <div style="background:#fff;border:1px solid #E6DFD0;border-radius:14px;padding:18px">
+          <p class="serif" style="margin:0;font-size:30px;color:#A3A8B8">Nomsiz point</p>
+          <p style="margin:10px 0 14px;color:#A3A8B8;font-size:14.5px">Yozing yoki <span class="mono" style="padding:1px 6px;border-radius:5px;background:#F3EEE2;color:#585E70;font-size:12px">/</span> bosing…</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm">Matn</button><button type="button" class="btn sm">Video</button><button type="button" class="btn sm">Masala</button><button type="button" class="btn sm">Test</button></div>
+          <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px"><div class="skeleton" style="height:12px;width:80%;background:#F3EEE2"></div><div class="skeleton" style="height:12px;width:64%;background:#F3EEE2"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <p class="cap">10 · Manba (Markdown) rejimi</p>
+      <div style="background:#161B2E;color:#EEE9DD;border-radius:14px;padding:14px 16px;font:12.5px/1.75 'Geist Mono',monospace">
+        <div style="display:flex;gap:6px;margin-bottom:10px;font-family:Geist,sans-serif"><span class="chip" style="background:#2C3350;color:#EEE9DD">Vizual</span><span class="chip" style="background:#D9AE5B;color:#161B2E">Markdown</span></div>
+        <span style="color:#8FB0F0">## Ta'rif va formula</span><br>
+        <b>**Kvadrat tenglama**</b> deb<br><span style="color:#D9AE5B">$ax^2+bx+c=0$</span> …<br><br>
+        <span style="color:#D9AE5B">$$x_{1,2}=\frac{-b\pm\sqrt{D}}{2a}$$</span><br><br>
+        <span style="color:#A3A8B8">&gt;</span> Agar $D&lt;0$ bo'lsa…<br>
+        <span style="color:#A3A8B8">1.</span> Standart ko'rinish
+      </div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Masala va test matnlari uchun. Pointdagi steplar o'z blokini almashtiradi.</p>
+    </section>
+
+    <section>
+      <p class="cap">11 · Mobil (390)</p>
+      <div style="width:390px;max-width:100%;height:560px;border-radius:28px;border:1px solid #E6DFD0;background:#FAF7F0;overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box">
+        <div style="display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid #E6DFD0;font-size:13px"><button type="button" class="btn sm g" aria-label="Orqaga">←</button><span class="muted" style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">1.1 · Kvadrat tenglamalar</span><span style="color:#2E7D5B;font-size:12px">✓</span><button type="button" class="btn sm p">Nashr</button></div>
+        <div style="padding:18px;flex:1;display:flex;flex-direction:column;gap:10px">
+          <h2 class="serif" style="margin:0;font-size:32px;line-height:1.05">Kvadrat tenglamalar</h2>
+          <p style="margin:0;font-size:15px;line-height:1.65"><b>Kvadrat tenglama</b> deb <i class="serif" style="font-size:17px">ax² + bx + c = 0</i> ko'rinishidagi tenglamaga aytiladi.</p>
+          <div style="border-radius:10px;background:#fff;border:1px solid #E6DFD0;padding:12px;text-align:center;font:italic 19px 'Instrument Serif',serif">D = b² − 4ac</div>
+          <div style="border-radius:12px;border:1px solid #E6DFD0;background:#fff;padding:10px;font-size:13px;display:flex;gap:8px;align-items:center"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Masala</span>P0001204<span class="muted" style="margin-left:auto">10 ball</span></div>
+        </div>
+        <div role="toolbar" aria-label="Muharrir asboblari" style="display:flex;gap:4px;padding:8px 10px;border-top:1px solid #E6DFD0;background:#fff;overflow-x:auto">
+          <button type="button" class="btn sm" aria-label="Blok qo'shish" style="min-width:44px;height:40px;justify-content:center">+</button>
+          <button type="button" class="btn sm g" aria-label="Qalin" style="min-width:44px;height:40px;justify-content:center;font-weight:700">B</button>
+          <button type="button" class="btn sm g" aria-label="Kursiv" style="min-width:44px;height:40px;justify-content:center;font:italic 16px 'Instrument Serif',serif">i</button>
+          <button type="button" class="btn sm g" aria-label="Formula" style="min-width:44px;height:40px;justify-content:center;font:italic 15px 'Instrument Serif',serif;color:#8A6417">√x</button>
+          <button type="button" class="btn sm g" aria-label="Rasm" style="min-width:44px;height:40px;justify-content:center">▣</button>
+          <button type="button" class="btn sm g" aria-label="Ro'yxat" style="min-width:44px;height:40px;justify-content:center">•</button>
+          <button type="button" class="btn sm g" aria-label="Klaviaturani yopish" style="min-width:44px;height:40px;justify-content:center;margin-left:auto">⌄</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

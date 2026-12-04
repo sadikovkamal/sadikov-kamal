@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kurs konstruktori</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+a{color:#1E3A6E}a:hover{color:#16305C}
+.card{background:#fff;border:1px solid #E6DFD0;border-radius:16px}
+</style>
+</helmet>
+<div style="min-height:1080px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+<aside style="flex:1 1 240px;max-width:248px;min-width:220px;background:#F3EEE2;border-right:1px solid #E6DFD0;display:flex;flex-direction:column;padding:18px 12px;gap:18px;box-sizing:border-box">
+  <div style="display:flex;align-items:center;gap:10px;padding:0 8px"><svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1E3A6E"/><path d="M7.5 27.5l4-2 5 10.5 7-23.5h17.5" stroke="#D9AE5B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="32.6" y="32.5" font-family="Instrument Serif" font-style="italic" font-size="19" fill="#FAF7F0" text-anchor="middle">sk</text></svg><span class="serif" style="font-size:20px">Sadikov Kamal</span></div>
+  <button type="button" style="height:38px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;display:flex;align-items:center;gap:8px;padding:0 10px;font:13px Geist,sans-serif;color:#4A5062">⌕ Qidirish…<span class="mono" style="margin-left:auto;font-size:11px">⌘K</span></button>
+  <nav style="display:flex;flex-direction:column;gap:2px;font-size:13.5px">
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Dashboard</a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#7A7F8E;text-transform:uppercase">Kontent</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Masalalar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Testlar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;background:#fff;color:#1E3A6E;font-weight:600;box-shadow:0 1px 2px rgba(22,27,46,.08)"><span style="width:6px;height:6px;border-radius:9px;background:#B8862B"></span>Kurslar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>O'quvchilar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Topshiriqlar<span style="margin-left:auto;padding:1px 7px;border-radius:99px;background:#1E3A6E;color:#fff;font-size:11px">12</span></a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#7A7F8E;text-transform:uppercase">Taksonomiya</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Masala yaratish</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Mavzular</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Metodlar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Manbalar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Yosh toifasi</a>
+    <p class="mono" style="margin:12px 10px 4px;font-size:10.5px;letter-spacing:.12em;color:#7A7F8E;text-transform:uppercase">Boshqaruv</p>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Platforma</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>O'qituvchilar</a>
+    <a href="#" style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:9px;text-decoration:none;color:#3A4053"><span style="width:6px;height:6px"></span>Audit jurnali</a>
+  </nav>
+  <div style="margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:#fff;border:1px solid #E6DFD0"><span style="width:32px;height:32px;border-radius:99px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">SK</span><div style="min-width:0"><p style="margin:0;font-size:13px;font-weight:600">Sadikov Kamal</p><p style="margin:0;font-size:11.5px;color:#4A5062">O'qituvchi · Admin</p></div></div>
+</aside>
+
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+  <p style="margin:0;font-size:13px;color:#4A5062"><a href="#">Kurslar</a> / Algebra va tengsizliklar</p>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px">
+    <div><div style="display:flex;gap:10px;align-items:center"><h1 class="serif" style="margin:0;font-size:46px;line-height:1">Algebra va tengsizliklar</h1><span style="padding:3px 10px;border-radius:99px;background:#E2F1E9;color:#1F5E43;font-size:12px">Nashr etilgan</span></div><p style="margin:8px 0 0;color:#4A5062">4 bob · 11 bosqich · 48 qadam · 32 o'quvchi</p></div>
+    <div style="display:flex;gap:10px"><a href="#" style="height:42px;padding:0 16px;display:flex;align-items:center;border-radius:11px;border:1px solid #D9D0BD;background:#fff;color:#161B2E;text-decoration:none;font-size:14px">O'quvchi ko'zi bilan</a><a href="#" style="height:42px;padding:0 16px;display:flex;align-items:center;border-radius:11px;background:#1E3A6E;color:#fff;text-decoration:none;font-size:14px;font-weight:600">+ Bob qo'shish</a></div>
+  </div>
+  <div role="tablist" style="display:flex;gap:4px;border-bottom:1px solid #E6DFD0;font-size:14px"><button role="tab" aria-selected="true" type="button" style="height:42px;padding:0 14px;border:0;border-bottom:2px solid #1E3A6E;background:transparent;font:600 14px Geist,sans-serif;color:#1E3A6E">Tuzilma</button><button role="tab" type="button" style="height:42px;padding:0 14px;border:0;background:transparent;font:14px Geist,sans-serif;color:#4A5062">O'quvchilar</button><button role="tab" type="button" style="height:42px;padding:0 14px;border:0;background:transparent;font:14px Geist,sans-serif;color:#4A5062">Jurnal</button><button role="tab" type="button" style="height:42px;padding:0 14px;border:0;background:transparent;font:14px Geist,sans-serif;color:#4A5062">Sozlamalar</button></div>
+  <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:16px">
+    <section class="card" style="padding:8px">
+      <div style="padding:14px 14px 8px;display:flex;align-items:center;gap:10px"><span class="serif" style="font-size:26px;color:#B8862B">I</span><h2 style="margin:0;font-size:16px">1-bob. O'rta qiymatlar</h2></div>
+      <div style="margin:0 8px 8px;border-left:2px solid #E6DFD0;padding-left:14px;display:flex;flex-direction:column;gap:6px">
+        <p style="margin:6px 0 2px;font-size:13px;font-weight:600;color:#4A5062">1.1 · AM-GM tengsizligi</p>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#FAF7F0"><span style="width:28px;height:28px;border-radius:8px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font-size:12px">T</span><span style="flex:1;font-size:13.5px">Ta'rif va isbot</span><span style="font-size:12px;color:#4A5062">Matn</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#FAF7F0"><span style="width:28px;height:28px;border-radius:8px;background:#FBEAE6;color:#B3412E;display:flex;align-items:center;justify-content:center;font-size:12px">▶</span><span style="flex:1;font-size:13.5px">Video tushuntirish</span><span style="font-size:12px;color:#4A5062">Video</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #1E3A6E;box-shadow:0 6px 18px -10px rgba(30,58,110,.5)"><span style="width:28px;height:28px;border-radius:8px;background:#F4E8CB;color:#6E4F10;display:flex;align-items:center;justify-content:center;font-size:12px">✓</span><span style="flex:1;font-size:13.5px;font-weight:500">Test: T-012</span><span style="font-size:12px;color:#4A5062">5 ball</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#FAF7F0"><span style="width:28px;height:28px;border-radius:8px;background:#E2F1E9;color:#1F5E43;display:flex;align-items:center;justify-content:center;font-size:12px">∑</span><span style="flex:1;font-size:13.5px">Masala: P0001204</span><span style="font-size:12px;color:#4A5062">10 ball · 12-dek</span></div>
+        <button type="button" style="height:38px;border-radius:10px;border:1px dashed #C9BFA9;background:transparent;font:13px Geist,sans-serif;color:#4A5062">+ Qadam qo'shish</button>
+      </div>
+      <div style="padding:14px;display:flex;align-items:center;gap:10px;border-top:1px solid #F1ECE1"><span class="serif" style="font-size:26px;color:#B8862B">II</span><h2 style="margin:0;font-size:16px">2-bob. Koshi–Shvarts</h2><span style="margin-left:auto;font-size:12px;color:#4A5062">3 bosqich ▸</span></div>
+    </section>
+    <section class="card" style="padding:22px;display:flex;flex-direction:column;gap:14px;align-self:flex-start">
+      <p class="mono" style="margin:0;font-size:11px;color:#8A6417">QADAM TAHRIRI</p>
+      <h2 style="margin:0;font-size:18px">Test: T-012</h2>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Ball<input type="number" value="5" style="height:44px;border-radius:10px;border:1px solid #D9D0BD;padding:0 12px;font:14px Geist,sans-serif"></label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Muddat<input type="text" value="12-dekabr, 23:59" style="height:44px;border-radius:10px;border:1px solid #D9D0BD;padding:0 12px;font:14px Geist,sans-serif"></label>
+      <label style="display:flex;align-items:center;gap:10px;font-size:13.5px"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#1E3A6E">Keyingi qadamni shu bajarilgach ochish</label>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" style="height:42px;padding:0 14px;border-radius:10px;border:0;background:#FBEAE6;color:#B3412E;font:13px Geist,sans-serif">O'chirish</button><button type="button" style="height:42px;padding:0 16px;border-radius:10px;border:0;background:#1E3A6E;color:#fff;font:600 13px Geist,sans-serif">Saqlash</button></div>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

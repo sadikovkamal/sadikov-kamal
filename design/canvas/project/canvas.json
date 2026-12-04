@@ -1,0 +1,268 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-04T08:00:00Z"
+},
+"title": "Sadikov Kamal — Redesign konsepsiyasi",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1440,
+"h": 2050,
+"title": "01 · Konsepsiya, tadqiqot, tokenlar"
+},
+"Landing.dc.html": {
+"x": 1520,
+"y": 0,
+"w": 1440,
+"h": 3600,
+"title": "02 · Landing (bosh sahifa)",
+"expand": "fill"
+},
+"Auth.dc.html": {
+"x": 3040,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "03 · Kirish / parol o'rnatish"
+},
+"States.dc.html": {
+"x": 3040,
+"y": 1020,
+"w": 1440,
+"h": 1500,
+"title": "04 · Holatlar, animatsiya, mobil"
+},
+"Dashboard.dc.html": {
+"x": 0,
+"y": 3900,
+"w": 1440,
+"h": 1080,
+"title": "05 · Panel — Dashboard",
+"expand": "fill"
+},
+"Problems.dc.html": {
+"x": 1520,
+"y": 3900,
+"w": 1440,
+"h": 1080,
+"title": "06 · Masalalar ro'yxati",
+"expand": "fill"
+},
+"Course.dc.html": {
+"x": 3040,
+"y": 3900,
+"w": 1440,
+"h": 1080,
+"title": "07 · Kurs konstruktori",
+"expand": "fill"
+},
+"Grading.dc.html": {
+"x": 4560,
+"y": 3900,
+"w": 1440,
+"h": 1080,
+"title": "08 · Baholash ekrani",
+"expand": "fill"
+},
+"MiniStudent.dc.html": {
+"x": 0,
+"y": 5360,
+"w": 2290,
+"h": 980,
+"title": "09 · Mini App — o'quvchi"
+},
+"MiniTeacher.dc.html": {
+"x": 2370,
+"y": 5360,
+"w": 1880,
+"h": 980,
+"title": "10 · Mini App — o'qituvchi va holatlar"
+},
+"PointEditor.dc.html": {
+"x": 0,
+"y": 6860,
+"w": 1440,
+"h": 1180,
+"title": "11 · Point muharriri — Notion uslubi",
+"expand": "fill"
+},
+"EditorStates.dc.html": {
+"x": 1520,
+"y": 6860,
+"w": 1440,
+"h": 1500,
+"title": "12 · Muharrir: menyular, holatlar, mobil"
+},
+"ProblemEditor.dc.html": {
+"x": 3040,
+"y": 6860,
+"w": 1440,
+"h": 1300,
+"title": "13 · Masala yaratish / tahrirlash",
+"expand": "fill"
+},
+"ProblemView.dc.html": {
+"x": 0,
+"y": 8860,
+"w": 1440,
+"h": 1100,
+"title": "14 · Masala sahifasi va yechimlar",
+"expand": "fill"
+},
+"Taxonomy.dc.html": {
+"x": 1520,
+"y": 8860,
+"w": 1440,
+"h": 1100,
+"title": "15 · Mavzular, metodlar, manbalar, yosh toifalari",
+"expand": "fill"
+},
+"TaxonomyDetail.dc.html": {
+"x": 3040,
+"y": 8860,
+"w": 1440,
+"h": 1100,
+"title": "16 · Manba / yosh toifasi ichida",
+"expand": "fill"
+},
+"Tests.dc.html": {
+"x": 4560,
+"y": 8860,
+"w": 1440,
+"h": 1100,
+"title": "17 · Testlar: ro'yxat, yaratish, sinab ko'rish",
+"expand": "fill"
+},
+"CourseSub.dc.html": {
+"x": 0,
+"y": 10080,
+"w": 1440,
+"h": 1300,
+"title": "18 · Kurslar, sozlamalar, o'quvchilar, jurnal",
+"expand": "fill"
+},
+"People.dc.html": {
+"x": 1520,
+"y": 10080,
+"w": 1440,
+"h": 1300,
+"title": "19 · O'quvchilar va o'qituvchilar",
+"expand": "fill"
+},
+"Submissions.dc.html": {
+"x": 3040,
+"y": 10080,
+"w": 1440,
+"h": 1100,
+"title": "20 · Topshiriqlar ro'yxati",
+"expand": "fill"
+},
+"PlatformAudit.dc.html": {
+"x": 4560,
+"y": 10080,
+"w": 1440,
+"h": 1100,
+"title": "21 · Platforma va audit jurnali",
+"expand": "fill"
+},
+"DialogsContent.dc.html": {
+"x": 0,
+"y": 11900,
+"w": 1440,
+"h": 1500,
+"title": "22 · Dialoglar: masala, chop etish, filtr"
+},
+"DialogsTaxonomy.dc.html": {
+"x": 1520,
+"y": 11900,
+"w": 1440,
+"h": 1500,
+"title": "23 · Dialoglar: taksonomiya va import"
+},
+"DialogsPeople.dc.html": {
+"x": 3040,
+"y": 11900,
+"w": 1440,
+"h": 1500,
+"title": "24 · Dialoglar: kurs, o'quvchi, o'qituvchi"
+}
+},
+"order": [
+"Main.dc.html",
+"Landing.dc.html",
+"Auth.dc.html",
+"States.dc.html",
+"Dashboard.dc.html",
+"Problems.dc.html",
+"Course.dc.html",
+"Grading.dc.html",
+"MiniStudent.dc.html",
+"MiniTeacher.dc.html",
+"PointEditor.dc.html",
+"EditorStates.dc.html",
+"ProblemEditor.dc.html",
+"ProblemView.dc.html",
+"Taxonomy.dc.html",
+"TaxonomyDetail.dc.html",
+"Tests.dc.html",
+"CourseSub.dc.html",
+"People.dc.html",
+"Submissions.dc.html",
+"PlatformAudit.dc.html",
+"DialogsContent.dc.html",
+"DialogsTaxonomy.dc.html",
+"DialogsPeople.dc.html"
+],
+"notes": {
+"t1": {
+"x": 0,
+"y": -300,
+"text": "Konsepsiya va ommaviy sahifalar",
+"kind": "title1",
+"maxW": 4480
+},
+"t2": {
+"x": 0,
+"y": 3620,
+"text": "Panel: o'qituvchi va admin",
+"kind": "title1",
+"maxW": 6000
+},
+"t3": {
+"x": 0,
+"y": 5080,
+"text": "Telegram Mini App",
+"kind": "title1",
+"maxW": 4250
+},
+"t4": {
+"x": 0,
+"y": 6600,
+"text": "Point va masala muharriri (Notion uslubi)",
+"kind": "title1",
+"maxW": 4480
+},
+"t5": {
+"x": 0,
+"y": 8600,
+"text": "Admin sub-sahifalar",
+"kind": "title1",
+"maxW": 6000
+},
+"t6": {
+"x": 0,
+"y": 11640,
+"text": "Dialog oynalar",
+"kind": "title1",
+"maxW": 4480
+}
+},
+"designSystems": []
+}

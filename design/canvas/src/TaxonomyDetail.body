@@ -1,0 +1,54 @@
+<div style="min-height:1100px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+  <nav aria-label="Breadcrumb" style="font-size:13px;color:#585E70"><a href="#" style="text-decoration:none;color:#585E70">Manbalar</a> / <a href="#" style="text-decoration:none;color:#585E70">Respublika olimpiadasi</a> / <span style="color:#161B2E">2024</span></nav>
+  <section class="card" style="padding:24px;display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+    <span style="width:72px;height:72px;border-radius:18px;background:#1E3A6E;color:#fff;display:flex;align-items:center;justify-content:center;font:34px 'Instrument Serif',serif">24</span>
+    <div style="flex:1;min-width:240px"><p class="eyebrow">Manba · S000042</p><h1 class="h1">Respublika olimpiadasi 2024</h1><p class="muted" style="margin:6px 0 0;font-size:14px">Viloyat va respublika bosqichlari. Rasmiy to'plamdan olingan.</p></div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap">
+      <div><p class="serif" style="margin:0;font-size:36px;line-height:1">148</p><p class="muted" style="margin:2px 0 0;font-size:12px">masala</p></div>
+      <div><p class="serif" style="margin:0;font-size:36px;line-height:1">23</p><p class="muted" style="margin:2px 0 0;font-size:12px">mavzu</p></div>
+      <div><p class="serif" style="margin:0;font-size:36px;line-height:1">3</p><p class="muted" style="margin:2px 0 0;font-size:12px">bosqich</p></div>
+    </div>
+    <button type="button" class="btn sm">Tahrirlash</button>
+  </section>
+
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <span class="muted" style="font-size:13px">Yosh toifasi:</span>
+    <button type="button" class="chip" style="border:0;background:#1E3A6E;color:#fff">Barchasi</button>
+    <button type="button" class="chip" style="border:0">8-sinf</button>
+    <button type="button" class="chip" style="border:0">9-sinf</button>
+    <button type="button" class="chip" style="border:0">10–11-sinf</button>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <section class="card" style="flex:999 1 480px;min-width:0;padding:0;overflow:hidden">
+      <div style="padding:14px 16px;border-bottom:1px solid #EFE8D9;display:flex;align-items:center"><h2 class="serif" style="margin:0;font-size:24px">Mavzular bo'yicha</h2><span class="muted" style="margin-left:auto;font-size:12.5px">bosilsa — masalalar ro'yxati filtrlangan holda ochiladi</span></div>
+      <ul style="list-style:none;margin:0;padding:8px;font-size:14px;display:flex;flex-direction:column;gap:2px">
+        <li style="display:grid;grid-template-columns:1fr 160px 40px;align-items:center;gap:12px;padding:8px 10px;border-radius:9px"><span><b style="font-weight:600">Algebra</b></span><span style="height:8px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:78%;height:8px;border-radius:9px;background:#1E3A6E"></span></span><span class="mono" style="text-align:right">64</span></li>
+        <li style="display:grid;grid-template-columns:1fr 160px 40px;align-items:center;gap:12px;padding:8px 10px 8px 28px;border-radius:9px"><a href="#">Kvadrat tenglamalar</a><span style="height:8px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:34%;height:8px;border-radius:9px;background:#6585C0"></span></span><span class="mono" style="text-align:right">28</span></li>
+        <li style="display:grid;grid-template-columns:1fr 160px 40px;align-items:center;gap:12px;padding:8px 10px 8px 28px;border-radius:9px"><a href="#">Tengsizliklar</a><span style="height:8px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:44%;height:8px;border-radius:9px;background:#6585C0"></span></span><span class="mono" style="text-align:right">36</span></li>
+        <li style="display:grid;grid-template-columns:1fr 160px 40px;align-items:center;gap:12px;padding:8px 10px;border-radius:9px"><span><b style="font-weight:600">Geometriya</b></span><span style="height:8px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:58%;height:8px;border-radius:9px;background:#1E3A6E"></span></span><span class="mono" style="text-align:right">48</span></li>
+        <li style="display:grid;grid-template-columns:1fr 160px 40px;align-items:center;gap:12px;padding:8px 10px;border-radius:9px"><span><b style="font-weight:600">Sonlar nazariyasi</b></span><span style="height:8px;border-radius:9px;background:#EFE8D9"><span style="display:block;width:44%;height:8px;border-radius:9px;background:#1E3A6E"></span></span><span class="mono" style="text-align:right">36</span></li>
+      </ul>
+    </section>
+    <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="padding:18px">
+        <p class="cap">Ichki manbalar</p>
+        <a href="#" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #EFE8D9;text-decoration:none;font-size:14px"><span>Viloyat bosqichi</span><span class="mono muted">62</span></a>
+        <a href="#" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #EFE8D9;text-decoration:none;font-size:14px"><span>Respublika bosqichi</span><span class="mono muted">54</span></a>
+        <a href="#" style="display:flex;justify-content:space-between;padding:8px 0;text-decoration:none;font-size:14px"><span>Saralash</span><span class="mono muted">32</span></a>
+      </div>
+      <div class="card" style="padding:18px;text-align:center">
+        <p class="cap" style="text-align:left">Bo'sh manba</p>
+        <p class="serif" style="margin:4px 0 0;font-size:36px;color:#B8862B">∅</p>
+        <p class="muted" style="margin:6px 0 0;font-size:13px">Masala qo'shilgach, mavzular ro'yxati shu yerda ko'rinadi.</p>
+      </div>
+      <div class="card" style="padding:18px;font-size:13px">
+        <p class="cap">Yosh toifasi ichida</p>
+        <p class="muted" style="margin:0;line-height:1.6">"8-sinf" sahifasi xuddi shu tuzilishda: sarlavha, raqamlar, manba bo'yicha filtr va mavzular taqsimoti.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+</div>

@@ -1,0 +1,83 @@
+<div style="width:1440px;min-height:1500px;box-sizing:border-box;padding:48px;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif;display:flex;flex-direction:column;gap:28px">
+  <div><p class="eyebrow">Dialoglar · 1/3</p><h1 class="h1" style="font-size:44px">Masalalar bilan ishlash</h1><p class="muted" style="margin:8px 0 0;font-size:15px">Hamma dialog: 18px radius, siyoh rangli fon, Esc va fon bosilganda yopiladi, fokus birinchi maydonda. Telefonda pastdan chiqadigan varaq bo'ladi.</p></div>
+
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+    <section>
+      <p class="cap">Chop etish (Word)</p>
+      <div class="scrim"><div class="dlg" role="dialog" aria-label="Chop etish" style="width:100%">
+        <div style="display:flex;align-items:center"><h2 class="serif" style="margin:0;font-size:26px">Chop etish</h2><button type="button" class="btn sm g" aria-label="Yopish" style="margin-left:auto">✕</button></div>
+        <p class="muted" style="margin:0;font-size:13.5px">12 ta masala · tartibni sudrab o'zgartiring</p>
+        <div><label class="lbl" for="pt">Sarlavha</label><input id="pt" class="inp" placeholder="Masalan: 8-sinf, 3-dars"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="lbl" for="pf">Shrift</label><select id="pf" class="inp"><option>12 pt</option></select></div>
+          <div><label class="lbl" for="pl">Qator oralig'i</label><select id="pl" class="inp"><option>1,15</option></select></div>
+          <div><label class="lbl" for="pm">Chetlar</label><select id="pm" class="inp"><option>Oddiy</option></select></div>
+          <div><label class="lbl" for="ps">Yechimlar</label><select id="ps" class="inp"><option>Qo'shilmasin</option></select></div>
+        </div>
+        <div><p class="lbl" style="margin:0 0 6px">Ko'rsatiladigan maydonlar</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="chip" style="border:0;background:#1E3A6E;color:#fff">Kod</button><button type="button" class="chip" style="border:0">Manba</button><button type="button" class="chip" style="border:0">Mavzular</button><button type="button" class="chip" style="border:0">Yosh</button><button type="button" class="chip" style="border:0">Metodlar</button></div></div>
+        <ol style="margin:0;padding:6px;list-style:none;border-radius:10px;border:1px solid #E6DFD0;font-size:13px"><li style="display:flex;gap:8px;padding:6px"><span style="color:#A3A8B8">⋮⋮</span>1. <span class="mono">P0001204</span></li><li style="display:flex;gap:8px;padding:6px;background:#F3EEE2;border-radius:7px"><span style="color:#A3A8B8">⋮⋮</span>2. <span class="mono">P0000987</span></li><li style="display:flex;gap:8px;padding:6px;color:#585E70"><span style="color:#A3A8B8">⋮⋮</span>… yana 10 ta</li></ol>
+        <div style="border-radius:12px;background:#F8F4EA;padding:12px;display:flex;gap:12px;align-items:center"><span style="width:40px;height:50px;border-radius:6px;background:#fff;border:1px solid #E6DFD0;display:flex;align-items:center;justify-content:center;font:600 10px 'Geist Mono',monospace;color:#1E3A6E">DOCX</span><span style="font-size:13px">masalalar-2026-12-04.docx<br><span class="muted">formulalar Word tenglamasi bo'ladi</span></span></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="button" class="btn p">Yuklab olish .docx</button></div>
+      </div></div>
+    </section>
+
+    <section>
+      <p class="cap">Ommaviy tahrirlash</p>
+      <div class="scrim"><div class="dlg" role="dialog" aria-label="O'zgartirish" style="width:100%">
+        <h2 class="serif" style="margin:0;font-size:26px">8 ta masalani o'zgartirish</h2>
+        <div role="tablist" style="display:flex;gap:2px;padding:3px;border-radius:10px;background:#F3EEE2">
+          <button type="button" role="tab" aria-selected="false" style="flex:1;height:28px;border:0;border-radius:8px;background:transparent;font:13px Geist,sans-serif;color:#585E70">Manba</button>
+          <button type="button" role="tab" aria-selected="true" style="flex:1;height:28px;border:0;border-radius:8px;background:#fff;font:500 13px Geist,sans-serif">Mavzular</button>
+          <button type="button" role="tab" aria-selected="false" style="flex:1;height:28px;border:0;border-radius:8px;background:transparent;font:13px Geist,sans-serif;color:#585E70">Metodlar</button>
+          <button type="button" role="tab" aria-selected="false" style="flex:1;height:28px;border:0;border-radius:8px;background:transparent;font:13px Geist,sans-serif;color:#585E70">Yosh</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px;border-radius:10px;border:1px solid #D9D0BD"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Tengsizliklar ✕</span><span class="chip" style="background:#E3ECF9;color:#1E3A6E">AM-GM ✕</span><span class="muted" style="font-size:13px;padding:3px">Tanlang</span></div>
+        <p role="note" style="margin:0;border-radius:10px;background:#FBEFD9;color:#6B4708;padding:10px 12px;font-size:13px">Mavjud mavzular ushbu ro'yxat bilan almashtiriladi.</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="button" class="btn p">O'zgartirish</button></div>
+      </div></div>
+    </section>
+
+    <section>
+      <p class="cap">O'chirishni tasdiqlash</p>
+      <div class="scrim"><div class="dlg" role="alertdialog" aria-label="Masalani o'chirish" style="width:100%">
+        <span aria-hidden="true" style="width:44px;height:44px;border-radius:12px;background:#FBEAE6;color:#B3412E;display:flex;align-items:center;justify-content:center;font:24px 'Instrument Serif',serif">⊘</span>
+        <h2 class="serif" style="margin:0;font-size:26px">P0001204 o'chirilsinmi?</h2>
+        <p class="muted" style="margin:0;font-size:14px;line-height:1.6">Masala, uning yechimlari va rasmi o'chiriladi. Bu amalni qaytarib bo'lmaydi.</p>
+                <div style="display:flex;justify-content:flex-end;gap:8px"><button type="button" class="btn g">Bekor qilish</button><button type="button" class="btn d">O'chirish</button></div>
+      </div></div>
+    </section>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:24px;align-items:start">
+    <section>
+      <p class="cap">Filtrlar paneli (popover)</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn sm" style="box-shadow:0 0 0 2px #1E3A6E">Mavzu · 2</button><button type="button" class="btn sm">Metod</button><button type="button" class="btn sm">Manba</button><button type="button" class="btn sm">Yosh</button><button type="button" class="btn sm">Yechim: barchasi</button><button type="button" class="btn sm g">Tartiblash: Yangi qo'shilgan ▾</button></div>
+      <div role="dialog" aria-label="Mavzu filtri" style="width:340px;background:#fff;border-radius:14px;box-shadow:0 24px 48px -18px rgba(22,27,46,.4),0 0 0 1px rgba(22,27,46,.08);padding:8px;font-size:13.5px">
+        <input class="inp" aria-label="Mavzu qidirish" placeholder="Qidirish…" style="height:32px;margin-bottom:6px">
+        <div style="padding:6px 8px;color:#585E70">▾ Algebra</div>
+        <label style="display:flex;gap:8px;padding:6px 8px 6px 26px;border-radius:8px;background:#E3ECF9"><input type="checkbox" checked style="accent-color:#1E3A6E">Tengsizliklar</label>
+        <label style="display:flex;gap:8px;padding:6px 8px 6px 26px;border-radius:8px"><input type="checkbox" checked style="accent-color:#1E3A6E">Kvadrat tenglamalar</label>
+        <label style="display:flex;gap:8px;padding:6px 8px 6px 26px;border-radius:8px"><input type="checkbox" style="accent-color:#1E3A6E">Funksional tenglamalar</label>
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #EFE8D9;margin-top:6px;padding:8px 4px 2px"><button type="button" class="btn sm g">Tozalash</button><button type="button" class="btn sm p">Yopish</button></div>
+      </div>
+    </section>
+    <section>
+      <p class="cap">Toast xabarlar</p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div role="status" style="display:flex;gap:10px;align-items:center;background:#161B2E;color:#EEE9DD;border-radius:12px;padding:12px 14px;font-size:13.5px;box-shadow:0 16px 30px -16px rgba(22,27,46,.6)"><span style="color:#5CB88F">✓</span>8 ta masala yangilandi<button type="button" style="margin-left:auto;border:0;background:transparent;color:#D9AE5B;font:500 13px Geist,sans-serif">Ko'rish</button></div>
+        <div role="alert" style="display:flex;gap:10px;align-items:center;background:#FBEAE6;color:#8E2F1F;border-radius:12px;padding:12px 14px;font-size:13.5px">Hujjat tayyorlashda xatolik. Qaytadan urinib ko'ring.</div>
+      </div>
+    </section>
+    <section>
+      <p class="cap">Mobil: pastki varaq</p>
+      <div style="width:100%;max-width:390px;height:330px;border-radius:24px;background:rgba(22,27,46,.38);display:flex;align-items:flex-end;overflow:hidden">
+        <div class="dlg" role="dialog" aria-label="Chop etish" style="width:100%;border-radius:20px 20px 0 0;gap:12px">
+          <span style="width:40px;height:4px;border-radius:9px;background:#D9D0BD;align-self:center"></span>
+          <h2 class="serif" style="margin:0;font-size:24px">Chop etish</h2>
+          <label style="display:flex;gap:10px;align-items:center;font-size:14px;min-height:44px"><input type="checkbox" checked style="accent-color:#1E3A6E">Yechimlarni qo'shish</label>
+          <button type="button" class="btn p" style="height:48px;justify-content:center">Yuklab olish .docx</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

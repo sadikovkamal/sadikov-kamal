@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>Kirish — Sadikov Kamal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.serif{font-family:'Instrument Serif',serif;font-weight:400}
+.mono{font-family:'Geist Mono',monospace}
+a{color:#1E3A6E}a:hover{color:#16305C}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-family:Geist,system-ui,sans-serif;color:#161B2E">
+  <div style="background:#FAF7F0;display:flex;flex-direction:column;justify-content:space-between;padding:48px 72px">
+    <div style="display:flex;align-items:center;gap:10px"><svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1E3A6E"/><path d="M7.5 27.5l4-2 5 10.5 7-23.5h17.5" stroke="#D9AE5B" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="32.6" y="32.5" font-family="Instrument Serif" font-style="italic" font-size="19" fill="#FAF7F0" text-anchor="middle">sk</text></svg><span class="serif" style="font-size:22px">Sadikov Kamal</span></div>
+    <form style="width:100%;max-width:400px;align-self:center;display:flex;flex-direction:column;gap:18px">
+      <div><h1 class="serif" style="margin:0;font-size:52px;line-height:1">Xush kelibsiz</h1><p style="margin:10px 0 0;color:#4A5062;font-size:15px">O'qituvchi yoki administrator hisobiga kiring.</p></div>
+      <div role="alert" style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#FBEAE6;color:#8E2F1F;font-size:13.5px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Email yoki parol noto'g'ri. 4 ta urinish qoldi.</div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Email<input type="email" value="ustoz@example.uz" style="height:48px;border-radius:12px;border:1px solid #D9D0BD;padding:0 14px;font:15px Geist,sans-serif;background:#fff"></label>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500"><span style="display:flex;justify-content:space-between">Parol<span style="font-weight:400;color:#4A5062">Ko'rsatish</span></span><input type="password" value="secret123" style="height:48px;border-radius:12px;border:2px solid #1E3A6E;padding:0 14px;font:15px Geist,sans-serif;background:#fff;box-shadow:0 0 0 4px rgba(30,58,110,.12)"></label>
+      <button type="submit" style="height:50px;border-radius:12px;border:0;background:#1E3A6E;color:#fff;font:600 15px Geist,sans-serif">Kirish</button>
+      <p style="margin:0;font-size:13px;color:#4A5062;text-align:center">Parolni unutdingizmi? Administratordan yangi havola so'rang.</p>
+    </form>
+    <p style="margin:0;font-size:12px;color:#4A5062">O'quvchilar Telegram bot orqali kiradi · <a href="#">Bosh sahifa</a></p>
+  </div>
+  <div style="background:#161B2E;color:#EEE9DD;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:64px;background-image:linear-gradient(#1E2538 1px,transparent 1px),linear-gradient(90deg,#1E2538 1px,transparent 1px);background-size:40px 40px">
+    <svg viewBox="0 0 560 420" style="position:absolute;top:70px;left:60px;width:560px;height:420px" aria-hidden="true"><circle cx="280" cy="210" r="160" fill="none" stroke="#2F3958" stroke-width="1.5"/><path d="M150 304 L280 50 L410 304 Z" fill="none" stroke="#8FB0F0" stroke-width="2"/><path d="M280 50 L280 304" stroke="#D9AE5B" stroke-width="1.5" stroke-dasharray="6 6"/><circle cx="280" cy="210" r="4" fill="#D9AE5B"/><circle cx="280" cy="50" r="4" fill="#EEE9DD"/><circle cx="150" cy="304" r="4" fill="#EEE9DD"/><circle cx="410" cy="304" r="4" fill="#EEE9DD"/><text x="290" y="44" fill="#A3A8B8" font-family="Instrument Serif" font-style="italic" font-size="20">A</text><text x="126" y="324" fill="#A3A8B8" font-family="Instrument Serif" font-style="italic" font-size="20">B</text><text x="418" y="324" fill="#A3A8B8" font-family="Instrument Serif" font-style="italic" font-size="20">C</text></svg>
+    <p class="mono" style="margin:0 0 14px;font-size:12px;letter-spacing:.14em;color:#D9AE5B">KUN MASALASI</p>
+    <p class="serif" style="margin:0;font-size:36px;line-height:1.2;max-width:520px">Teng yonli uchburchakda balandlik, mediana va bissektrisa ustma-ust tushishini <i style="color:#D9AE5B">isbotlang</i>.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

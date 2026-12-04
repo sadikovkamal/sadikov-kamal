@@ -1,0 +1,23 @@
+<div style="min-height:1080px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:32px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+  <p style="margin:0;font-size:13px;color:#4A5062"><a href="#">Topshiriqlar</a> / Aziz Rahimov</p>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px"><div><h1 class="serif" style="margin:0;font-size:46px;line-height:1">Yechimni baholash</h1><p style="margin:8px 0 0;color:#4A5062">Algebra va tengsizliklar · 1.1-bosqich · P0001204 · 2-urinish</p></div><span style="padding:5px 12px;border-radius:99px;background:#FBEAE6;color:#8E2F1F;font-size:12.5px">1 kun kechikkan</span></div>
+  <div style="display:grid;grid-template-columns:1.25fr .75fr;gap:16px">
+    <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="aspect-ratio:4/3;border-radius:12px;background:#F3EEE2;background-image:linear-gradient(#E9E2D2 1px,transparent 1px);background-size:100% 28px;display:flex;align-items:center;justify-content:center;color:#4A5062;font-size:14px">[O'quvchi yuborgan rasm 1/3 — kattalashtirish, aylantirish]</div>
+      <div style="display:flex;gap:8px"><span style="width:84px;height:64px;border-radius:9px;background:#F3EEE2;border:2px solid #1E3A6E"></span><span style="width:84px;height:64px;border-radius:9px;background:#F3EEE2"></span><span style="width:84px;height:64px;border-radius:9px;background:#F3EEE2"></span></div>
+    </section>
+    <section style="display:flex;flex-direction:column;gap:16px">
+      <div class="card" style="padding:20px;display:flex;flex-direction:column;gap:10px"><p class="mono" style="margin:0;font-size:11px;color:#8A6417">MASALA SHARTI</p><p style="margin:0;font-size:14.5px;line-height:1.6">Musbat <i>a, b, c</i> uchun <i>a+b+c=3</i>. Isbotlang: <i>a²+b²+c²+abc ≥ 4</i>.</p><a href="#" style="font-size:13px">Namuna yechimni ko'rish →</a></div>
+      <form class="card" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+        <p style="margin:0;font-size:13px;font-weight:500">Ball (maks. 10)</p>
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px"><button type="button" style="height:44px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;font:14px Geist,sans-serif">0</button><button type="button" style="height:44px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;font:14px Geist,sans-serif">2</button><button type="button" style="height:44px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;font:14px Geist,sans-serif">4</button><button type="button" style="height:44px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;font:14px Geist,sans-serif">6</button><button type="button" style="height:44px;border-radius:10px;border:0;background:#1E3A6E;color:#fff;font:600 14px Geist,sans-serif">8</button><button type="button" style="height:44px;border-radius:10px;border:1px solid #E6DFD0;background:#fff;font:14px Geist,sans-serif">10</button></div>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500">Izoh o'quvchiga<textarea rows="4" style="border-radius:10px;border:1px solid #D9D0BD;padding:10px 12px;font:14px/1.5 Geist,sans-serif;resize:vertical">Yaxshi! Tenglik holatini alohida tekshirishni unutmang.</textarea></label>
+        <div style="display:flex;gap:8px"><button type="button" style="flex:1;height:46px;border-radius:11px;border:1px solid #D9D0BD;background:#fff;font:14px Geist,sans-serif">Qaytarish</button><button type="submit" style="flex:2;height:46px;border-radius:11px;border:0;background:#1E3A6E;color:#fff;font:600 14px Geist,sans-serif">Baholash va keyingisi →</button></div>
+        <p class="mono" style="margin:0;font-size:11px;color:#4A5062;text-align:center">Klaviatura: 0–9 ball · Enter saqlash · J/K keyingi/oldingi</p>
+      </form>
+    </section>
+  </div>
+</main>
+</div>

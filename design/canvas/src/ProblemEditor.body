@@ -1,0 +1,83 @@
+<div style="min-height:1300px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;box-sizing:border-box">
+  <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid #E6DFD0">
+    <nav aria-label="Breadcrumb" style="font-size:13px;color:#585E70"><a href="#" style="text-decoration:none;color:#585E70">Masalalar</a> / <span style="color:#161B2E;font-weight:500">Yangi masala</span></nav>
+    <div role="tablist" aria-label="Yaratish usuli" style="display:flex;gap:2px;padding:3px;border-radius:10px;background:#F3EEE2;margin-left:12px">
+      <button type="button" role="tab" aria-selected="true" style="height:28px;padding:0 12px;border:0;border-radius:8px;background:#fff;font:500 13px Geist,sans-serif;box-shadow:0 1px 2px rgba(22,27,46,.08)">Bitta masala</button>
+      <button type="button" role="tab" aria-selected="false" style="height:28px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:13px Geist,sans-serif;color:#585E70">ZIP arxivdan import</button>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:12.5px">Qoralama qurilmada saqlangan</span><button type="button" class="btn sm g">Bekor qilish</button><button type="button" class="btn sm p">Yaratish</button></div>
+  </header>
+
+  <div style="display:flex;flex-wrap:wrap;gap:0;flex:1">
+    <article style="flex:1 1 560px;min-width:0;padding:40px clamp(20px,5vw,72px) 72px;box-sizing:border-box">
+      <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:6px">
+        <p class="eyebrow">Masala · kod saqlanganda beriladi</p>
+        <h1 class="serif" style="margin:2px 0 6px;font-size:48px;line-height:1.02;color:#A3A8B8">Masala shartini yozing</h1>
+
+        <dl style="margin:8px 0 4px;display:grid;grid-template-columns:150px 1fr;row-gap:4px;font-size:13.5px;align-items:center">
+          <dt class="muted" style="padding:6px 0">Yosh toifasi <span style="color:#B3412E">*</span></dt>
+          <dd style="margin:0;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">8-sinf ✕</span><span class="chip">9-sinf ✕</span><button type="button" class="chip" style="border:0;background:transparent;color:#585E70">+ qo'shish</button></dd>
+          <dt class="muted" style="padding:6px 0">Manba</dt>
+          <dd style="margin:0"><button type="button" style="border:0;background:transparent;padding:4px 6px;border-radius:7px;font:13.5px Geist,sans-serif;color:#161B2E;display:flex;align-items:center;gap:8px"><span style="width:18px;height:18px;border-radius:5px;background:#1E3A6E;color:#fff;font-size:9px;display:inline-flex;align-items:center;justify-content:center">R</span>Respublika olimpiadasi › 2024 › Viloyat bosqichi</button></dd>
+          <dt class="muted" style="padding:6px 0">Mavzular <span style="color:#B3412E">*</span></dt>
+          <dd style="margin:0;position:relative">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding:4px 6px;border-radius:8px;box-shadow:inset 0 0 0 2px #1E3A6E;background:#fff"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Kvadrat tenglamalar ✕</span><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Viyet teoremasi ✕</span><span class="muted" style="font-size:13px;padding:3px">Qidirish…</span></div>
+            <div role="listbox" aria-label="Mavzu tanlash" style="position:absolute;left:0;top:44px;width:360px;max-width:100%;background:#fff;border-radius:14px;box-shadow:0 24px 48px -18px rgba(22,27,46,.4),0 0 0 1px rgba(22,27,46,.08);padding:6px;font-size:13.5px;z-index:3">
+              <input class="inp" aria-label="Mavzu qidirish" placeholder="Mavzu qidirish…" style="height:32px;margin-bottom:6px">
+              <div style="padding:6px 8px;color:#585E70;display:flex;gap:6px">▾ Algebra <span class="muted" style="margin-left:auto;font-size:11.5px">guruh</span></div>
+              <label style="display:flex;gap:8px;align-items:center;padding:6px 8px 6px 26px;border-radius:8px;background:#E3ECF9"><input type="checkbox" checked style="accent-color:#1E3A6E">Kvadrat tenglamalar</label>
+              <label style="display:flex;gap:8px;align-items:center;padding:6px 8px 6px 26px;border-radius:8px"><input type="checkbox" checked style="accent-color:#1E3A6E">Viyet teoremasi</label>
+              <label style="display:flex;gap:8px;align-items:center;padding:6px 8px 6px 26px;border-radius:8px"><input type="checkbox" style="accent-color:#1E3A6E">Parametrli tenglamalar</label>
+              <div style="padding:6px 8px;color:#585E70">▸ Geometriya</div>
+              <div style="padding:6px 8px;color:#585E70">▸ Sonlar nazariyasi</div>
+              <p class="muted" style="margin:4px 8px;font-size:11.5px">Faqat ichki mavzu tanlanadi — guruhlar ochiladi.</p>
+            </div>
+          </dd>
+          <dt class="muted" style="padding:6px 0">Metodlar</dt>
+          <dd style="margin:0"><span class="muted">Bo'sh</span></dd>
+        </dl>
+        <hr style="border:0;border-top:1px solid #E6DFD0;margin:10px 0 16px;width:100%">
+
+        <p style="margin:0;font-size:16.5px;line-height:1.7">Agar <span class="serif" style="font-style:italic;font-size:19px">x² − 5x + m = 0</span> tenglamaning ildizlari ayirmasi 3 ga teng bo'lsa, <span class="serif" style="font-style:italic;font-size:19px">m</span> ning qiymatini toping.</p>
+        <ol type="a" style="margin:8px 0;padding-left:24px;font-size:16px;line-height:1.75"><li>Barcha yechimlarni ko'rsating.</li><li>Javobni asoslang.</li></ol>
+        <div style="margin:8px 0;border-radius:12px;background:#fff;border:1px solid #E6DFD0;padding:16px;text-align:center;font:italic 24px 'Instrument Serif',serif">(x₁ − x₂)² = (x₁ + x₂)² − 4x₁x₂</div>
+        <p style="margin:6px 0 0;font-size:16px;color:#A3A8B8">Yozing yoki <span class="mono" style="padding:1px 6px;border-radius:5px;background:#F3EEE2;color:#585E70;font-size:13px">/</span> bosing…</p>
+
+        <div style="margin-top:24px">
+          <p class="cap">Masala rasmi (ixtiyoriy)</p>
+          <div style="border:1.5px dashed #D9D0BD;border-radius:14px;padding:24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff">
+            <span aria-hidden="true" style="width:44px;height:44px;border-radius:12px;background:#F3EEE2;display:flex;align-items:center;justify-content:center;font-size:18px;color:#585E70">▣</span>
+            <div><p style="margin:0;font-weight:600;font-size:14px">Rasmni shu yerga tashlang</p><p class="muted" style="margin:2px 0 0;font-size:12.5px">PNG, JPG yoki WEBP · 5 MB gacha · chizma va grafiklar uchun</p></div>
+            <button type="button" class="btn sm" style="margin-left:auto">Fayl tanlash</button>
+          </div>
+        </div>
+        <p role="alert" style="margin:12px 0 0;font-size:13px;color:#B3412E">Kamida bitta yosh toifasini tanlang</p>
+      </div>
+    </article>
+
+    <aside aria-label="ZIP import" style="flex:0 1 340px;min-width:280px;border-left:1px solid #E6DFD0;padding:28px 22px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;background:#F8F4EA">
+      <p class="cap" style="margin:0">ZIP import — 3 qadam</p>
+      <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:13px">
+        <li style="display:flex;gap:10px"><span style="width:22px;height:22px;border-radius:99px;background:#2E7D5B;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center">✓</span>Arxivni tanlash</li>
+        <li style="display:flex;gap:10px"><span style="width:22px;height:22px;border-radius:99px;background:#1E3A6E;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center">2</span><b style="font-weight:600">Tekshirish</b></li>
+        <li style="display:flex;gap:10px;color:#585E70"><span style="width:22px;height:22px;border-radius:99px;border:1px solid #D9D0BD;font-size:11px;display:flex;align-items:center;justify-content:center">3</span>Tasdiqlash</li>
+      </ol>
+      <div class="card" style="padding:14px;display:flex;gap:10px;align-items:center"><span class="mono" style="padding:6px 8px;border-radius:8px;background:#F4E8CB;color:#8A6417;font-size:11px">.zip</span><div style="min-width:0"><p style="margin:0;font-size:13px;font-weight:600">viloyat-2024.zip</p><p class="muted" style="margin:0;font-size:12px">2,4 MB · 48 masala · 12 rasm</p></div><button type="button" class="btn sm g" aria-label="Faylni olib tashlash" style="margin-left:auto">✕</button></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+        <div class="card" style="padding:10px"><p class="serif" style="margin:0;font-size:26px">48</p><p class="muted" style="margin:0;font-size:11.5px">Jami</p></div>
+        <div class="card" style="padding:10px"><p class="serif" style="margin:0;font-size:26px;color:#2E7D5B">45</p><p class="muted" style="margin:0;font-size:11.5px">To'g'ri</p></div>
+        <div class="card" style="padding:10px;background:#FBEAE6;border-color:#F0C9BF"><p class="serif" style="margin:0;font-size:26px;color:#B3412E">3</p><p style="margin:0;font-size:11.5px;color:#8E2F1F">Xato</p></div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;font-size:12.5px">
+        <div style="padding:9px 12px;border-bottom:1px solid #EFE8D9;display:flex;gap:8px"><span class="mono">#07</span><span style="color:#B3412E">topics: "T000999" topilmadi</span></div>
+        <div style="padding:9px 12px;border-bottom:1px solid #EFE8D9;display:flex;gap:8px"><span class="mono">#19</span><span style="color:#B3412E">rasm "fig19.png" arxivda yo'q</span></div>
+        <div style="padding:9px 12px;display:flex;gap:8px"><span class="mono">#33</span><span style="color:#B3412E">age bo'sh</span></div>
+      </div>
+      <p class="muted" style="margin:0;font-size:12.5px">Quyidagi xatolarni tuzating va arxivni qaytadan yuklang.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm">Qayta yuklash</button><button type="button" class="btn sm p" disabled style="opacity:.5">Importni boshlash</button></div>
+    </aside>
+  </div>
+</main>
+</div>

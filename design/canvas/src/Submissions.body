@@ -1,0 +1,47 @@
+<div style="min-height:1100px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+  <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap"><div><p class="eyebrow">Kontent</p><h1 class="h1">Topshiriqlar</h1><p class="muted" style="margin:6px 0 0;font-size:14px">O'quvchilar yuborgan yechimlar. Eng eskisi tepada.</p></div></div>
+  <div role="tablist" aria-label="Holat" style="display:flex;gap:2px;padding:3px;border-radius:10px;background:#F3EEE2;align-self:flex-start">
+    <button type="button" role="tab" aria-selected="true" style="height:30px;padding:0 14px;border:0;border-radius:8px;background:#fff;font:500 13px Geist,sans-serif;box-shadow:0 1px 2px rgba(22,27,46,.08)">Baholanmaganlar <span style="margin-left:4px;padding:1px 7px;border-radius:99px;background:#1E3A6E;color:#fff;font-size:11px">12</span></button>
+    <button type="button" role="tab" aria-selected="false" style="height:30px;padding:0 14px;border:0;border-radius:8px;background:transparent;font:13px Geist,sans-serif;color:#585E70">Hammasi</button>
+  </div>
+  <form style="display:flex;gap:8px;flex-wrap:wrap" aria-label="Filtrlar">
+    <select class="inp" aria-label="Kurs" style="width:auto;height:34px"><option>Barcha kurslar</option></select>
+    <select class="inp" aria-label="Step" style="width:auto;height:34px"><option>Barcha masalalar</option></select>
+    <select class="inp" aria-label="O'quvchi" style="width:auto;height:34px"><option>Barcha o'quvchilar</option></select>
+    <button type="button" class="btn sm">Filtrlash</button>
+  </form>
+
+  <div class="card" style="padding:0;overflow:auto">
+    <table style="border-collapse:collapse;width:100%;min-width:720px">
+      <thead><tr><th class="th">O'quvchi</th><th class="th">Kurs · masala</th><th class="th">Yuborilgan</th><th class="th">Holat</th><th class="th"></th></tr></thead>
+      <tbody>
+        <tr><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">AR</span>Aziz Rahimov</span></td><td class="td">Algebra · 1.1 · <span class="mono" style="font-size:12.5px">P0001204</span><br><span class="muted" style="font-size:12px">2-urinish · 3 rasm</span></td><td class="td">2 kun oldin</td><td class="td"><span class="chip" style="background:#FBEAE6;color:#8E2F1F">kechikkan</span></td><td class="td" style="text-align:right"><button type="button" class="btn sm p">Baholash</button></td></tr>
+        <tr><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#E2F1E9;color:#2E7D5B;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">JT</span>Jasur Toshev</span></td><td class="td">Algebra · 1.2 · <span class="mono" style="font-size:12.5px">P0000987</span><br><span class="muted" style="font-size:12px">1-urinish · 1 rasm</span></td><td class="td">5 soat oldin</td><td class="td"><span class="chip" style="background:#FBEFD9;color:#9A6512">kutmoqda</span></td><td class="td" style="text-align:right"><button type="button" class="btn sm p">Baholash</button></td></tr>
+        <tr><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#F4E8CB;color:#8A6417;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">MS</span>Madina Saidova</span></td><td class="td">Planimetriya · 2.1 · <span class="mono" style="font-size:12.5px">P0002210</span><br><span class="muted" style="font-size:12px">1-urinish · 2 rasm</span></td><td class="td">20 daqiqa oldin</td><td class="td"><span class="chip" style="background:#FBEFD9;color:#9A6512">kutmoqda</span></td><td class="td" style="text-align:right"><button type="button" class="btn sm p">Baholash</button></td></tr>
+        <tr style="opacity:.75"><td class="td"><span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:99px;background:#E3ECF9;color:#1E3A6E;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">AR</span>Aziz Rahimov</span></td><td class="td">Algebra · 1.1 · <span class="mono" style="font-size:12.5px">P0001190</span></td><td class="td">kecha</td><td class="td"><span class="chip" style="background:#E2F1E9;color:#2E7D5B">8/10</span></td><td class="td" style="text-align:right"><button type="button" class="btn sm g">Ko'rish</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:16px">
+    <div class="card" style="flex:1 1 300px;padding:28px;text-align:center">
+      <p class="cap" style="text-align:left">Bo'sh holat — hammasi baholangan</p>
+      <p class="serif" style="margin:6px 0 0;font-size:44px;color:#2E7D5B">∎</p>
+      <p style="margin:8px 0 2px;font-weight:600">Baholanmagan yechim yo'q.</p>
+      <p class="muted" style="margin:0;font-size:13px">Yangi yechim kelganda Telegram orqali xabar olasiz.</p>
+    </div>
+    <div class="card" style="flex:1 1 300px;padding:28px;text-align:center">
+      <p class="cap" style="text-align:left">Filtr bo'yicha hech narsa yo'q</p>
+      <p class="serif" style="margin:6px 0 0;font-size:44px;color:#B8862B">∅</p>
+      <p style="margin:8px 0 12px;font-weight:600">Yechim topilmadi.</p>
+      <button type="button" class="btn sm">Filtrlarni tozalash</button>
+    </div>
+    <div style="flex:1 1 300px;border-radius:24px;border:1px solid #E6DFD0;background:#fff;padding:14px;max-width:390px;display:flex;flex-direction:column;gap:8px">
+      <p class="cap" style="margin:0">Mobil (390): kartalar</p>
+      <div style="border:1px solid #E6DFD0;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:13px"><div style="display:flex;align-items:center;gap:8px"><b style="font-weight:600">Aziz Rahimov</b><span class="chip" style="margin-left:auto;background:#FBEAE6;color:#8E2F1F">kechikkan</span></div><span class="muted">Algebra · 1.1 · P0001204 · 2 kun oldin</span><button type="button" class="btn p" style="height:44px;justify-content:center">Baholash</button></div>
+    </div>
+  </div>
+</main>
+</div>

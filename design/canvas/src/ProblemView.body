@@ -1,0 +1,55 @@
+<div style="min-height:1100px;display:flex;flex-wrap:wrap;background:#FAF7F0;color:#161B2E;font-family:Geist,system-ui,sans-serif">
+SIDEBAR
+<main style="flex:999 1 560px;min-width:0;padding:28px clamp(16px,3vw,40px);box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+  <nav aria-label="Breadcrumb" style="font-size:13px;color:#585E70"><a href="#" style="text-decoration:none;color:#585E70">Masalalar</a> / <span class="mono" style="color:#161B2E">P0001204</span></nav>
+  <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+    <div>
+      <p class="eyebrow">Masala · 3 ta kursda ishlatilgan</p>
+      <h1 class="h1 mono" style="font-family:'Geist Mono',monospace;font-size:34px;letter-spacing:-.02em">P0001204</h1>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn sm">Chop etish</button>
+            <button type="button" class="btn sm p">Tahrirlash</button>
+      <button type="button" class="btn sm g" style="color:#B3412E">O'chirish</button>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+    <div style="flex:999 1 480px;display:flex;flex-direction:column;gap:20px;min-width:0">
+      <section class="card" style="padding:28px 32px">
+        <p class="cap">Masala sharti</p>
+        <p style="margin:0;font-size:17px;line-height:1.75">Agar <span class="serif" style="font-style:italic;font-size:20px">x² − 5x + m = 0</span> tenglamaning ildizlari ayirmasi 3 ga teng bo'lsa, <span class="serif" style="font-style:italic;font-size:20px">m</span> ning qiymatini toping.</p>
+        <div style="margin:16px 0 0;border-radius:12px;background:#F8F4EA;padding:16px;text-align:center;font:italic 24px 'Instrument Serif',serif">(x₁ − x₂)² = (x₁ + x₂)² − 4x₁x₂</div>
+      </section>
+
+      <section style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:10px"><h2 class="serif" style="margin:0;font-size:28px">Yechimlar</h2><span class="chip">2</span><button type="button" class="btn sm" style="margin-left:auto">+ Yechim qo'shish</button></div>
+        <article class="card" style="padding:0;overflow:hidden">
+          <header style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid #EFE8D9;background:#F8F4EA;font-size:13px"><span class="serif" style="font-size:18px;color:#8A6417">I</span><b style="font-weight:600">Viyet teoremasi orqali</b><span style="margin-left:auto;display:flex;gap:2px"><button type="button" class="btn sm g" aria-label="Yuqoriga">↑</button><button type="button" class="btn sm g" aria-label="Pastga">↓</button><button type="button" class="btn sm g">Tahrirlash</button><button type="button" class="btn sm g" style="color:#B3412E">O'chirish</button></span></header>
+          <div style="padding:16px 20px;font-size:15.5px;line-height:1.7"><p style="margin:0">Viyet bo'yicha <span class="serif" style="font-style:italic;font-size:18px">x₁ + x₂ = 5</span>, <span class="serif" style="font-style:italic;font-size:18px">x₁x₂ = m</span>. Shartga ko'ra <span class="serif" style="font-style:italic;font-size:18px">25 − 4m = 9</span>, demak <b>m = 4</b>.</p></div>
+        </article>
+        <article class="card" style="padding:0;overflow:hidden;box-shadow:0 0 0 2px #1E3A6E">
+          <header style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid #EFE8D9;font-size:13px"><span class="serif" style="font-size:18px;color:#8A6417">II</span><b style="font-weight:600">Tahrirlanmoqda</b><span class="muted" style="margin-left:auto;font-size:12px">● Saqlanmagan</span></header>
+          <div style="padding:16px 20px;font-size:15.5px;line-height:1.7"><p style="margin:0">Ildizlarni <span class="serif" style="font-style:italic;font-size:18px">a</span> va <span class="serif" style="font-style:italic;font-size:18px">a + 3</span> deb belgilaymiz<span style="display:inline-block;width:1.5px;height:18px;background:#1E3A6E;vertical-align:-3px"></span></p><p style="margin:8px 0 0;color:#A3A8B8">Yozing yoki / bosing…</p></div>
+          <footer style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid #EFE8D9;justify-content:flex-end"><button type="button" class="btn sm g">Bekor qilish</button><button type="button" class="btn sm p">Saqlash</button></footer>
+        </article>
+      </section>
+    </div>
+
+    <aside style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px">
+      <section class="card" style="padding:18px;font-size:13.5px;display:flex;flex-direction:column;gap:14px">
+        <div><p class="cap" style="margin-bottom:6px">Yosh toifasi</p><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">8-sinf</span><span class="chip">9-sinf</span></div></div>
+        <div><p class="cap" style="margin-bottom:6px">Manba</p><a href="#">Respublika olimpiadasi › 2024 › Viloyat</a></div>
+        <div><p class="cap" style="margin-bottom:6px">Mavzular</p><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Kvadrat tenglamalar</span><span class="chip" style="background:#E3ECF9;color:#1E3A6E">Viyet teoremasi</span></div></div>
+        <div><p class="cap" style="margin-bottom:6px">Metodlar</p><span class="chip" style="background:#F4E8CB;color:#8A6417">Simmetrik ifodalar</span></div>
+        <div style="border-top:1px solid #EFE8D9;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12.5px"><span class="muted">Qo'shilgan</span><span>12.11.2026</span><span class="muted">Muallif</span><span>Sadikov K.</span><span class="muted">Kurslarda</span><span>3 ta</span></div>
+      </section>
+      <section class="card" style="padding:16px">
+        <p class="cap">Rasm</p>
+        <div style="aspect-ratio:4/3;border-radius:10px;background:#F3EEE2;display:flex;align-items:center;justify-content:center"><svg width="150" height="110" viewBox="0 0 150 110" aria-hidden="true"><path d="M10 100 Q75 -20 140 100" fill="none" stroke="#1E3A6E" stroke-width="2"/><line x1="5" y1="80" x2="145" y2="80" stroke="#B8862B" stroke-width="1.5"/><circle cx="38" cy="80" r="3.5" fill="#B8862B"/><circle cx="112" cy="80" r="3.5" fill="#B8862B"/></svg></div>
+        <div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="btn sm">Almashtirish</button><button type="button" class="btn sm g" style="color:#B3412E">O'chirish</button></div>
+      </section>
+    </aside>
+  </div>
+</main>
+</div>
