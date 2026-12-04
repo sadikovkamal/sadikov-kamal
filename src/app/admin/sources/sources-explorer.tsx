@@ -218,6 +218,16 @@ export function SourcesExplorer({
               />
             );
           })}
+          <button
+            type="button"
+            onClick={() => setEditingId("new")}
+            className="flex min-h-[180px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-foreground/20 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent-brand-soft/40 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            <span className="flex size-10 items-center justify-center rounded-xl bg-muted" aria-hidden>
+              <Plus className="size-5" />
+            </span>
+            {current ? "Ichki manba" : "Yangi manba"}
+          </button>
         </div>
       )}
 

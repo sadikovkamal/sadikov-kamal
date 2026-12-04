@@ -34,7 +34,7 @@ export function AgeCategoryGridPicker({
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2">
       {sorted.map((c) => {
         const isSelected = value.includes(c.id);
         return (

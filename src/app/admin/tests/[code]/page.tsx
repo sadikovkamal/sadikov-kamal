@@ -4,10 +4,8 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getTestByCode } from "@/lib/tests/queries";
-import { MarkdownPreview } from "@/components/markdown-preview";
-import { TestForm } from "../test-form";
 import { loadTestTaxonomy } from "../_taxonomy";
-import { TryPanel } from "./try-panel";
+import { TestEditorForm, TestTryCard } from "./test-editor";
 import { DeleteTestButton } from "./delete-button";
 
 export async function generateMetadata({
@@ -49,45 +47,14 @@ export default async function EditTestPage({
       </header>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
-        <TestForm
-          code={q.code}
+        <TestEditorForm
+          q={q}
           readOnly={readOnly}
-          defaultValues={{
-            kind: q.kind,
-            bodyMd: q.bodyMd,
-            explanationMd: q.explanationMd ?? "",
-            topicIds: q.topicIds,
-            ageCategoryIds: q.ageCategoryIds,
-            options: q.options.map((o) => ({ id: o.id, bodyMd: o.bodyMd, isCorrect: o.isCorrect })),
-            answers: q.answers.map((a) => ({
-              text: a.answerText,
-              matchMode: a.matchMode,
-              tolerance: a.tolerance,
-            })),
-          }}
           topicsAvailable={topicsAvailable}
           ageCategoriesAvailable={ageCategoriesAvailable}
         />
-
-        <aside className="xl:sticky xl:top-6 xl:self-start rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">Sinab ko&apos;rish</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Saqlangan savolga o&apos;quvchi kabi javob bering.
-            </p>
-          </div>
-          <MarkdownPreview source={q.bodyMd} className="text-sm" />
-          <TryPanel
-            code={q.code}
-            options={
-              q.kind === "closed"
-                ? q.options.map((o) => ({
-                    id: o.id,
-                    label: <MarkdownPreview source={o.bodyMd} className="text-sm [&_p]:my-0" />,
-                  }))
-                : null
-            }
-          />
+        <aside className="xl:sticky xl:top-6 xl:self-start">
+          <TestTryCard q={q} className="space-y-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/10" />
         </aside>
       </div>
     </div>
