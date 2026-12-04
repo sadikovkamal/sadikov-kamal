@@ -45,7 +45,7 @@ export const problems = pgTable(
   },
   (t) => [
     index("problems_source_idx").on(t.sourceId),
-    index("problems_code_idx").on(t.code),
+    // No separate index on code: the UNIQUE constraint's index covers it.
     index("problems_created_by_idx").on(t.createdBy),
     // Full-text search index on body_md (Uzbek content -> 'simple' config)
     index("problems_body_fts_idx").using(

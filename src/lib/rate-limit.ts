@@ -1,6 +1,6 @@
 import "server-only";
 
-import { lt, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { rateLimits } from "@/db/schema";
 
@@ -44,11 +44,11 @@ export async function hitRateLimit(name: LimitName, subject: string): Promise<nu
 
 /** Cron: drop windows older than a day. */
 export async function purgeOldRateLimits(): Promise<number> {
-  const deleted = await db
-    .delete(rateLimits)
-    .where(lt(rateLimits.windowStart, new Date(Date.now() - 24 * 60 * 60 * 1000)))
-    .returning({ key: rateLimits.key });
-  return deleted.length;
+  // No RETURNING: postgres.js reports the affected row count on `.count`.
+  const result = (await db.execute(
+    sql`DELETE FROM ${rateLimits} WHERE ${rateLimits.windowStart} < now() - interval '24 hours'`
+  )) as unknown as { count?: number };
+  return Number(result.count ?? 0);
 }
 
 export const RATE_LIMIT_MESSAGE = "Juda ko'p so'rov. Birozdan keyin qayta urinib ko'ring.";

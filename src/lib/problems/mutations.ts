@@ -124,6 +124,30 @@ export async function unreferencedKeys(
   return rows.map((r) => r.k);
 }
 
+/**
+ * Throw if `storageKey` is already used by an `images` row of a problem
+ * that isn't `ownerId`'s — a tampered key could otherwise hijack (and
+ * later delete) another teacher's R2 object.
+ */
+async function assertImageKeyNotForeign(
+  tx: Pick<typeof db, "select">,
+  ownerId: string,
+  storageKey: string
+): Promise<void> {
+  const [row] = await tx
+    .select({ id: images.id })
+    .from(images)
+    .innerJoin(problems, eq(problems.id, images.problemId))
+    .where(
+      and(
+        eq(images.storageKey, storageKey),
+        sql`${problems.createdBy} <> ${ownerId}`
+      )
+    )
+    .limit(1);
+  if (row) throw new ProblemRuleError("Rasm kaliti yaroqsiz");
+}
+
 /** Storage keys of every solution image of the given problems. */
 async function solutionImageKeys(
   tx: Pick<typeof db, "select">,
@@ -177,8 +201,13 @@ export async function createProblemTx(input: ProblemInput, createdBy: string) {
       methodIds: input.methodIds,
       ageCategoryIds: input.ageCategoryIds,
     });
-    // Compute next code from the current max. Pulling just max() keeps
-    // this O(1) instead of fetching every code.
+    if (input.image) {
+      await assertImageKeyNotForeign(tx, createdBy, input.image.storageKey);
+    }
+    // Serialize code assignment across concurrent creators (released at
+    // commit/rollback), then compute next code from the current max.
+    // Pulling just max() keeps this O(1) instead of fetching every code.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('problems.code'))`);
     const [maxRow] = await tx
       .select({ maxCode: sql<string | null>`max(${problems.code})` })
       .from(problems);
@@ -265,6 +294,9 @@ export async function updateProblemTx(
       methodIds: input.methodIds,
       ageCategoryIds: input.ageCategoryIds,
     });
+    if (input.image) {
+      await assertImageKeyNotForeign(tx, ownerId, input.image.storageKey);
+    }
     const oldImages = await tx
       .select({ storageKey: images.storageKey })
       .from(images)
@@ -322,9 +354,10 @@ export async function updateProblemTx(
     // The new image (if any) keeps its storage key; everything else is orphan.
     const keptKey = input.image?.storageKey ?? null;
     return {
-      orphanStorageKeys: oldImages
-        .map((r) => r.storageKey)
-        .filter((k) => k !== keptKey),
+      orphanStorageKeys: await unreferencedKeys(
+        tx,
+        oldImages.map((r) => r.storageKey).filter((k) => k !== keptKey)
+      ),
     };
   });
 }
@@ -350,10 +383,10 @@ export async function deleteProblemTx(
     const solutionKeys = await solutionImageKeys(tx, [id]);
     await tx.delete(problems).where(eq(problems.id, id));
     return {
-      orphanStorageKeys: [
+      orphanStorageKeys: await unreferencedKeys(tx, [
         ...oldImages.map((r) => r.storageKey),
-        ...(await unreferencedKeys(tx, solutionKeys)),
-      ],
+        ...solutionKeys,
+      ]),
     };
   });
 }
@@ -378,10 +411,10 @@ export async function bulkDeleteProblemsTx(
     const solutionKeys = await solutionImageKeys(tx, ids);
     await tx.delete(problems).where(inArray(problems.id, ids));
     return {
-      orphanStorageKeys: [
+      orphanStorageKeys: await unreferencedKeys(tx, [
         ...oldImages.map((r) => r.storageKey),
-        ...(await unreferencedKeys(tx, solutionKeys)),
-      ],
+        ...solutionKeys,
+      ]),
     };
   });
 }

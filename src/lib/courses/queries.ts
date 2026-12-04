@@ -16,6 +16,9 @@ import {
   testOptions,
 } from "@/db/schema";
 
+/** Route params reach these getters raw; a non-UUID would make Postgres throw. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function listCourses(ownerId: string) {
   return db
     .select({
@@ -40,6 +43,7 @@ export async function listCourses(ownerId: string) {
 }
 
 export async function getCourse(ownerId: string, courseId: string) {
+  if (!UUID.test(courseId)) return null;
   const [c] = await db
     .select()
     .from(courses)
@@ -131,6 +135,7 @@ export async function getOptionsFor(questionIds: string[]) {
 
 /** Students currently enrolled, named as the owner names them. */
 export async function listEnrollments(ownerId: string, courseId: string) {
+  if (!UUID.test(courseId)) return [];
   return db
     .select({
       id: students.id,

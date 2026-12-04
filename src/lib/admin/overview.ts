@@ -95,14 +95,48 @@ export interface AuditRow {
   details: Record<string, unknown>;
   createdAt: Date;
   actorName: string | null;
+  /** Opaque keyset cursor (microsecond created_at + id) for the next page. */
+  cursor: string;
 }
 
-/** Newest first. `before` is the createdAt of the last row seen (keyset paging). */
-export async function listAudit(opts: { action?: string; before?: Date; limit?: number }): Promise<AuditRow[]> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PG_TS = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2}){0,2}|Z)?$/;
+
+/** Parse an `AuditRow.cursor`; null for anything malformed (caller ignores it). */
+export function parseAuditCursor(raw: string | undefined | null): { ts: string; id: string } | null {
+  if (!raw) return null;
+  const at = raw.lastIndexOf("~");
+  if (at <= 0) return null;
+  const ts = raw.slice(0, at);
+  const id = raw.slice(at + 1);
+  if (!UUID.test(id) || !PG_TS.test(ts)) return null;
+  // Postgres prints "+05" / "+00"; JS Date wants "+05:00". Catches e.g. month 13.
+  const iso = ts.replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");
+  if (Number.isNaN(Date.parse(iso))) return null;
+  return { ts, id };
+}
+
+/**
+ * Newest first, keyset-paged on (created_at, id). `cursor` is the last
+ * row's `AuditRow.cursor` — full microsecond precision plus the id
+ * tie-break, so no row is skipped or repeated. A malformed cursor is
+ * ignored. `before` (a Date) is the legacy coarse form.
+ */
+export async function listAudit(opts: {
+  action?: string;
+  cursor?: string;
+  before?: Date;
+  limit?: number;
+}): Promise<AuditRow[]> {
   const limit = opts.limit ?? 50;
   const conds: SQL[] = [];
   if (opts.action) conds.push(eq(auditLog.action, opts.action));
-  if (opts.before) conds.push(lt(auditLog.createdAt, opts.before));
+  const cursor = parseAuditCursor(opts.cursor);
+  if (cursor) {
+    conds.push(sql`(${auditLog.createdAt}, ${auditLog.id}) < (${cursor.ts}::timestamptz, ${cursor.id}::uuid)`);
+  } else if (opts.before) {
+    conds.push(lt(auditLog.createdAt, opts.before));
+  }
   const rows = await db
     .select({
       id: auditLog.id,
@@ -111,6 +145,7 @@ export async function listAudit(opts: { action?: string; before?: Date; limit?: 
       targetId: auditLog.targetId,
       details: auditLog.details,
       createdAt: auditLog.createdAt,
+      createdAtText: sql<string>`${auditLog.createdAt}::text`,
       actorName: users.fullName,
     })
     .from(auditLog)
@@ -118,5 +153,9 @@ export async function listAudit(opts: { action?: string; before?: Date; limit?: 
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
     .limit(limit);
-  return rows.map((r) => ({ ...r, details: (r.details ?? {}) as Record<string, unknown> }));
+  return rows.map(({ createdAtText, ...r }) => ({
+    ...r,
+    details: (r.details ?? {}) as Record<string, unknown>,
+    cursor: `${createdAtText}~${r.id}`,
+  }));
 }

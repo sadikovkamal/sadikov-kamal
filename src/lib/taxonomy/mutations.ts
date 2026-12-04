@@ -29,6 +29,20 @@ async function assertOwnParent(
   if (!row) throw new Error("Parent topilmadi");
 }
 
+/**
+ * Serialize per-owner code minting for one taxonomy table: two parallel
+ * creates would otherwise read the same max(code). Transaction-scoped —
+ * released at commit/rollback.
+ */
+async function lockOwnerCodes(
+  tx: Pick<typeof db, "execute">,
+  table: "topics" | "sources" | "age_categories" | "methods",
+  ownerId: string
+): Promise<void> {
+  const key = `${table}.code:${ownerId}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+}
+
 function assertTouched(rows: unknown[]): void {
   if (rows.length === 0) throw new Error("Topilmadi");
 }
@@ -49,19 +63,23 @@ export async function createTopic(
   // Read just max(code) instead of every code in the table — O(1) DB
   // round-trip vs. O(N) rows pulled across the wire. UNIQUE on
   // (owner_id, code) turns a race between two parallel creates into a
-  // clean constraint error the caller can retry; we don't pre-lock.
-  const [maxRow] = await db
-    .select({ maxCode: sql<string | null>`max(${topics.code})` })
-    .from(topics)
-    .where(eq(topics.ownerId, ownerId));
-  const code = nextTopicCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
+  // clean constraint error; the per-owner advisory lock keeps parallel
+  // creates from reading the same max in the first place.
+  return db.transaction(async (tx) => {
+    await lockOwnerCodes(tx, "topics", ownerId);
+    const [maxRow] = await tx
+      .select({ maxCode: sql<string | null>`max(${topics.code})` })
+      .from(topics)
+      .where(eq(topics.ownerId, ownerId));
+    const code = nextTopicCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
 
-  const [created] = await db
-    .insert(topics)
-    .values({ ...input, code, ownerId })
-    .returning({ id: topics.id });
-  if (!created) throw new Error("Insert returned no rows");
-  return created.id;
+    const [created] = await tx
+      .insert(topics)
+      .values({ ...input, code, ownerId })
+      .returning({ id: topics.id });
+    if (!created) throw new Error("Insert returned no rows");
+    return created.id;
+  });
 }
 
 export async function updateTopic(
@@ -120,6 +138,7 @@ export async function bulkCreateTopics(
   if (inputs.length === 0) return { createdCodes: [] };
 
   return db.transaction(async (tx) => {
+    await lockOwnerCodes(tx, "topics", ownerId);
     const [maxRow] = await tx
       .select({ maxCode: sql<string | null>`max(${topics.code})` })
       .from(topics)
@@ -160,18 +179,21 @@ export async function createSource(
   await assertOwnParent(sources, input.parentId, ownerId);
   // Same pattern as topics: SELECT max(code), assign next sequential.
   // UNIQUE turns a race into a clean error the caller can retry.
-  const [maxRow] = await db
-    .select({ maxCode: sql<string | null>`max(${sources.code})` })
-    .from(sources)
-    .where(eq(sources.ownerId, ownerId));
-  const code = nextSourceCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
+  return db.transaction(async (tx) => {
+    await lockOwnerCodes(tx, "sources", ownerId);
+    const [maxRow] = await tx
+      .select({ maxCode: sql<string | null>`max(${sources.code})` })
+      .from(sources)
+      .where(eq(sources.ownerId, ownerId));
+    const code = nextSourceCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
 
-  const [created] = await db
-    .insert(sources)
-    .values({ ...input, code, ownerId })
-    .returning({ id: sources.id });
-  if (!created) throw new Error("Insert returned no rows");
-  return created.id;
+    const [created] = await tx
+      .insert(sources)
+      .values({ ...input, code, ownerId })
+      .returning({ id: sources.id });
+    if (!created) throw new Error("Insert returned no rows");
+    return created.id;
+  });
 }
 
 export async function updateSource(
@@ -212,18 +234,21 @@ export async function createAgeCategory(
 ): Promise<string> {
   // Same pattern as topics: SELECT max(code), assign next sequential.
   // UNIQUE turns a race into a clean error the caller can retry.
-  const [maxRow] = await db
-    .select({ maxCode: sql<string | null>`max(${ageCategories.code})` })
-    .from(ageCategories)
-    .where(eq(ageCategories.ownerId, ownerId));
-  const code = nextAgeCategoryCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
+  return db.transaction(async (tx) => {
+    await lockOwnerCodes(tx, "age_categories", ownerId);
+    const [maxRow] = await tx
+      .select({ maxCode: sql<string | null>`max(${ageCategories.code})` })
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId));
+    const code = nextAgeCategoryCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
 
-  const [created] = await db
-    .insert(ageCategories)
-    .values({ ...input, code, ownerId })
-    .returning({ id: ageCategories.id });
-  if (!created) throw new Error("Insert returned no rows");
-  return created.id;
+    const [created] = await tx
+      .insert(ageCategories)
+      .values({ ...input, code, ownerId })
+      .returning({ id: ageCategories.id });
+    if (!created) throw new Error("Insert returned no rows");
+    return created.id;
+  });
 }
 
 export async function updateAgeCategory(
@@ -273,18 +298,21 @@ export async function createMethod(
   await assertOwnParent(methods, input.parentId, ownerId);
   // Same `select max(code)` + sequential mint pattern as topics — UNIQUE
   // on (owner_id, code) turns parallel-creator races into clean errors.
-  const [maxRow] = await db
-    .select({ maxCode: sql<string | null>`max(${methods.code})` })
-    .from(methods)
-    .where(eq(methods.ownerId, ownerId));
-  const code = nextMethodCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
+  return db.transaction(async (tx) => {
+    await lockOwnerCodes(tx, "methods", ownerId);
+    const [maxRow] = await tx
+      .select({ maxCode: sql<string | null>`max(${methods.code})` })
+      .from(methods)
+      .where(eq(methods.ownerId, ownerId));
+    const code = nextMethodCode(maxRow?.maxCode ? [maxRow.maxCode] : []);
 
-  const [created] = await db
-    .insert(methods)
-    .values({ ...input, code, ownerId })
-    .returning({ id: methods.id });
-  if (!created) throw new Error("Insert returned no rows");
-  return created.id;
+    const [created] = await tx
+      .insert(methods)
+      .values({ ...input, code, ownerId })
+      .returning({ id: methods.id });
+    if (!created) throw new Error("Insert returned no rows");
+    return created.id;
+  });
 }
 
 export async function updateMethod(

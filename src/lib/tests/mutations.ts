@@ -133,6 +133,9 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
     topicIds: input.topicIds,
     ageCategoryIds: input.ageCategoryIds,
   });
+  // Serialize code minting with concurrent creators (released at commit;
+  // re-taking it in the same tx for bulk creates is a no-op).
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('test_questions.code'))`);
   const [maxRow] = await tx
     .select({ maxCode: sql<string | null>`max(${testQuestions.code})` })
     .from(testQuestions);

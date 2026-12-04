@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
-import { AUDIT_ACTIONS, listAudit, type AuditRow } from "@/lib/admin/overview";
+import { AUDIT_ACTIONS, listAudit, parseAuditCursor, type AuditRow } from "@/lib/admin/overview";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "../_components/page-header";
 
@@ -66,15 +66,15 @@ export default async function AuditPage({
   };
   const action = one("action");
   const validAction = action && action in AUDIT_ACTIONS ? action : undefined;
-  const beforeRaw = one("before");
-  const before = beforeRaw && !Number.isNaN(Date.parse(beforeRaw)) ? new Date(beforeRaw) : undefined;
-  const rows = await listAudit({ action: validAction, before, limit: PAGE });
+  // Bad cursor → ignored (first page).
+  const before = parseAuditCursor(one("before")) ? one("before") : undefined;
+  const rows = await listAudit({ action: validAction, cursor: before, limit: PAGE });
   const last = rows.at(-1);
   const next =
     rows.length === PAGE && last
       ? `/admin/audit?${new URLSearchParams({
           ...(validAction ? { action: validAction } : {}),
-          before: last.createdAt.toISOString(),
+          before: last.cursor,
         })}`
       : null;
 

@@ -181,7 +181,11 @@ export async function executeImport(params: {
       const code = await db.transaction(async (tx) => {
         // Auto-assign P####### code inside the transaction. We compute
         // it per row so each insert sees the latest max even when many
-        // problems land in a single batch.
+        // problems land in a single batch. The advisory lock serializes
+        // code minting with concurrent creators until this tx ends.
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext('problems.code'))`
+        );
         const [maxRow] = await tx
           .select({
             maxCode: sql<string | null>`max(${problems.code})`,

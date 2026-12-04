@@ -8,6 +8,7 @@ import {
   index,
   primaryKey,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { users } from "./users";
 import { problems } from "./problems";
 import { testQuestions } from "./tests";
@@ -110,6 +111,10 @@ export const courseSteps = pgTable(
     index("course_steps_point_id_idx").on(t.pointId, t.position),
     index("course_steps_problem_id_idx").on(t.problemId),
     index("course_steps_test_question_id_idx").on(t.testQuestionId),
+    // Due-reminder cron scans upcoming deadlines of visible steps.
+    index("course_steps_due_idx")
+      .on(t.dueAt)
+      .where(sql`${t.dueAt} IS NOT NULL AND ${t.hiddenAt} IS NULL`),
   ]
 );
 

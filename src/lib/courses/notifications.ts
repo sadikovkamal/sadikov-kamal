@@ -77,6 +77,7 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
       WHERE s.kind IN ('test', 'problem') AND s.hidden_at IS NULL
         AND s.due_at > ${at} AND s.due_at <= ${at} + interval '24 hours'
         AND c.status = 'published' AND u.disabled_at IS NULL AND stu.bot_blocked_at IS NULL
+        AND stu.bot_started_at IS NOT NULL
         AND NOT EXISTS (
           SELECT 1 FROM submissions x
           WHERE x.step_id = s.id AND x.student_id = e.student_id AND x.status <> 'returned'

@@ -321,11 +321,6 @@ export function splitSections(content: string): { body: string; solutions: strin
   };
 }
 
-/** The `# Shart` body alone (see splitSections). */
-export function extractShartBody(content: string): string {
-  return splitSections(content).body;
-}
-
 /**
  * Pull every `images/<name>` reference from a markdown body. Used both
  * for validation (every ref must be present in the bundle and per

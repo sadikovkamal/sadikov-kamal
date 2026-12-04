@@ -67,6 +67,9 @@ export async function consumePasswordToken(
   token: string,
   password: string
 ): Promise<boolean> {
+  // Cheap lookup first: don't burn a bcrypt hash on a bogus/used token.
+  // The conditional UPDATE below still makes the claim atomic.
+  if (!(await findValidPasswordToken(token))) return false;
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   return db.transaction(async (tx) => {
     const [claimed] = await tx

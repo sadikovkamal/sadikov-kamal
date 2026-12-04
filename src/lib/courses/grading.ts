@@ -143,6 +143,7 @@ export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
 
 /** Next waiting submission under the same filters ("Keyingisi"), or null. */
 export async function nextPendingId(ownerId: string, f: QueueFilters, afterId: string) {
+  if (!UUID.test(afterId)) return null;
   const [row] = await joinChain(db.select({ id: submissions.id }).from(submissions).$dynamic())
     .where(
       and(
@@ -271,8 +272,6 @@ export async function getSubmissionForGrading(ownerId: string, submissionId: str
     attempts,
   };
 }
-
-export type GradingView = NonNullable<Awaited<ReturnType<typeof getSubmissionForGrading>>>;
 
 export const MAX_COMMENT = 2000;
 
@@ -418,10 +417,22 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
         ])
       : [[], []];
 
+  // Index once instead of filtering inside the students × steps loops.
+  // `subs` is attempt-ordered, so each bucket stays attempt-ordered.
+  const subsByCell = new Map<string, typeof subs>();
+  for (const x of subs) {
+    const key = `${x.stepId}:${x.studentId}`;
+    const bucket = subsByCell.get(key);
+    if (bucket) bucket.push(x);
+    else subsByCell.set(key, [x]);
+  }
+  const doneByStudent = new Map<string, number>();
+  for (const d of done) doneByStudent.set(d.studentId, (doneByStudent.get(d.studentId) ?? 0) + 1);
+
   const now = Date.now();
   const rows = people.map((p) => {
     const cells = steps.map((s) => {
-      const mine = subs.filter((x) => x.stepId === s.id && x.studentId === p.id);
+      const mine = subsByCell.get(`${s.id}:${p.id}`) ?? [];
       const latest = mine.at(-1);
       const handedIn = mine.findLast((x) => x.status !== "returned");
       const due = s.dueAt?.getTime();
@@ -434,7 +445,7 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
         late: due !== undefined && (handedIn ? handedIn.createdAt.getTime() > due : due < now),
       };
     });
-    const completed = done.filter((d) => d.studentId === p.id).length;
+    const completed = doneByStudent.get(p.id) ?? 0;
     return {
       studentId: p.id,
       fullName: p.fullName,
@@ -474,11 +485,10 @@ export async function getStudentCard(ownerId: string, studentId: string) {
     WHERE e.student_id = ${studentId} AND e.removed_at IS NULL AND c.owner_id = ${ownerId}
     ORDER BY c.title
   `) as unknown as Array<{ id: string }>;
-  const courseResults = [];
-  for (const { id } of enrolledIn) {
-    const book = await getGradebook(ownerId, id, studentId);
+  const books = await Promise.all(enrolledIn.map(({ id }) => getGradebook(ownerId, id, studentId)));
+  const courseResults = books.flatMap((book) => {
     const row = book?.rows[0];
-    if (book && row) courseResults.push({ ...book, row });
-  }
+    return book && row ? [{ ...book, row }] : [];
+  });
   return { student: { id: studentId, ...member }, courses: courseResults };
 }
