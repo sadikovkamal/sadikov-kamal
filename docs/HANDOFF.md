@@ -9,8 +9,8 @@ Faqat bitta branch qoldi: `main` — production (Cloudflare Workers). Barcha
 `feat/*`, `fix/*` va `claude/*` branchlari `main`ga to'liq qo'shilgan va
 o'chirilgan (2026-12-04). Eski, alohida tarixga ega
 `claude/awesome-elbakyan-4fa60a` (birinchi, Vercel davridagi versiya)
-`archive/awesome-elbakyan` tegi sifatida saqlangan; uning ishi `main`da
-qayta qilingan (`docs/archive/phases`).
+`main`ga faqat tarix sifatida qo'shilgan (`git merge -s ours`, kod
+o'zgarmagan); uning ishi `main`da qayta qilingan (`docs/archive/phases`).
 
 ## 2. Nimalar qilindi
 
