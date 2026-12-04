@@ -174,8 +174,13 @@ export default async function AdminDashboard() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        subtitle="Masalalar bazasining umumiy holati."
+        eyebrow={new Date().toLocaleDateString("uz-UZ", { weekday: "long", day: "numeric", month: "long" })}
+        title={
+          <>
+            Masalalar <em className="text-accent-brand">bazasi</em>
+          </>
+        }
+        subtitle="Bazaning umumiy holati, o'sish va qamrov bo'shliqlari."
         actions={
           <>
             <Button
@@ -199,7 +204,7 @@ export default async function AdminDashboard() {
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <section className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Masalalar"
           value={totalProblems}
@@ -241,7 +246,7 @@ export default async function AdminDashboard() {
         <CardHeader
           title="So'nggi 30 kun"
           right={
-            <span className="text-[10px] text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               <TrendingUp className="inline size-3 mr-1" aria-hidden />
               {last30Sum} ta masala qo&apos;shildi
             </span>
@@ -252,14 +257,14 @@ export default async function AdminDashboard() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader
             title="Mavzular bo'yicha"
             right={
               <Link
                 href="/admin/topics"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs font-medium text-accent-brand hover:text-accent-brand-strong transition-colors"
               >
                 Hammasi
               </Link>
@@ -273,7 +278,7 @@ export default async function AdminDashboard() {
             right={
               <Link
                 href="/admin/sources"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs font-medium text-accent-brand hover:text-accent-brand-strong transition-colors"
               >
                 Hammasi
               </Link>
@@ -283,22 +288,22 @@ export default async function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-4">
         <Card>
           <CardHeader
             title="Yosh toifalari qamrovi"
             right={
-              <span className="text-[10px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {coveredAge} / {totalAge}
               </span>
             }
           />
-          <div className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {ageWithCounts.map((c) => (
               <div
                 key={c.id}
                 className={cn(
-                  "rounded-md ring-1 px-2 py-1.5 transition-colors",
+                  "rounded-lg ring-1 px-2.5 py-2 transition-colors",
                   c.count > 0
                     ? "ring-foreground/10 bg-card"
                     : "ring-dashed ring-foreground/10 bg-muted/30"
@@ -326,7 +331,7 @@ export default async function AdminDashboard() {
             right={
               <Link
                 href="/admin/problems"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs font-medium text-accent-brand hover:text-accent-brand-strong transition-colors"
               >
                 Hammasi
               </Link>
@@ -340,7 +345,7 @@ export default async function AdminDashboard() {
                 <li key={p.id}>
                   <Link
                     href={`/admin/problems/${p.code}`}
-                    className="flex items-center gap-3 px-3 py-2 hover:bg-muted/40 transition-colors group"
+                    className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/50 transition-colors group"
                   >
                     <code className="font-mono text-[11px] tabular-nums text-muted-foreground">
                       {p.code}
@@ -370,7 +375,7 @@ export default async function AdminDashboard() {
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
-    <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+    <div className="surface-card animate-rise overflow-hidden">
       {children}
     </div>
   );
@@ -384,8 +389,8 @@ function CardHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-foreground/5">
-      <h3 className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
+    <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-border/70">
+      <h3 className="text-[15px] font-semibold">
         {title}
       </h3>
       {right}
@@ -413,46 +418,48 @@ function StatCard({
   return (
     <Link
       href={href}
-      className="group rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm hover:ring-foreground/30 hover:shadow-md transition-all p-4"
+      className="group surface-card lift animate-rise p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-          {icon}
+        <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+          <span className="inline-flex size-7 items-center justify-center rounded-lg bg-accent-brand-soft text-accent-brand">
+            {icon}
+          </span>
           {label}
         </span>
         <ArrowUpRight
-          className="size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+          className="size-4 text-muted-foreground opacity-0 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
           aria-hidden
         />
       </div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-3xl font-semibold tabular-nums tracking-tight">
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="font-display text-[44px] leading-none tabular-nums">
           {formatCount(value)}
         </span>
         {suffix && (
-          <span className="text-sm text-muted-foreground tabular-nums">
+          <span className="font-display text-2xl text-muted-foreground tabular-nums">
             {suffix}
           </span>
         )}
       </div>
       {delta && (
-        <div className="mt-1 flex items-center gap-1 text-[11px]">
+        <div className="mt-2 flex items-center gap-1.5 text-xs">
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 tabular-nums font-medium",
+              "inline-flex items-center rounded-full px-2 py-0.5 tabular-nums font-medium",
               delta.tone === "up"
-                ? "bg-[var(--accent-brand-soft)] text-[var(--accent-brand-strong)]"
+                ? "bg-success-soft text-success"
                 : "bg-muted text-muted-foreground"
             )}
           >
-            {delta.tone === "up" ? "+" : ""}
+            {delta.tone === "up" ? "↑ " : ""}
             {delta.value}
           </span>
           <span className="text-muted-foreground">{delta.label}</span>
         </div>
       )}
       {hint && (
-        <p className="mt-1 text-[11px] text-muted-foreground truncate">{hint}</p>
+        <p className="mt-2 text-xs text-muted-foreground truncate">{hint}</p>
       )}
     </Link>
   );
@@ -475,17 +482,17 @@ function BarList({
   }
   const max = items[0]?.count ?? 1;
   return (
-    <ul className="p-3 space-y-1.5">
+    <ul className="p-4 space-y-2">
       {items.map((it) => {
         const pct = Math.max(2, Math.round((it.count / max) * 100));
         return (
           <li
             key={it.code}
-            className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs"
+            className="grid grid-cols-[1fr_auto] items-center gap-3 text-[13px]"
           >
-            <div className="relative h-6 rounded-md bg-muted/40 ring-1 ring-foreground/5 overflow-hidden">
+            <div className="relative h-7 rounded-lg bg-muted/60 overflow-hidden">
               <div
-                className="absolute inset-y-0 left-0 bg-[var(--accent-brand)]/15 ring-1 ring-[var(--accent-brand)]/25 rounded-md transition-all"
+                className="animate-fill absolute inset-y-0 left-0 rounded-lg bg-accent-brand-soft ring-1 ring-inset ring-accent-brand/20"
                 style={{ width: `${pct}%` }}
                 aria-hidden
               />
@@ -508,7 +515,7 @@ function BarList({
 
 function Empty({ label }: { label: string }) {
   return (
-    <div className="flex items-center justify-center h-32 text-xs text-muted-foreground">
+    <div className="flex items-center justify-center h-32 text-sm text-muted-foreground">
       {label}
     </div>
   );

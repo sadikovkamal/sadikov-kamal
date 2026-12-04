@@ -22,7 +22,7 @@ export default async function CoursesPage() {
         subtitle="Bob → Stage → Point → Step tuzilmasidagi kurslar. O'quvchilar ularni Telegram Mini App'da o'qiydi."
         actions={!readOnly && <NewCourseButton />}
       />
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">

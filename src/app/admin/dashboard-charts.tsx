@@ -9,7 +9,7 @@ import {
   YAxis,
 } from "recharts";
 
-const ACCENT = "oklch(0.52 0.18 264)";
+const ACCENT = "var(--accent-brand)";
 
 export interface ActivitySeries {
   day: string; // YYYY-MM-DD
@@ -44,7 +44,7 @@ export function ActivityChart({ series }: { series: ActivitySeries[] }) {
         </defs>
         <XAxis
           dataKey="day"
-          tick={{ fontSize: 10, fill: "oklch(0.556 0 0)" }}
+          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
           axisLine={false}
           tickLine={false}
           interval={tickEvery - 1}
@@ -55,17 +55,19 @@ export function ActivityChart({ series }: { series: ActivitySeries[] }) {
         />
         <YAxis
           allowDecimals={false}
-          tick={{ fontSize: 10, fill: "oklch(0.556 0 0)" }}
+          tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
           axisLine={false}
           tickLine={false}
           width={24}
         />
         <Tooltip
-          cursor={{ stroke: "oklch(0.85 0 0)", strokeDasharray: "3 3" }}
+          cursor={{ stroke: "var(--border)", strokeDasharray: "3 3" }}
           contentStyle={{
             fontSize: "11px",
             borderRadius: "8px",
-            border: "1px solid oklch(0.92 0 0)",
+            border: "1px solid var(--border)",
+            background: "var(--popover)",
+            color: "var(--popover-foreground)",
             padding: "4px 8px",
           }}
           labelFormatter={(label) => {

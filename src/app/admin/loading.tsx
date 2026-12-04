@@ -1,22 +1,20 @@
 /**
- * Top-level skeleton for /admin/*. Server-component routes that take a
- * non-trivial database round-trip (dashboard, problems list, taxonomy
- * pages) all benefit from showing this immediately while Postgres
- * answers.
+ * Top-level skeleton for /admin/*: shown immediately while server
+ * components wait on Postgres. Shimmer comes from the `skeleton` utility.
  */
 export default function AdminLoading() {
   return (
-    <div className="px-6 py-8 space-y-6">
-      <div className="h-7 w-48 rounded-md bg-foreground/5 animate-pulse" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="space-y-6" aria-busy="true" aria-label="Yuklanmoqda">
+      <div className="space-y-2">
+        <div className="skeleton h-10 w-64" />
+        <div className="skeleton h-4 w-96 max-w-full" />
+      </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-24 rounded-xl ring-1 ring-foreground/10 bg-foreground/[0.02] animate-pulse"
-          />
+          <div key={i} className="skeleton h-28 rounded-2xl" />
         ))}
       </div>
-      <div className="h-64 rounded-xl ring-1 ring-foreground/10 bg-foreground/[0.02] animate-pulse" />
+      <div className="skeleton h-64 rounded-2xl" />
     </div>
   );
 }

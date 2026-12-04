@@ -53,11 +53,11 @@ export default async function PlatformPage() {
           const body = (
             <>
               <p className="text-xs text-muted-foreground">{c.label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{formatCount(c.value)}</p>
+              <p className="mt-2 font-display text-[40px] leading-none tabular-nums">{formatCount(c.value)}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{c.hint}</p>
             </>
           );
-          const cls = "rounded-xl ring-1 ring-foreground/10 bg-card p-4 shadow-sm";
+          const cls = "rounded-2xl ring-1 ring-foreground/10 bg-card p-4 shadow-sm";
           return c.href ? (
             <Link key={c.label} href={c.href} className={`${cls} hover:ring-foreground/20 transition-colors`}>
               {body}
@@ -70,7 +70,7 @@ export default async function PlatformPage() {
         })}
       </div>
 
-      <section className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 shadow-sm space-y-3">
+      <section className="rounded-2xl ring-1 ring-foreground/10 bg-card p-4 shadow-sm space-y-3">
         <h2 className="text-sm font-medium">So&apos;nggi 30 kun</h2>
         <PlatformActivityChart series={o.activity} />
       </section>

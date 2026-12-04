@@ -71,7 +71,7 @@ export default async function SubmissionsPage({
         <Button type="submit" size="sm" variant="outline">Filtrlash</Button>
       </form>
 
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card overflow-x-auto">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs text-muted-foreground">
             <tr className="border-b">

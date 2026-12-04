@@ -33,7 +33,7 @@ const ProblemBodyEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
         Muharrir yuklanmoqda…
       </div>
     ),

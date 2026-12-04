@@ -302,7 +302,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             scrolls the panes above. */}
         <div className="shrink-0 border-t bg-muted/30">
           {missingNotice && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
+            <div className="border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-xs text-warning">
               <span className="inline-flex items-center gap-1.5">
                 <AlertTriangle className="size-3" aria-hidden />
                 {missingNotice}
@@ -310,7 +310,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             </div>
           )}
           {partial && partial.failedImages > 0 && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
+            <div className="border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-xs text-warning">
               <span className="inline-flex items-center gap-1.5">
                 <AlertTriangle className="size-3" aria-hidden />
                 {partial.failedImages} ta rasm yuklanmadi.

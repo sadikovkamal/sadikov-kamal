@@ -27,24 +27,27 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "system-ui, -apple-system, sans-serif",
+          background: "#faf7f0",
+          color: "#161b2e",
           textAlign: "center",
           padding: 24,
         }}
       >
         <title>Xatolik yuz berdi</title>
         <div style={{ maxWidth: 420 }}>
-          <h1 style={{ fontSize: 24, margin: "0 0 12px" }}>Xatolik yuz berdi</h1>
-          <p style={{ color: "#666", margin: "0 0 20px" }}>
+          <p aria-hidden style={{ fontFamily: "Georgia, serif", fontSize: 72, lineHeight: 1, margin: "0 0 16px", color: "#1e3a6e" }}>÷0</p>
+          <h1 style={{ fontFamily: "Georgia, serif", fontWeight: 400, fontSize: 34, margin: "0 0 12px" }}>Nimadir noto&apos;g&apos;ri ketdi</h1>
+          <p style={{ color: "#585e70", margin: "0 0 20px" }}>
             Sahifa yuklanmadi. Qayta urinib ko&apos;ring yoki keyinroq qayting.
           </p>
           <button
             type="button"
             onClick={() => retry()}
             style={{
-              padding: "8px 16px",
-              borderRadius: 8,
+              padding: "12px 22px",
+              borderRadius: 12,
               border: "none",
-              background: "#111",
+              background: "#1e3a6e",
               color: "#fff",
               fontSize: 14,
               cursor: "pointer",

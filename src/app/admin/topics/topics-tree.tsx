@@ -109,7 +109,7 @@ export function TopicsTree({ topics }: { topics: TopicWithCount[] }) {
       </div>
 
       {tree.length === 0 ? (
-        <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
+        <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
           <FolderTree
             className="size-7 mx-auto text-muted-foreground"
             aria-hidden
@@ -123,7 +123,7 @@ export function TopicsTree({ topics }: { topics: TopicWithCount[] }) {
           </div>
         </div>
       ) : (
-        <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+        <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">

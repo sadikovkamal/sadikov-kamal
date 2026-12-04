@@ -172,7 +172,7 @@ export default async function SourceTopicsPage({
         />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-semibold tracking-tight truncate">
+            <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] truncate">
               {source.name}
             </h1>
             <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
@@ -193,7 +193,7 @@ export default async function SourceTopicsPage({
 
       {/* Topics tree */}
       {topicsForSource.length === 0 ? (
-        <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
+        <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
           <p className="text-sm font-medium">
             Bu manbada hali masalalar yo&apos;q
           </p>

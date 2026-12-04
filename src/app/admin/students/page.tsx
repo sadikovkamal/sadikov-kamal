@@ -43,7 +43,7 @@ export default async function StudentsPage() {
       {unreachable > 0 && (
         <p
           role="status"
-          className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+          className="rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning"
         >
           {unreachable} ta o&apos;quvchiga bot xabari yetib bormaydi: ular botni hali
           ochmagan yoki bloklagan. Ularga taklif havolasini yuboring — havola orqali
@@ -51,7 +51,7 @@ export default async function StudentsPage() {
         </p>
       )}
 
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-xs text-muted-foreground">
@@ -91,7 +91,7 @@ export default async function StudentsPage() {
                     {s.botBlockedAt ? (
                       <span className="text-destructive">Botni bloklagan</span>
                     ) : !s.botStartedAt ? (
-                      <span className="text-amber-700 dark:text-amber-300">
+                      <span className="text-warning">
                         Botni ochmagan
                       </span>
                     ) : (
@@ -123,7 +123,7 @@ export default async function StudentsPage() {
             avtomatik qo&apos;shiladi.
           </p>
         ) : (
-          <ul className="divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
+          <ul className="divide-y rounded-2xl ring-1 ring-foreground/10 bg-card text-sm">
             {invites.map((inv) => (
               <li key={inv.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <span className="text-muted-foreground">

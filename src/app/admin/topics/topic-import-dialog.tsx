@@ -292,7 +292,7 @@ export function TopicImportDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2
-                className="size-4 text-emerald-600"
+                className="size-4 text-success"
                 aria-hidden
               />
               {success?.successCount} ta mavzu qo&apos;shildi
@@ -357,9 +357,9 @@ function ValidationDetails({
       </div>
 
       {isClean ? (
-        <div className="rounded-md ring-1 ring-emerald-500/30 bg-emerald-500/5 p-3 text-xs flex items-center gap-2">
+        <div className="rounded-md ring-1 ring-success/30 bg-success-soft p-3 text-xs flex items-center gap-2">
           <CheckCircle2
-            className="size-4 text-emerald-600 shrink-0"
+            className="size-4 text-success shrink-0"
             aria-hidden
           />
           <span>Fayl tayyor. {`"Importni boshlash"`} ni bosing.</span>
@@ -417,7 +417,7 @@ function SummaryChip({
 }) {
   const styles =
     tone === "success"
-      ? "ring-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+      ? "ring-success/30 bg-success-soft text-success"
       : tone === "error"
         ? "ring-destructive/30 bg-destructive/5 text-destructive"
         : "ring-foreground/10 bg-muted/40 text-muted-foreground";

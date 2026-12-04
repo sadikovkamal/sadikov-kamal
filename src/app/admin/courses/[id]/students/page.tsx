@@ -32,14 +32,14 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
             Kurs nashr etilmaguncha o&apos;quvchilar uni ko&apos;rmaydi.
           </p>
         )}
-        <ul className="divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
+        <ul className="divide-y rounded-2xl ring-1 ring-foreground/10 bg-card text-sm">
           {enrolled.length === 0 && (
             <li className="px-3 py-6 text-center text-muted-foreground">Hali o&apos;quvchi biriktirilmagan.</li>
           )}
           {enrolled.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-3 py-2">
               <span className="font-medium flex-1 min-w-0 truncate">{s.fullName}</span>
-              {!s.inGroup && <span className="text-xs text-amber-700 dark:text-amber-300">guruhda emas</span>}
+              {!s.inGroup && <span className="text-xs text-warning">guruhda emas</span>}
               <span className="text-xs text-muted-foreground">{formatDate(s.enrolledAt)}</span>
               {!readOnly && <UnenrollButton courseId={course.id} studentId={s.id} name={s.fullName} />}
             </li>
@@ -75,7 +75,7 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
                 Havola yaratish uchun serverda TELEGRAM_BOT_USERNAME sozlanishi kerak.
               </p>
             ) : (
-              <ul className="divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
+              <ul className="divide-y rounded-2xl ring-1 ring-foreground/10 bg-card text-sm">
                 {invites.length === 0 && <li className="px-3 py-3 text-muted-foreground">Faol havola yo&apos;q.</li>}
                 {invites.map((inv) => (
                   <li key={inv.id} className="space-y-1 px-3 py-2">

@@ -9,13 +9,20 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 
 /** The slice of window.Telegram.WebApp this app uses. */
 interface WebApp {
   initData: string;
   themeParams: Record<string, string | undefined>;
+  colorScheme?: "light" | "dark";
+  setHeaderColor?(color: string): void;
+  setBackgroundColor?(color: string): void;
+  HapticFeedback?: {
+    notificationOccurred(type: "error" | "success" | "warning"): void;
+    impactOccurred(style: "light" | "medium" | "heavy" | "rigid" | "soft"): void;
+    selectionChanged(): void;
+  };
   ready(): void;
   expand(): void;
   onEvent(event: "themeChanged", cb: () => void): void;
@@ -27,7 +34,13 @@ interface WebApp {
     offClick(cb: () => void): void;
   };
   MainButton: {
-    setParams(p: { text?: string; is_active?: boolean; is_visible?: boolean }): void;
+    setParams(p: {
+      text?: string;
+      color?: string;
+      text_color?: string;
+      is_active?: boolean;
+      is_visible?: boolean;
+    }): void;
     readonly isProgressVisible: boolean;
     showProgress(leaveActive?: boolean): void;
     /** Note: also re-enables the button, so call it before setParams. */
@@ -55,34 +68,44 @@ interface TelegramContextValue {
 
 const TelegramContext = createContext<TelegramContextValue | null>(null);
 
-// Telegram theme key -> app design token (globals.css). Unset keys keep
-// the app's default, so the page still renders outside Telegram.
-const THEME_TOKENS: Record<string, string[]> = {
-  bg_color: ["--background"],
-  text_color: ["--foreground", "--card-foreground"],
-  hint_color: ["--muted-foreground"],
-  link_color: ["--accent-brand"],
-  button_color: ["--primary"],
-  button_text_color: ["--primary-foreground"],
-  secondary_bg_color: ["--secondary", "--muted"],
-  section_bg_color: ["--card"],
-  section_separator_color: ["--border"],
-  destructive_text_color: ["--destructive"],
-};
-
-function themeStyle(theme: WebApp["themeParams"]): CSSProperties {
-  const style: Record<string, string> = {};
-  for (const [key, tokens] of Object.entries(THEME_TOKENS)) {
-    const color = theme[key];
-    if (color) for (const t of tokens) style[t] = color;
+/**
+ * The Mini App keeps the brand palette (paper / ink / gold) and follows
+ * Telegram's light or dark scheme, instead of adopting the client's
+ * accent colors. Telegram's own header and background are painted to
+ * match, so the webview has no seam.
+ */
+function applyScheme(wa: WebApp) {
+  const dark = wa.colorScheme === "dark";
+  document.documentElement.classList.toggle("dark", dark);
+  const bg = dark ? "#0e1220" : "#faf7f0";
+  try {
+    wa.setHeaderColor?.(bg);
+    wa.setBackgroundColor?.(bg);
+  } catch {
+    /* older clients: header stays Telegram's */
   }
-  return style as CSSProperties;
+}
+
+/** Current value of a CSS custom property on <html> (theme-aware). */
+export function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Light haptic tick / result feedback; silently a no-op outside Telegram. */
+export function haptic(kind: "success" | "error" | "tap") {
+  const h = window.Telegram?.WebApp?.HapticFeedback;
+  if (!h) return;
+  try {
+    if (kind === "tap") h.selectionChanged();
+    else h.notificationOccurred(kind);
+  } catch {
+    /* unsupported client */
+  }
 }
 
 export function TelegramProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [webApp, setWebApp] = useState<WebApp | null>(null);
-  const [style, setStyle] = useState<CSSProperties>({});
 
   // onReady also re-fires on remount, so keep it idempotent.
   const init = useCallback(() => {
@@ -94,14 +117,14 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
     }
     wa.ready();
     wa.expand();
-    setStyle(themeStyle(wa.themeParams));
+    applyScheme(wa);
     setWebApp(wa);
     setStatus("ready");
   }, []);
 
   useEffect(() => {
     if (!webApp) return;
-    const onTheme = () => setStyle(themeStyle(webApp.themeParams));
+    const onTheme = () => applyScheme(webApp);
     webApp.onEvent("themeChanged", onTheme);
     return () => webApp.offEvent("themeChanged", onTheme);
   }, [webApp]);
@@ -132,7 +155,6 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
           safe area and the area under Telegram's own header. Unset (older
           clients, a plain browser) they fall back to the CSS env() insets. */}
       <div
-        style={style}
         className="min-h-dvh bg-background text-foreground pt-[calc(var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))+var(--tg-content-safe-area-inset-top,0px))] pb-[calc(var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+var(--tg-content-safe-area-inset-bottom,0px))] pl-[var(--tg-safe-area-inset-left,env(safe-area-inset-left,0px))] pr-[var(--tg-safe-area-inset-right,env(safe-area-inset-right,0px))]"
       >
         {children}
@@ -199,7 +221,13 @@ export function PrimaryAction({
     // Progress first: the SDK's hideProgress() switches the button back on.
     if (busy) main.showProgress(false);
     else if (main.isProgressVisible) main.hideProgress();
-    main.setParams({ text: label, is_visible: true, is_active: !disabled && !busy });
+    main.setParams({
+      text: label,
+      color: cssVar("--primary") || undefined,
+      text_color: cssVar("--primary-foreground") || undefined,
+      is_visible: true,
+      is_active: !disabled && !busy,
+    });
   }, [main, label, disabled, busy]);
   useEffect(() => {
     if (!main) return;
@@ -215,8 +243,9 @@ export function PrimaryAction({
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
-      className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
+      className="sticky bottom-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground shadow-[0_12px_30px_-14px_var(--primary)] transition-all active:scale-[0.98] disabled:opacity-40"
     >
+      {busy && <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
       {busy ? "Yuborilmoqda…" : label}
     </button>
   );

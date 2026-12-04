@@ -95,7 +95,7 @@ export default async function ProblemDetailPage({
           <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted/60 rounded px-2 py-1 shrink-0">
             {p.code}
           </code>
-          <h1 className="text-xl font-semibold tracking-tight min-w-0 break-words">
+          <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] min-w-0 break-words">
             {p.source?.name ?? "Masala"}
           </h1>
         </div>
@@ -126,7 +126,7 @@ export default async function ProblemDetailPage({
               import-pipeline images are inlined inside bodyMd and render
               through MarkdownPreview; form-uploaded images live only in
               the `images` row and render below as standalone figures. */}
-          <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-6 md:px-8 md:py-7">
+          <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-6 md:px-8 md:py-7">
             <MarkdownPreview
               source={resolveImageRefs(p.bodyMd, r2Base)}
               className="[&_img]:max-w-[640px] [&_img]:mx-auto [&_img]:block [&_img]:my-6"
@@ -171,7 +171,7 @@ export default async function ProblemDetailPage({
               solutions.map((s, i) => (
                 <div
                   key={s.id}
-                  className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm"
+                  className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-3 px-4 py-2 border-b">
                     <span className="text-xs font-medium text-muted-foreground">
@@ -202,7 +202,7 @@ export default async function ProblemDetailPage({
             taxonomy codes (T###### / S###### / A######) — matches the
             list URL contract. */}
         <aside className="lg:sticky lg:top-6 self-start">
-          <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+          <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
             <div className="px-5 py-3 border-b">
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                 Tafsilotlar

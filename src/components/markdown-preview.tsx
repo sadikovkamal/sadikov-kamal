@@ -17,7 +17,7 @@ export function MarkdownPreview({ source, className }: MarkdownPreviewProps) {
     <div
       className={cn(
         // Tailwind Typography plugin (loaded via @plugin in globals.css)
-        "prose prose-slate max-w-none dark:prose-invert",
+        "prose max-w-none",
         // Display math: room to breathe + horizontal scroll on narrow screens
         "[&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto",
         // Responsive images

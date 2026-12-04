@@ -29,7 +29,7 @@ export default async function CourseLayout({
         </nav>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight truncate">{course.title}</h1>
+            <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] truncate">{course.title}</h1>
             <StatusBadge status={course.status} />
           </div>
           {!readOnly && <StatusActions courseId={course.id} status={course.status} />}

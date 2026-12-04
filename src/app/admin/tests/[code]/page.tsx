@@ -43,7 +43,7 @@ export default async function EditTestPage({
           <span className="font-mono tabular-nums text-foreground/80">{q.code}</span>
         </nav>
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-tight">Testni tahrirlash</h1>
+          <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">Testni tahrirlash</h1>
           {!readOnly && <DeleteTestButton code={q.code} />}
         </div>
       </header>
@@ -69,7 +69,7 @@ export default async function EditTestPage({
           ageCategoriesAvailable={ageCategoriesAvailable}
         />
 
-        <aside className="xl:sticky xl:top-6 xl:self-start rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4">
+        <aside className="xl:sticky xl:top-6 xl:self-start rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Sinab ko&apos;rish</h2>
             <p className="text-xs text-muted-foreground mt-1">

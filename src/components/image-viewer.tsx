@@ -18,16 +18,16 @@ export function ImageViewer({ src, alt, thumbClass = "size-24" }: { src: string 
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!src) return <span className={`block rounded-lg bg-muted ${thumbClass}`} aria-hidden />;
-  const btn = "rounded-md bg-white/15 px-3 py-1.5 text-sm text-white hover:bg-white/25";
+  if (!src) return <span className={`skeleton block rounded-xl ${thumbClass}`} aria-hidden />;
+  const btn = "inline-flex h-10 min-w-10 items-center justify-center rounded-xl bg-white/12 px-3 text-sm text-white transition-colors hover:bg-white/25";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0" aria-label={`${alt} — kattalashtirish`}>
+      <button type="button" onClick={() => setOpen(true)} className="block shrink-0 rounded-xl transition-transform active:scale-[0.98]" aria-label={`${alt} — kattalashtirish`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated bytes */}
-        <img src={src} alt={alt} className={`rounded-lg object-cover ring-1 ring-foreground/10 ${thumbClass}`} />
+        <img src={src} alt={alt} className={`rounded-xl object-cover ring-1 ring-foreground/10 ${thumbClass}`} />
       </button>
       {open && (
-        <div role="dialog" aria-modal="true" aria-label={alt} data-no-swipe className="fixed inset-0 z-50 flex flex-col bg-black/90">
+        <div role="dialog" aria-modal="true" aria-label={alt} data-no-swipe className="animate-fade fixed inset-0 z-50 flex flex-col bg-[#0b0e18]/95 backdrop-blur-sm">
           <div className="flex flex-wrap items-center justify-center gap-2 p-2">
             <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Kichiklashtirish">−</button>
             <span className="w-12 text-center text-sm tabular-nums text-white">{Math.round(zoom * 100)}%</span>

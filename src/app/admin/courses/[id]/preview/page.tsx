@@ -37,7 +37,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
 
   return (
     <article className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2 rounded-xl ring-1 ring-foreground/10 bg-card p-5">
+      <div className="space-y-2 rounded-2xl ring-1 ring-foreground/10 bg-card p-5">
         <h2 className="text-lg font-semibold">{course.title}</h2>
         {course.descriptionMd && <MarkdownPreview source={course.descriptionMd} className="text-sm" />}
         <p className="text-xs text-muted-foreground">
@@ -58,7 +58,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
             <div key={st.id} className="space-y-4">
               <h3 className="text-base font-semibold text-muted-foreground">{st.title}</h3>
               {st.points.map((p) => (
-                <div key={p.id} className="space-y-3 rounded-xl ring-1 ring-foreground/10 bg-card p-5">
+                <div key={p.id} className="space-y-3 rounded-2xl ring-1 ring-foreground/10 bg-card p-5">
                   <h4 className="font-medium">{p.title}</h4>
                   {p.steps.length === 0 && <p className="text-sm text-muted-foreground">Step yo&apos;q.</p>}
                   {p.steps.map((s, i) => {

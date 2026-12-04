@@ -21,7 +21,7 @@ export default async function NewTestPage() {
           <ChevronRight className="size-3" aria-hidden />
           <span className="text-foreground/80">Yangi test</span>
         </nav>
-        <h1 className="text-2xl font-semibold tracking-tight">Yangi test</h1>
+        <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">Yangi test</h1>
       </header>
       <TestForm
         readOnly={readOnly}

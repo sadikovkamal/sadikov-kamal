@@ -24,7 +24,7 @@ export function EnrollForm({
         run(() => enrollStudentsAction({ courseId, studentIds: picked }), () => setPicked([]));
       }}
     >
-      <ul className="max-h-72 overflow-y-auto divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
+      <ul className="max-h-72 overflow-y-auto divide-y rounded-2xl ring-1 ring-foreground/10 bg-card text-sm">
         {students.map((s) => (
           <li key={s.id}>
             <label className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-muted/50">

@@ -77,7 +77,7 @@ export function TryPanel({
             ("error" in result ? (
               <span className="text-destructive">{result.error}</span>
             ) : result.correct ? (
-              <span className="text-green-700 dark:text-green-400 font-medium">To&apos;g&apos;ri</span>
+              <span className="text-success font-medium">To&apos;g&apos;ri</span>
             ) : (
               <span className="text-destructive font-medium">Noto&apos;g&apos;ri</span>
             ))}

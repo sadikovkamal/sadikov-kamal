@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../tg-load";
 import { useBack } from "../use-back";
+import { Avatar, Chip, Screen, ScreenTitle, tgField } from "../tg-ui";
 
 interface Queue {
   queue: {
@@ -25,7 +26,11 @@ interface Queue {
   students: { id: string; fullName: string }[];
 }
 
-const STATUS = { submitted: "Baholanmagan", graded: "Baholangan", returned: "Qaytarilgan" } as const;
+const STATUS = {
+  submitted: { label: "Baholanmagan", tone: "warning" },
+  graded: { label: "Baholangan", tone: "success" },
+  returned: { label: "Qaytarilgan", tone: "danger" },
+} as const;
 
 /** Teacher's grading queue in the Mini App; filters live in the URL. */
 export default function TeacherQueuePage({
@@ -50,11 +55,11 @@ export default function TeacherQueuePage({
     if (key === "course") next.delete("step");
     router.replace(`/tg/t?${next}`);
   };
-  const select = "w-full rounded-lg border bg-card px-2 py-2 text-sm";
+  const select = `${tgField} h-11 text-sm`;
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-lg font-semibold">Topshiriqlar</h1>
+    <Screen>
+      <ScreenTitle eyebrow={`${q.queue.length} ta yechim`} title="Topshiriqlar" />
       <div className="grid grid-cols-2 gap-2">
         <select aria-label="Kurs" className={select} value={sp.course ?? ""} onChange={(e) => setFilter("course", e.target.value)}>
           <option value="">Barcha kurslar</option>
@@ -74,28 +79,41 @@ export default function TeacherQueuePage({
         </select>
       </div>
       {q.queue.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground">Baholanmagan yechim yo&apos;q.</p>
+        <div className="flex flex-col items-center gap-2 rounded-2xl bg-muted px-4 py-10 text-center">
+          <p aria-hidden className="font-display text-5xl text-success">✓</p>
+          <p className="font-medium">Baholanmagan yechim yo&apos;q.</p>
+          <p className="text-sm text-muted-foreground">Yangi yechim kelganda bot xabar beradi.</p>
+        </div>
       ) : (
-        <ul className="divide-y rounded-xl bg-card">
-          {q.queue.map((r) => (
-            <li key={r.id}>
-              <Link href={`/tg/t/${r.id}${query ? `?${query}` : ""}`} className="block px-3 py-2">
-                <span className="flex justify-between gap-2">
-                  <span className="font-medium">{r.studentName}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {STATUS[r.status]}
-                    {r.status === "graded" && ` · ${r.score}/${r.maxPoints ?? 0}`}
+        <ul className="space-y-2">
+          {q.queue.map((r, i) => {
+            const st = STATUS[r.status];
+            return (
+              <li key={r.id} className="animate-rise" style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
+                <Link
+                  href={`/tg/t/${r.id}${query ? `?${query}` : ""}`}
+                  className="surface-card flex items-center gap-3 p-3.5 transition-transform active:scale-[0.99]"
+                >
+                  <Avatar name={r.studentName} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{r.studentName}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {r.courseTitle} · {r.pointTitle}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {formatDue(r.createdAt)}
+                      {r.late && <span className="font-medium text-destructive"> · kechikkan</span>}
+                    </span>
                   </span>
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {r.courseTitle} · {r.pointTitle} · {formatDue(r.createdAt)}
-                  {r.late && <span className="text-destructive"> · kechikkan</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
+                  <Chip tone={st.tone} className="tabular-nums">
+                    {r.status === "graded" ? `${r.score}/${r.maxPoints ?? 0}` : st.label}
+                  </Chip>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
-    </main>
+    </Screen>
   );
 }

@@ -174,7 +174,7 @@ export function ProblemsList({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm py-16 px-6 text-center space-y-2">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm py-16 px-6 text-center space-y-2">
         <Inbox
           className="size-7 mx-auto text-muted-foreground"
           aria-hidden
@@ -214,7 +214,7 @@ export function ProblemsList({
           {overBulkLimit && (
             <span
               role="alert"
-              className="inline-flex items-center gap-1.5 rounded-md ring-1 ring-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-500"
+              className="inline-flex items-center gap-1.5 rounded-md ring-1 ring-warning/30 bg-warning-soft px-2 py-0.5 text-[11px] text-warning"
             >
               <AlertTriangle className="size-3" aria-hidden />
               Maks {BULK_OP_LIMIT} ta. Avval kamida{" "}
@@ -229,7 +229,7 @@ export function ProblemsList({
           {!overBulkLimit && overPrintLimit && (
             <span
               role="alert"
-              className="inline-flex items-center gap-1.5 rounded-md ring-1 ring-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-500"
+              className="inline-flex items-center gap-1.5 rounded-md ring-1 ring-warning/30 bg-warning-soft px-2 py-0.5 text-[11px] text-warning"
             >
               <AlertTriangle className="size-3" aria-hidden />
               Chop etish uchun maks {PRINT_LIMIT} ta.{" "}
@@ -455,7 +455,7 @@ function ProblemCard({
             </code>
             {row.hasSolutions && (
               <span
-                className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0"
+                className="inline-flex items-center gap-1 rounded-md bg-success-soft px-1.5 py-0.5 text-[11px] font-medium text-success shrink-0"
                 title="Yechimi bor"
               >
                 <CircleCheck className="size-3" aria-hidden />
@@ -463,7 +463,7 @@ function ProblemCard({
               </span>
             )}
             {row.courseCount > 0 && (
-              <span className="inline-flex items-center rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-400 shrink-0">
+              <span className="inline-flex items-center rounded-md bg-accent-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-accent-brand shrink-0">
                 {row.courseCount} ta kursda ishlatilgan
               </span>
             )}
@@ -548,7 +548,7 @@ function ProblemCard({
                   key={m.id}
                   href={`/admin/problems?method=${m.code}`}
                   title={`Faqat ${m.name} metodi`}
-                  className="inline-flex items-center gap-1 rounded-md ring-1 ring-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 hover:ring-amber-500/50 px-1.5 py-0.5 text-[11px] text-amber-900 dark:text-amber-200 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md ring-1 ring-warning/30 bg-warning-soft hover:bg-warning/15 hover:ring-warning/50 px-1.5 py-0.5 text-[11px] text-warning transition-colors"
                 >
                   <Wrench
                     className="size-3 shrink-0 opacity-70"

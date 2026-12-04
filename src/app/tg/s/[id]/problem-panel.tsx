@@ -5,6 +5,36 @@ import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { TgMarkdown } from "../../tg-markdown";
 import { AttemptsLine, useStudentPost, type Attempts, type SubmissionRow } from "./test-panel";
+import { Camera, ImagePlus, X } from "lucide-react";
+import { Chip } from "../../tg-ui";
+
+/** Local preview of a picked (not yet sent) photo. */
+function FileThumb({ file, onRemove, disabled }: { file: File; onRemove: () => void; disabled: boolean }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const u = URL.createObjectURL(file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  return (
+    <li className="animate-rise relative aspect-square overflow-hidden rounded-xl bg-muted ring-1 ring-border">
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="size-full object-cover" />
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label="Rasmni olib tashlash"
+        className="absolute right-1.5 top-1.5 inline-flex size-7 items-center justify-center rounded-full bg-[#161b2e]/80 text-white backdrop-blur-sm"
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </li>
+  );
+}
 
 const MAX_FILES = 5;
 const MAX_SIDE = 1600;
@@ -55,10 +85,10 @@ export function SubmissionImage({ id, thumbClass = "size-20" }: { id: string; th
   return <ImageViewer src={src} alt="Yuborilgan yechim" thumbClass={thumbClass} />;
 }
 
-const STATUS: Record<SubmissionRow["status"], string> = {
-  submitted: "Tekshirilmoqda",
-  graded: "Baholandi",
-  returned: "Qaytarildi — qayta yuboring",
+const STATUS: Record<SubmissionRow["status"], { label: string; tone: "warning" | "success" | "danger" }> = {
+  submitted: { label: "Tekshirilmoqda", tone: "warning" },
+  graded: { label: "Baholandi", tone: "success" },
+  returned: { label: "Qaytarildi — qayta yuboring", tone: "danger" },
 };
 
 /** 6.3: send 1–5 photos of the solution; history with teacher's grade. */
@@ -113,55 +143,81 @@ export function ProblemPanel({
     }
   }
 
-  const pick = "flex-1 cursor-pointer rounded-lg bg-secondary px-3 py-3 text-center text-sm";
+  const pick =
+    "flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-input bg-card text-sm font-medium transition-transform active:scale-[0.98] has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/25 has-[:disabled]:opacity-50";
   return (
-    <section className="space-y-3 rounded-xl bg-card p-3">
-      {submissions.map((s) => (
-        <div key={s.id} className="space-y-2 border-b pb-3 text-sm last:border-b-0">
-          <p className="font-medium">
-            {s.attemptNo}-urinish · {STATUS[s.status]}
-            {s.status === "graded" && ` · ${s.score ?? 0}${maxPoints !== null ? ` / ${maxPoints}` : ""} ball`}
-          </p>
-          {s.comment && <p className="text-muted-foreground">O&apos;qituvchi: {s.comment}</p>}
-          <div className="flex flex-wrap gap-2">
-            {s.images?.map((i) => <SubmissionImage key={i.id} id={i.id} />)}
-          </div>
-        </div>
-      ))}
+    <section className="space-y-4">
+      {submissions.length > 0 && (
+        <ul className="space-y-2.5">
+          {submissions.map((s) => {
+            const st = STATUS[s.status];
+            return (
+              <li key={s.id} className="surface-card space-y-2.5 p-3.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{s.attemptNo}-urinish</span>
+                  <Chip tone={st.tone}>
+                    {s.status === "graded"
+                      ? `${s.score ?? 0}${maxPoints !== null ? ` / ${maxPoints}` : ""} ball`
+                      : st.label}
+                  </Chip>
+                </div>
+                {s.comment && (
+                  <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground">
+                    <span className="font-medium text-foreground">O&apos;qituvchi:</span> {s.comment}
+                  </p>
+                )}
+                {s.images && s.images.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {s.images.map((i) => (
+                      <SubmissionImage key={i.id} id={i.id} />
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <AttemptsLine attempts={attempts} />
       {attempts.canSubmit && (
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <label className={pick}>
-              Kamera
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} disabled={busy} />
-            </label>
-            <label className={pick}>
-              Galereya
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
-            </label>
-          </div>
+        <div className="space-y-3">
+          <p className="text-sm font-semibold">
+            Yechim rasmlari <span className="font-normal text-muted-foreground">(1–{MAX_FILES})</span>
+          </p>
           {files.length > 0 && (
-            <ul className="space-y-1 text-sm">
+            <ul className="grid grid-cols-3 gap-2">
               {files.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{f.name || `Rasm ${i + 1}`}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}
-                    className="text-destructive"
-                    disabled={busy}
-                  >
-                    Olib tashlash
-                  </button>
-                </li>
+                <FileThumb
+                  key={`${f.name}-${f.lastModified}-${i}`}
+                  file={f}
+                  disabled={busy}
+                  onRemove={() => setFiles((xs) => xs.filter((_, j) => j !== i))}
+                />
               ))}
             </ul>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {files.length < MAX_FILES && (
+            <div className="flex gap-2">
+              <label className={pick}>
+                <Camera className="size-4" aria-hidden />
+                Kamera
+                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} disabled={busy} />
+              </label>
+              <label className={pick}>
+                <ImagePlus className="size-4" aria-hidden />
+                Galereya
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
+              </label>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="animate-shake rounded-xl bg-danger-soft px-3.5 py-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <PrimaryAction
-            label={`Yechimni yuborish (${files.length}/${MAX_FILES})`}
+            label={files.length ? `Yechimni yuborish (${files.length} ta rasm)` : "Avval rasm tanlang"}
             onClick={() => void onSend()}
             disabled={files.length === 0}
             busy={busy}
@@ -170,8 +226,8 @@ export function ProblemPanel({
       )}
 
       {solutions && solutions.length > 0 && (
-        <div className="space-y-2 border-t pt-3">
-          <p className="text-sm font-medium">Yechim</p>
+        <div className="space-y-2 rounded-2xl bg-gold-soft p-4">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-gold-strong">Yechim</p>
           {solutions.map((s, i) => (
             <TgMarkdown key={i} source={s} className="text-sm" />
           ))}

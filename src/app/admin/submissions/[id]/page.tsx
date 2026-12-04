@@ -50,7 +50,7 @@ export default async function GradingPage({
           <ChevronRight className="size-3" aria-hidden />
           <span className="truncate text-foreground/80">{s.studentName}</span>
         </nav>
-        <h1 className="text-xl font-semibold tracking-tight">
+        <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">
           {s.studentName} · {s.pointTitle}
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -108,12 +108,12 @@ export default async function GradingPage({
         </section>
 
         <section className="space-y-4">
-          <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 space-y-2">
+          <div className="rounded-2xl ring-1 ring-foreground/10 bg-card p-4 space-y-2">
             <h2 className="text-sm font-semibold">Masala sharti</h2>
             <MarkdownPreview source={s.problemBodyMd} />
           </div>
           {s.solutions.map((sol, i) => (
-            <div key={i} className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 space-y-2">
+            <div key={i} className="rounded-2xl ring-1 ring-foreground/10 bg-card p-4 space-y-2">
               <h2 className="text-sm font-semibold">Yechim{s.solutions.length > 1 ? ` ${i + 1}` : ""}</h2>
               <MarkdownPreview source={sol} />
             </div>

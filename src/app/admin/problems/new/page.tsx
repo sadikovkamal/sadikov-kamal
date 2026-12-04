@@ -81,7 +81,7 @@ function Header() {
         <span className="text-foreground/80">Yangi masala</span>
       </nav>
       <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <h1 className="text-2xl font-semibold tracking-tight">Yangi masala</h1>
+        <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">Yangi masala</h1>
       </div>
     </header>
   );
@@ -97,7 +97,7 @@ function Header() {
 function ImportSidebar() {
   return (
     <aside className="xl:sticky xl:top-6 xl:self-start">
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
+      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         {/* Top: eyebrow */}
         <div className="px-5 pt-4 pb-3 flex items-center gap-2 border-b">
           <Sparkles

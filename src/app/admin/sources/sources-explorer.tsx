@@ -451,7 +451,7 @@ function SourceCard({
   return (
     <div
       className={cn(
-        "group relative rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden transition-all",
+        "group relative rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden transition-all",
         "hover:ring-foreground/25 hover:shadow-md"
       )}
     >
@@ -618,7 +618,7 @@ function LogoLightbox({
 
 function EmptyState({ insideName }: { insideName: string | null }) {
   return (
-    <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
+    <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
       <Library
         className="size-7 mx-auto text-muted-foreground"
         aria-hidden

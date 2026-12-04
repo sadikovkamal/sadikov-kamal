@@ -36,7 +36,7 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
 
   return (
     <form
-      className="max-w-2xl space-y-5 rounded-xl ring-1 ring-foreground/10 bg-card p-5"
+      className="max-w-2xl space-y-5 rounded-2xl ring-1 ring-foreground/10 bg-card p-5"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => updateCourseSettingsAction(s), () => setSaved(true));

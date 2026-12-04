@@ -101,7 +101,7 @@ export default async function CourseEditorPage({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-6">
-      <aside className="rounded-xl ring-1 ring-foreground/10 bg-card p-3 text-sm lg:sticky lg:top-6 lg:self-start lg:max-h-[80vh] lg:overflow-y-auto">
+      <aside className="rounded-2xl ring-1 ring-foreground/10 bg-card p-3 text-sm lg:sticky lg:top-6 lg:self-start lg:max-h-[80vh] lg:overflow-y-auto">
         <Link
           href={base}
           className={cn("block rounded px-2 py-1 font-medium hover:bg-muted", !sel && "bg-muted")}
@@ -145,7 +145,7 @@ export default async function CourseEditorPage({
           sidebar jump must remount them or they keep the previous node. */}
       <section
         key={sel ? `${sel.level}:${sel.id}` : "course"}
-        className="min-w-0 rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4"
+        className="min-w-0 rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4"
       >
         {readOnly ? (
           <p className="text-sm text-muted-foreground">
@@ -263,7 +263,7 @@ function StepPanel({
         <span className="font-semibold">
           {index + 1}-step · {KIND_LABEL[step.kind]}
         </span>
-        {step.hiddenAt && <span className="text-xs text-amber-700 dark:text-amber-300">yashirilgan</span>}
+        {step.hiddenAt && <span className="text-xs text-warning">yashirilgan</span>}
       </div>
 
       {step.kind === "text" && (

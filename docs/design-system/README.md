@@ -1,3 +1,5 @@
+> **Eslatma:** joriy dizayn tizimi — [AKADEMIK-ILIQ.md](./AKADEMIK-ILIQ.md). Quyidagi hujjat tarixiy.
+
 # Provia Design System
 
 > **Provia** — *"prove" + "via"* — **the path to proof.**

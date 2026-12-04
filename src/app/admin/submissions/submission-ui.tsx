@@ -50,7 +50,7 @@ export function GradeForm({
 
   return (
     <form
-      className="space-y-3 rounded-xl ring-1 ring-foreground/10 bg-card p-4"
+      className="space-y-3 rounded-2xl ring-1 ring-foreground/10 bg-card p-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit("grade");

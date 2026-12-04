@@ -118,21 +118,21 @@ export function SidebarNav({
 
   return (
     <nav
+      aria-label="Panel bo'limlari"
       className={cn(
-        "flex-1 flex flex-col overflow-y-auto py-3",
-        collapsed ? "gap-2 px-1.5" : "gap-4 px-2"
+        "flex flex-1 flex-col overflow-y-auto py-2",
+        collapsed ? "gap-2 px-2" : "gap-4 px-3"
       )}
     >
       {sections.map((section, i) => (
         <div key={i} className="space-y-0.5">
           {section.label && !collapsed && (
-            <p className="px-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-medium">
+            <p className="px-2.5 pb-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground/80">
               {section.label}
             </p>
           )}
-          {/* Subtle separator between groups when collapsed */}
           {section.label && collapsed && i > 0 && (
-            <div className="mx-2 mb-1 h-px bg-border" aria-hidden />
+            <div className="mx-2 mb-1.5 h-px bg-sidebar-border" aria-hidden />
           )}
           {section.items.map((item) => {
             const Icon = item.icon;
@@ -145,24 +145,25 @@ export function SidebarNav({
                 aria-current={active ? "page" : undefined}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  "flex items-center rounded-md text-[13px] transition-colors",
-                  collapsed
-                    ? "size-9 justify-center mx-auto"
-                    : "gap-2.5 px-3 h-8",
+                  "group relative flex items-center rounded-[10px] text-[13.5px] transition-all duration-150",
+                  collapsed ? "mx-auto size-10 justify-center" : "h-9 gap-2.5 px-2.5",
                   active
-                    ? "bg-[var(--accent-brand)]/10 text-[var(--accent-brand-strong)] font-medium"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[0_1px_2px_rgb(22_27_46/0.08)] ring-1 ring-sidebar-border"
+                    : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
                 )}
               >
+                {active && !collapsed && (
+                  <span className="absolute -left-3 h-5 w-1 rounded-r-full bg-gold" aria-hidden />
+                )}
                 <Icon
                   className={cn(
-                    "size-4 shrink-0",
-                    active && "text-[var(--accent-brand)]"
+                    "size-[17px] shrink-0 transition-colors",
+                    active ? "text-gold" : "text-muted-foreground group-hover:text-sidebar-foreground"
                   )}
                   aria-hidden
-                  strokeWidth={active ? 2 : 1.75}
+                  strokeWidth={active ? 2.1 : 1.8}
                 />
-                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
           })}

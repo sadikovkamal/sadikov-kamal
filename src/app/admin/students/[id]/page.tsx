@@ -25,7 +25,7 @@ export default async function StudentCardPage({ params }: { params: Promise<{ id
           <ChevronRight className="size-3" aria-hidden />
           <span className="truncate text-foreground/80">{student.fullName}</span>
         </nav>
-        <h1 className="text-xl font-semibold tracking-tight">{student.fullName}</h1>
+        <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">{student.fullName}</h1>
         <p className="text-sm text-muted-foreground">
           Telegram: <span className="font-mono">{student.telegramId}</span>
           {student.tgUsername && ` · @${student.tgUsername}`} ·{" "}
@@ -49,7 +49,7 @@ export default async function StudentCardPage({ params }: { params: Promise<{ id
             </span>
           </h2>
           {c.steps.length > 0 && (
-            <div className="rounded-xl ring-1 ring-foreground/10 bg-card overflow-x-auto">
+            <div className="rounded-2xl ring-1 ring-foreground/10 bg-card overflow-x-auto">
               <table className="text-sm">
                 <thead className="bg-muted/40 text-xs text-muted-foreground">
                   <tr className="border-b">

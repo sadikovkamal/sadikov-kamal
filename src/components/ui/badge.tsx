@@ -19,6 +19,10 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        gold: "bg-gold-soft text-gold-strong",
+        brand: "bg-accent-brand-soft text-accent-brand-strong",
+        success: "bg-success-soft text-success",
+        warning: "bg-warning-soft text-warning",
       },
     },
     defaultVariants: {

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { StatusView } from "@/components/status-view";
 
 /**
  * App-wide route boundary (landing, login, set-password). Like the admin
@@ -22,13 +23,17 @@ export default function RootError({
   const digest =
     error instanceof Error ? (error as Error & { digest?: string }).digest : undefined;
   return (
-    <main className="px-6 py-16 max-w-md mx-auto text-center space-y-4">
-      <h1 className="font-display text-3xl">Xatolik yuz berdi</h1>
-      <p className="text-muted-foreground">
-        Sahifa yuklanmadi. Qayta urinib ko&apos;ring yoki keyinroq qayting.
-      </p>
-      {digest && <p className="text-xs font-mono text-muted-foreground">ref: {digest}</p>}
-      <Button onClick={() => retry()}>Qayta urinish</Button>
+    <main className="flex flex-1 items-center">
+      <StatusView
+        glyph="÷0"
+        title="Nimadir noto'g'ri ketdi"
+        text="Sahifa yuklanmadi. Qayta urinib ko'ring yoki keyinroq qayting."
+        reference={digest}
+      >
+        <Button size="lg" onClick={() => retry()}>
+          Qayta urinish
+        </Button>
+      </StatusView>
     </main>
   );
 }

@@ -30,7 +30,7 @@ export default async function AdminLayout({
   const initialCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-screen bg-background md:flex">
       <SidebarShell
         initialCollapsed={initialCollapsed}
         user={{ fullName: user.fullName, email: user.email, initials }}
@@ -41,7 +41,7 @@ export default async function AdminLayout({
       {/* Content area — fills remaining width, internal max-width per page. */}
       <main className="flex-1 min-w-0 overflow-x-auto">
         {viewed && (
-          <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-amber-50 px-6 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <div className="sticky top-14 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-warning/20 bg-warning-soft px-4 py-2.5 text-sm text-warning md:top-0 md:px-8">
             <span>
               <strong className="font-medium">{viewed.fullName}</strong>{" "}
               ma&apos;lumotlari — faqat ko&apos;rish rejimi
@@ -49,14 +49,14 @@ export default async function AdminLayout({
             <form action={stopViewAsAction}>
               <button
                 type="submit"
-                className="rounded-md px-2 py-1 text-xs font-medium ring-1 ring-current/30 hover:bg-amber-100 dark:hover:bg-amber-900"
+                className="rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ring-current/30 transition-colors hover:bg-current/10"
               >
                 Ko&apos;rish rejimidan chiqish
               </button>
             </form>
           </div>
         )}
-        <div className="mx-auto w-full max-w-screen-2xl px-6 py-6 lg:px-8 lg:py-8">
+        <div className="animate-fade mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
           {children}
         </div>
       </main>

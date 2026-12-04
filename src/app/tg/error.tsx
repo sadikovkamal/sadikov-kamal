@@ -15,5 +15,5 @@ export default function TelegramError({
     console.error("[tg] route boundary caught:", error);
   }, [error]);
 
-  return <Message title="Xatolik yuz berdi" text="Sahifani ochib bo'lmadi." onRetry={retry} />;
+  return <Message glyph="÷0" title="Xatolik yuz berdi" text="Sahifani ochib bo'lmadi." onRetry={retry} />;
 }

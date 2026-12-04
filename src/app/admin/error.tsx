@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { StatusView } from "@/components/status-view";
 import { isReadOnlyError, READ_ONLY_MESSAGE } from "@/lib/auth/read-only";
 
 /**
@@ -24,21 +25,17 @@ export default function AdminError({
 
   const readOnly = isReadOnlyError(error);
   return (
-    <div className="px-6 py-16 max-w-md mx-auto text-center space-y-4">
-      <h1 className="font-display text-3xl">
-        {readOnly ? READ_ONLY_MESSAGE : "Xatolik yuz berdi"}
-      </h1>
-      <p className="text-muted-foreground">
-        {readOnly
+    <StatusView
+      glyph={readOnly ? "⊘" : "÷0"}
+      title={readOnly ? READ_ONLY_MESSAGE : "Nimadir noto'g'ri ketdi"}
+      text={
+        readOnly
           ? "Siz o'qituvchi ma'lumotlarini faqat ko'rish rejimida ochgansiz. O'zgartirish uchun ko'rish rejimidan chiqing."
-          : "Sahifa yuklanmadi. Qayta urinib ko'ring yoki keyinroq qayting."}
-      </p>
-      {error.digest && !readOnly && (
-        <p className="text-xs font-mono text-muted-foreground">
-          ref: {error.digest}
-        </p>
-      )}
+          : "Sahifa yuklanmadi. Qayta urinib ko'ring yoki keyinroq qayting."
+      }
+      reference={readOnly ? undefined : error.digest}
+    >
       <Button onClick={() => reset()}>Qayta urinish</Button>
-    </div>
+    </StatusView>
   );
 }

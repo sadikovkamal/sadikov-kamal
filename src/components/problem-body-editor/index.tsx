@@ -125,7 +125,7 @@ export function ProblemBodyEditor({
         // Min-height + padding live here so the contenteditable area itself is
         // the click target / scroll container.
         class:
-          "pbe-content prose prose-slate max-w-none dark:prose-invert focus:outline-none px-4 py-3",
+          "pbe-content prose max-w-none focus:outline-none px-4 py-3",
         style: `min-height:${minHeight}`,
       },
       // Drag-and-drop image upload: upload the dropped image(s) and insert an

@@ -257,7 +257,7 @@ export function ImportUploader() {
               {isClean ? (
                 <>
                   <CheckCircle2
-                    className="size-4 text-emerald-600"
+                    className="size-4 text-success"
                     aria-hidden
                   />
                   Arxiv tayyor
@@ -353,7 +353,7 @@ export function ImportUploader() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />
+              <CheckCircle2 className="size-4 text-success" aria-hidden />
               {success?.successCount} ta masala qo&apos;shildi
             </DialogTitle>
             <DialogDescription>
@@ -361,7 +361,7 @@ export function ImportUploader() {
             </DialogDescription>
           </DialogHeader>
           {success && success.errors.length > 0 && (
-            <div className="rounded-md ring-1 ring-amber-500/40 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="rounded-md ring-1 ring-warning/30 bg-warning-soft px-3 py-2 text-warning">
               <p className="text-xs font-medium">
                 {success.totalCount - success.successCount} ta masala
                 o&apos;tkazib yuborildi:
@@ -481,7 +481,7 @@ function SummaryChip({
 }) {
   const styles =
     tone === "success"
-      ? "ring-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+      ? "ring-success/30 bg-success-soft text-success"
       : tone === "error"
         ? "ring-destructive/30 bg-destructive/5 text-destructive"
         : "ring-foreground/10 bg-muted/40 text-muted-foreground";

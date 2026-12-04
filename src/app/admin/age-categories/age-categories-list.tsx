@@ -111,7 +111,7 @@ function CategoryCard({
         }
       }}
       className={cn(
-        "group relative rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm",
+        "group relative rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm",
         "hover:ring-foreground/25 hover:shadow-md transition-all cursor-pointer",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]",
         "px-4 py-4 min-h-[120px]",

@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import { ThemeScript } from "@/components/theme/theme-script";
 
 // KaTeX + highlight.js CSS used to live here. They are render-blocking
 // (~30KB combined) and only matter on pages that render problem markdown,
@@ -27,9 +28,16 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "Sadikov Kamal — matematika o'qituvchisi",
+  title: "Sadikov Kamal — matematika kurslari va olimpiada tayyorgarligi",
   description:
-    "Matematika o'qituvchisi. Prezident maktabi, Al-Xorazmiy nomidagi maktab va ixtisoslashtirilgan maktablarda dars berib, o'quvchilarni olimpiadalarga tayyorlaydi.",
+    "Sadikov Kamal matematika kurslari: qadam-baqadam darslar, olimpiada masalalari bazasi, testlar va o'qituvchi tekshiradigan yechimlar — Telegram ichida.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf7f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1220" },
+  ],
 };
 
 export default function RootLayout({
@@ -41,7 +49,11 @@ export default function RootLayout({
     <html
       lang="uz"
       className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        <ThemeScript />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

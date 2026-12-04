@@ -91,7 +91,7 @@ export function TestImportButton() {
           {created ? (
             <div className="space-y-2 text-sm">
               <p className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />
+                <CheckCircle2 className="size-4 text-success" aria-hidden />
                 {created.length} ta test qo&apos;shildi
               </p>
               <p className="text-xs text-muted-foreground font-mono break-words">{created.join(", ")}</p>
@@ -131,7 +131,7 @@ export function TestImportButton() {
               {report && (
                 <div className="space-y-2 text-xs">
                   <p>
-                    Jami {report.rows.length} ta qator · <span className="text-emerald-700">{report.okCount} to&apos;g&apos;ri</span>
+                    Jami {report.rows.length} ta qator · <span className="text-success">{report.okCount} to&apos;g&apos;ri</span>
                     {report.errorCount > 0 && <span className="text-destructive"> · {report.errorCount} xato</span>}
                   </p>
                   {report.bundleErrors.map((e) => (

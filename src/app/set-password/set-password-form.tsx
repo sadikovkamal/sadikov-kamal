@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormError, PasswordInput, Spinner } from "@/components/auth/fields";
 import { setPasswordAction } from "./actions";
 
 export function SetPasswordForm({ token }: { token: string }) {
@@ -21,15 +21,14 @@ export function SetPasswordForm({ token }: { token: string }) {
           if (result?.error) setError(result.error);
         });
       }}
-      className="space-y-4"
+      className="space-y-5"
     >
       <input type="hidden" name="token" value={token} />
       <div className="space-y-2">
         <Label htmlFor="password">Yangi parol</Label>
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           required
           minLength={12}
           autoComplete="new-password"
@@ -38,16 +37,16 @@ export function SetPasswordForm({ token }: { token: string }) {
       </div>
       <div className="space-y-2">
         <Label htmlFor="confirm">Parolni takrorlang</Label>
-        <Input
+        <PasswordInput
           id="confirm"
           name="confirm"
-          type="password"
           required
           autoComplete="new-password"
         />
       </div>
-      {error && <p className="text-destructive text-sm">{error}</p>}
-      <Button type="submit" className="w-full" disabled={isPending}>
+      <FormError message={error} />
+      <Button type="submit" size="lg" className="w-full" disabled={isPending}>
+        {isPending && <Spinner />}
         {isPending ? "Saqlanmoqda…" : "Parolni saqlash"}
       </Button>
     </form>

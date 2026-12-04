@@ -20,7 +20,7 @@ export function SidebarToggle({ collapsed, onToggle, className }: SidebarToggleP
       aria-label={label}
       title={label}
       className={cn(
-        "size-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors",
+        "size-8 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors",
         className
       )}
     >

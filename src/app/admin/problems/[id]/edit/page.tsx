@@ -79,7 +79,7 @@ export default async function EditProblemPage({
       {/* Header */}
       <header className="space-y-2 pb-5 border-b">
         <div className="flex items-baseline justify-between gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px]">
             Masalani tahrirlash
           </h1>
         </div>

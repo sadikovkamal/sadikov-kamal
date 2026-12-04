@@ -124,7 +124,7 @@ export default async function TestsListPage({
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground py-10 text-center">Testlar topilmadi.</p>
       ) : (
-        <ul className="rounded-xl ring-1 ring-foreground/10 bg-card divide-y">
+        <ul className="rounded-2xl ring-1 ring-foreground/10 bg-card divide-y">
           {rows.map((r) => (
             <li key={r.id}>
               <Link
