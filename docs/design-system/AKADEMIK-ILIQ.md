@@ -2,6 +2,7 @@
 
 Joriy dizayn tizimi. Ushbu papkadagi eski `README.md` (Provia) tarixiy hujjat sifatida qoldirilgan.
 Vizual kanvas (konsepsiya, barcha sahifalar va holatlar): Claude Design artifakti "Sadikov Kamal — redesign".
+Agentlar uchun qisqa qoidalar: ildizdagi [`DESIGN.md`](../../DESIGN.md).
 
 ## Ilhom manbalari
 - **Brilliant** — interaktiv, "bir qadam = bir g'oya", progress halqalari, ilq mikro-animatsiyalar.
