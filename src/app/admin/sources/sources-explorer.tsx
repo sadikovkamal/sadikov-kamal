@@ -258,11 +258,6 @@ export function SourcesExplorer({
   );
 }
 
-/** Width (in px) of the right-side chevron protrusion on parent
- *  cards. Used as both the polygon offset and the inner right
- *  padding so content + icons stay inside the rectangular region. */
-const PARENT_ARROW_PX = 28;
-
 function SourceCard({
   source,
   childCount,
@@ -289,41 +284,27 @@ function SourceCard({
     ? `${source.problemCount} ta masala · ${childCount} ta bo'lim`
     : `${source.problemCount} ta masala`;
 
-  // Common content used by both card variants. Pulled out so we can
-  // wrap it differently for the parent arrow vs. the leaf rectangle.
-  const content = (
-    <>
-      {/* Whole-card click target. Parents navigate down the source
-          tree; leaves jump to the per-source topics page (where the
-          user picks the (source × topic) filter). The "i" button on
-          the right is still the way to peek at metadata without
-          leaving the explorer. Below the action buttons in DOM order
-          so the buttons stay clickable. */}
+  return (
+    <div
+      className={cn(
+        "group relative flex min-h-[148px] flex-col rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/10 transition-all hover:-translate-y-0.5 hover:shadow-md hover:ring-foreground/25",
+        // A parent reads as a stack: a second sheet peeks out below.
+        hasChildren &&
+          "after:absolute after:inset-x-3 after:-bottom-1.5 after:-z-10 after:h-4 after:rounded-b-2xl after:bg-card after:ring-1 after:ring-foreground/10"
+      )}
+    >
+      {/* Whole-card click target: parents open the sub-sources, leaves
+          go to the per-source topics page. Buttons sit above it. */}
       <button
         type="button"
         onClick={onOpen}
-        className="absolute inset-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
-        aria-label={
-          hasChildren
-            ? `${source.name}ni ochish`
-            : `${source.name} bo'yicha mavzularni ko'rish`
-        }
+        className="absolute inset-0 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
+        aria-label={hasChildren ? `${source.name}ni ochish` : `${source.name} bo'yicha mavzularni ko'rish`}
       />
 
-      <div
-        className="relative flex items-stretch gap-3 p-3 pointer-events-none"
-        style={
-          // Reserve room on the right for both the arrow notch and
-          // the vertical action column (24px wide + a small gap).
-          hasChildren ? { paddingRight: PARENT_ARROW_PX + 32 } : undefined
-        }
-      >
-        <div className="relative shrink-0 pointer-events-auto">
-          <SourceLogo
-            name={source.name}
-            publicUrl={source.logoPublicUrl}
-            size="md"
-          />
+      <div className="pointer-events-none relative flex items-start justify-between gap-2">
+        <div className="pointer-events-auto relative shrink-0">
+          <SourceLogo name={source.name} publicUrl={source.logoPublicUrl} size="md" />
           {hasLogo && (
             <button
               type="button"
@@ -332,130 +313,46 @@ function SourceCard({
                 onZoom();
               }}
               aria-label={`${source.name} logosini kattalashtirish`}
-              className={cn(
-                "absolute inset-0 rounded-lg cursor-pointer",
-                "flex items-center justify-center",
-                "bg-foreground/50 text-white opacity-0",
-                "hover:opacity-100 focus-visible:opacity-100 transition-opacity",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
-              )}
+              className="absolute inset-0 flex items-center justify-center rounded-lg bg-foreground/50 text-white opacity-0 transition-opacity hover:opacity-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
             >
               <ZoomIn className="size-4" aria-hidden />
             </button>
           )}
         </div>
+        <div className="pointer-events-auto relative z-10 flex gap-1 opacity-70 transition-opacity group-hover:opacity-100">
+          <CardIconButton
+            onClick={(e) => {
+              e.stopPropagation();
+              onInfo();
+            }}
+            icon={<Info className="size-3" aria-hidden />}
+            label={`${source.name} haqida ma'lumot`}
+          />
+          <CardIconButton
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit();
+            }}
+            icon={<Pencil className="size-3" aria-hidden />}
+            label={`${source.name}ni tahrirlash`}
+          />
+        </div>
+      </div>
 
-        <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
-          {/* Full name, wrapped. Action buttons are absolutely
-              positioned (vertically centered), so the card grows
-              gracefully when a name needs 2-3 lines — grid stretches
-              same-row cards to match and the chevron's clip-path
-              tracks height via its `100% 50%` apex. `pr-16` keeps the
-              text out from under the action column. */}
-          <p className="font-semibold text-sm leading-snug break-words pr-16">
-            {source.name}
-          </p>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <code
-              className={cn(
-                "font-mono text-[10px] tabular-nums leading-none",
-                "px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground"
-              )}
-            >
-              {source.code}
-            </code>
-            <span
-              className="text-[11px] text-muted-foreground tabular-nums truncate"
-              title={metaLabel}
-            >
-              {metaLabel}
+      <div className="pointer-events-none relative mt-auto space-y-1 pt-4">
+        <p className="text-[15px] leading-snug font-semibold break-words">{source.name}</p>
+        <p className="text-xs text-muted-foreground tabular-nums">{metaLabel}</p>
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted-foreground tabular-nums">
+            {source.code}
+          </code>
+          {hasChildren && (
+            <span className="flex items-center gap-0.5 text-xs font-medium text-accent-brand">
+              Ochish <ChevronRight className="size-3.5" aria-hidden />
             </span>
-          </div>
+          )}
         </div>
       </div>
-
-      {/* Action cluster — vertically stacked so a single 24px column
-          fits comfortably inside the parent arrow's narrow right
-          edge (and reads as one tidy group on leaf cards too).
-          Vertically centered against the card body. */}
-      <div
-        className="absolute top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1"
-        style={{ right: hasChildren ? PARENT_ARROW_PX + 4 : 8 }}
-      >
-        <CardIconButton
-          onClick={(e) => {
-            e.stopPropagation();
-            onInfo();
-          }}
-          icon={<Info className="size-3" aria-hidden />}
-          label={`${source.name} haqida ma'lumot`}
-        />
-        <CardIconButton
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit();
-          }}
-          icon={<Pencil className="size-3" aria-hidden />}
-          label={`${source.name}ni tahrirlash`}
-        />
-      </div>
-    </>
-  );
-
-  if (hasChildren) {
-    // Parent variant — arrow silhouette via clip-path. Outer div is
-    // the "border layer" (bg = ring colour); the inner div sits with
-    // 1px margin so the outer leaks through along the polygon edge
-    // as a hairline border. drop-shadow gives depth (box-shadow +
-    // ring would be sliced off along the clip-path edges).
-    //
-    // The polygon adds 3 vertices per left corner to approximate a
-    // ~6px radius quarter-circle, so the rectangle side of the card
-    // doesn't feel jaggedly straight against the chevron point. The
-    // chevron tip itself stays sharp — adding curve there would
-    // dilute the "arrow" affordance.
-    const r = 6;
-    const a = PARENT_ARROW_PX;
-    const mid = (r * 0.3).toFixed(1);
-    const clipPath = `polygon(
-      ${r}px 0,
-      calc(100% - ${a}px) 0,
-      100% 50%,
-      calc(100% - ${a}px) 100%,
-      ${r}px 100%,
-      ${mid}px calc(100% - ${mid}px),
-      0 calc(100% - ${r}px),
-      0 ${r}px,
-      ${mid}px ${mid}px
-    )`;
-    return (
-      <div
-        className={cn(
-          "group relative transition-colors",
-          "bg-foreground/15 hover:bg-foreground/30"
-        )}
-        style={{
-          clipPath,
-          filter:
-            "drop-shadow(0 1px 2px rgba(0,0,0,0.06)) drop-shadow(0 1px 1px rgba(0,0,0,0.04))",
-        }}
-      >
-        <div className="relative bg-card" style={{ clipPath, margin: 1 }}>
-          {content}
-        </div>
-      </div>
-    );
-  }
-
-  // Leaf variant — classic rounded rectangle.
-  return (
-    <div
-      className={cn(
-        "group relative rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden transition-all",
-        "hover:ring-foreground/25 hover:shadow-md"
-      )}
-    >
-      {content}
     </div>
   );
 }

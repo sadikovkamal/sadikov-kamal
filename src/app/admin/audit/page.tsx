@@ -80,7 +80,7 @@ export default async function AuditPage({
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Audit jurnali" subtitle="O'qituvchilar, kurslar va baholar bo'yicha o'zgarishlar tarixi." />
+      <PageHeader eyebrow="Boshqaruv" title="Audit jurnali" subtitle="O'qituvchilar, kurslar va baholar bo'yicha o'zgarishlar tarixi." />
 
       <form method="get" className="flex items-center gap-2">
         <select name="action" defaultValue={validAction ?? ""} aria-label="Hodisa" className={SELECT}>
@@ -104,7 +104,7 @@ export default async function AuditPage({
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Vaqt</th>
                 <th className="text-left font-medium px-3 py-2">Kim</th>
@@ -122,12 +122,14 @@ export default async function AuditPage({
               )}
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-xs text-muted-foreground">
+                  <td className="px-3 py-2.5 whitespace-nowrap font-mono tabular-nums text-xs text-muted-foreground">
                     {fmt.format(r.createdAt)}
                   </td>
                   <td className="px-3 py-2">{r.actorName ?? "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {AUDIT_ACTIONS[r.action as keyof typeof AUDIT_ACTIONS] ?? r.action}
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${actionTone(r.action)}`}>
+                      {AUDIT_ACTIONS[r.action as keyof typeof AUDIT_ACTIONS] ?? r.action}
+                    </span>
                   </td>
                   <td className="px-3 py-2 text-muted-foreground">{describe(r)}</td>
                 </tr>
@@ -144,4 +146,12 @@ export default async function AuditPage({
       )}
     </div>
   );
+}
+
+/** Pill colour per event family: blocks red, grading green, courses blue. */
+function actionTone(action: string): string {
+  if (action === "teacher.block" || action === "course.archive") return "bg-danger-soft text-destructive";
+  if (action.startsWith("submission.")) return "bg-success-soft text-success";
+  if (action.startsWith("course.")) return "bg-accent-brand-soft text-accent-brand";
+  return "bg-gold-soft text-gold-strong";
 }

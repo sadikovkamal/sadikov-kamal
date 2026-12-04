@@ -126,7 +126,7 @@ export function TopicsTree({ topics }: { topics: TopicWithCount[] }) {
         <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
                 <tr className="border-b">
                   <th className="text-left font-medium px-3 py-2 w-[110px] whitespace-nowrap">
                     Kod
@@ -260,19 +260,17 @@ function renderRows({
                 chips rather than a striped table. */}
             <span
               className={
-                "inline-flex items-center min-w-0 max-w-full " +
-                "rounded-md bg-muted/50 ring-1 ring-foreground/5 " +
-                "px-2 py-1 text-sm font-medium " +
-                "group-hover:bg-muted group-hover:ring-foreground/10 " +
-                "transition-colors"
+                "min-w-0 truncate py-1 text-sm " + (depth === 0 ? "font-semibold" : "font-normal")
               }
             >
-              <span className="truncate">{node.topic.name}</span>
+              {node.topic.name}
             </span>
           </div>
         </td>
-        <td className="px-3 py-2 text-right tabular-nums text-xs text-muted-foreground">
-          {node.topic.problemCount}
+        <td className="px-3 py-2 text-right">
+          <span className="inline-block min-w-8 rounded-full bg-muted px-2 py-0.5 text-center text-xs tabular-nums text-muted-foreground">
+            {node.topic.problemCount}
+          </span>
         </td>
         <td className="px-3 py-2 pr-3 text-right">
           {/* Edit button must not trigger the row click (which would

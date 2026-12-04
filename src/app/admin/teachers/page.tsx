@@ -17,6 +17,7 @@ export default async function TeachersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Boshqaruv"
         title="O'qituvchilar"
         subtitle="Har bir o'qituvchining masalalar banki va taksonomiyasi alohida."
         actions={<CreateTeacherButton />}
@@ -25,7 +26,7 @@ export default async function TeachersPage() {
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="text-left font-medium px-3 py-2">Ism</th>
                 <th className="text-left font-medium px-3 py-2">Email</th>
@@ -67,9 +68,9 @@ export default async function TeachersPage() {
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {t.disabledAt ? (
-                      <span className="text-destructive">Bloklangan</span>
+                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-destructive">Bloklangan</span>
                     ) : (
-                      <span className="text-muted-foreground">Faol</span>
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 text-success">Faol</span>
                     )}
                   </td>
                   <td className="px-3 py-1.5">

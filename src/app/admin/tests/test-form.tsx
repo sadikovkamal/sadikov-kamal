@@ -176,10 +176,18 @@ export function TestForm({
       {kind === "closed" ? (
         <section className="space-y-3">
           <SectionLabel>Variantlar (to&apos;g&apos;risini belgilang)</SectionLabel>
-          <div role="radiogroup" aria-label="To'g'ri variant" className="space-y-3">
+          <div role="radiogroup" aria-label="To'g'ri variant" className="space-y-2">
             {options.map((o, i) => (
-              <div key={o.key} className="flex items-start gap-3">
-                <label className="flex items-center gap-1.5 pt-3 text-xs font-medium shrink-0 cursor-pointer">
+              <div
+                key={o.key}
+                className={cn(
+                  "group/opt flex items-start gap-3 rounded-xl px-3 py-1.5 ring-1 transition-colors",
+                  o.isCorrect
+                    ? "bg-success-soft/70 ring-success/40"
+                    : "bg-card ring-foreground/10 focus-within:ring-accent-brand/40"
+                )}
+              >
+                <label className="flex shrink-0 cursor-pointer items-center gap-2 pt-2">
                   <input
                     type="radio"
                     name="correct-option"
@@ -187,19 +195,31 @@ export function TestForm({
                     onChange={() =>
                       setOptions((xs) => xs.map((x) => ({ ...x, isCorrect: x.key === o.key })))
                     }
-                    className="accent-[var(--accent-brand)]"
+                    className="size-4 accent-[var(--success)]"
+                    aria-label={`${String.fromCharCode(65 + i)} — to'g'ri javob`}
                   />
-                  {String.fromCharCode(65 + i)}
+                  <span
+                    className={cn(
+                      "flex size-6 items-center justify-center rounded-md text-xs font-semibold",
+                      o.isCorrect ? "bg-success text-white" : "bg-muted text-foreground"
+                    )}
+                    aria-hidden
+                  >
+                    {String.fromCharCode(65 + i)}
+                  </span>
                 </label>
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1">
                   <ProblemBodyEditor
                     value={o.bodyMd}
                     onChange={(v) => patchOption(o.key, { bodyMd: v })}
                     uploadPrefix="problems/draft"
-                    minHeight="48px"
+                    minHeight="36px"
+                    variant="inline"
+                    ariaLabel={`${String.fromCharCode(65 + i)} variant`}
                     enableImageInsertion={false}
                   />
                 </div>
+                {o.isCorrect && <span className="shrink-0 pt-2.5 text-xs font-medium text-success">To&apos;g&apos;ri</span>}
                 <Button
                   type="button"
                   variant="ghost"
@@ -207,7 +227,7 @@ export function TestForm({
                   aria-label={`${String.fromCharCode(65 + i)} variantni o'chirish`}
                   disabled={options.length <= 2}
                   onClick={() => setOptions((xs) => xs.filter((x) => x.key !== o.key))}
-                  className="mt-2"
+                  className="mt-1.5 shrink-0 opacity-60 group-hover/opt:opacity-100"
                 >
                   <X />
                 </Button>

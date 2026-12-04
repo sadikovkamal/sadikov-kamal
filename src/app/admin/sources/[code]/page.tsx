@@ -112,6 +112,8 @@ export default async function SourceTopicsPage({
   // explorer card, useful as a sanity number at the top of the page.
   const totalProblems = byId.get(source.id)?.problemCount ?? 0;
 
+  const children = allSources.filter((s) => s.parentId === source.id);
+
   const backHref = source.parentId
     ? `/admin/sources?parent=${byId.get(source.parentId)?.code ?? ""}`
     : "/admin/sources";
@@ -161,53 +163,81 @@ export default async function SourceTopicsPage({
         </nav>
       </div>
 
-      {/* Header — source logo + name + counts, age-category filter on
-          the right. The filter narrows the tree below to topics that
-          appear under (this source × selected age categories). */}
-      <header className="flex items-start gap-4 pb-4 border-b">
-        <SourceLogo
-          name={source.name}
-          publicUrl={logoPublicUrl}
-          size="lg"
-        />
+      {/* Header card — logo, name and the three numbers that matter.
+          The age-category filter narrows the topics below. */}
+      <header className="flex flex-wrap items-center gap-5 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/10 sm:p-6">
+        <SourceLogo name={source.name} publicUrl={logoPublicUrl} size="lg" />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] truncate">
-              {source.name}
-            </h1>
-            <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-              {source.code}
-            </code>
-          </div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {totalProblems} ta masala · {topicsForSource.length} ta mavzu
+          <p className="font-mono text-[11px] tracking-[0.14em] text-gold-strong uppercase">
+            Manba · {source.code}
           </p>
+          <h1 className="font-display text-[32px] leading-[1.05] tracking-tight break-words sm:text-[38px]">
+            {source.name}
+          </h1>
         </div>
-        <div className="shrink-0 self-center">
-          <SourceAgeCategoryFilter
-            ageCategoriesAvailable={allAgeCategories}
-            selectedAgeCategoryCodes={selectedAgeCategoryCodes}
-          />
-        </div>
+        <dl className="flex shrink-0 items-end gap-6">
+          {[
+            { n: totalProblems, label: "masala" },
+            { n: topicsForSource.length, label: "mavzu" },
+            ...(children.length > 0 ? [{ n: children.length, label: "bo'lim" }] : []),
+          ].map((x) => (
+            <div key={x.label} className="text-center">
+              <dt className="sr-only">{x.label}</dt>
+              <dd className="font-display text-[34px] leading-none tabular-nums">{x.n}</dd>
+              <p className="mt-1 text-xs text-muted-foreground">{x.label}</p>
+            </div>
+          ))}
+        </dl>
       </header>
 
-      {/* Topics tree */}
-      {topicsForSource.length === 0 ? (
-        <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
-          <p className="text-sm font-medium">
-            Bu manbada hali masalalar yo&apos;q
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {"Masala qo'shilgach, mavzular ro'yxati shu yerda ko'rinadi."}
-          </p>
-        </div>
-      ) : (
-        <SourceTopicsTree
-          topics={topicsForSource}
-          sourceCode={source.code}
+      <div className="flex justify-end">
+        <SourceAgeCategoryFilter
+          ageCategoriesAvailable={allAgeCategories}
           selectedAgeCategoryCodes={selectedAgeCategoryCodes}
         />
-      )}
+      </div>
+
+      <div className={children.length > 0 ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start" : ""}>
+        {topicsForSource.length === 0 ? (
+          <div className="space-y-2 rounded-2xl border border-dashed px-6 py-12 text-center">
+            <p className="font-display text-xl">
+              {children.length > 0 ? "Masalalar ichki manbalarda" : "Bu manbada hali masala yo'q"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {children.length > 0
+                ? "Ichki manbani tanlang — uning mavzulari shu yerda ko'rinadi."
+                : "Masala qo'shilgach, mavzular ro'yxati shu yerda ko'rinadi."}
+            </p>
+          </div>
+        ) : (
+          <SourceTopicsTree
+            topics={topicsForSource}
+            sourceCode={source.code}
+            selectedAgeCategoryCodes={selectedAgeCategoryCodes}
+          />
+        )}
+
+        {children.length > 0 && (
+          <aside className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+            <p className="mb-2 font-mono text-[10.5px] tracking-[0.14em] text-muted-foreground uppercase">
+              Ichki manbalar
+            </p>
+            <ul className="divide-y">
+              {children.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={`/admin/sources/${c.code}`}
+                    className="flex items-center justify-between gap-3 py-2 text-sm text-primary hover:underline"
+                  >
+                    <span className="truncate">{c.name}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{c.problemCount}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

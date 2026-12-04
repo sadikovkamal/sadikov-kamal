@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Avatar } from "@/components/initials-avatar";
 import { notFound } from "next/navigation";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getCourse, listEnrollments } from "@/lib/courses/queries";
@@ -26,7 +27,12 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Kursdagi o&apos;quvchilar ({enrolled.length})</h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          Kursdagi o&apos;quvchilar
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal tabular-nums text-muted-foreground">
+            {enrolled.length}
+          </span>
+        </h2>
         {course.status !== "published" && (
           <p className="text-xs text-muted-foreground">
             Kurs nashr etilmaguncha o&apos;quvchilar uni ko&apos;rmaydi.
@@ -37,8 +43,11 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
             <li className="px-3 py-6 text-center text-muted-foreground">Hali o&apos;quvchi biriktirilmagan.</li>
           )}
           {enrolled.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 px-3 py-2">
-              <span className="font-medium flex-1 min-w-0 truncate">{s.fullName}</span>
+            <li key={s.id} className="flex items-center gap-3 px-4 py-2.5">
+              <Avatar name={s.fullName} className="size-8 text-[11px]" />
+              <Link href={`/admin/students/${s.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                {s.fullName}
+              </Link>
               {!s.inGroup && <span className="text-xs text-warning">guruhda emas</span>}
               <span className="text-xs text-muted-foreground">{formatDate(s.enrolledAt)}</span>
               {!readOnly && <UnenrollButton courseId={course.id} studentId={s.id} name={s.fullName} />}
@@ -49,8 +58,8 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
 
       {!readOnly && (
         <aside className="space-y-5">
-          <section className="space-y-2">
-            <h2 className="text-sm font-semibold">Biriktirish</h2>
+          <section className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+            <h2 className="text-base font-semibold">Biriktirish</h2>
             {candidates.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Guruhingizdagi barcha o&apos;quvchilar biriktirilgan.{" "}
@@ -62,9 +71,9 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
               <EnrollForm courseId={course.id} students={candidates.map((s) => ({ id: s.id, fullName: s.fullName }))} />
             )}
           </section>
-          <section className="space-y-2">
+          <section className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Kursga taklif havolalari</h2>
+              <h2 className="text-base font-semibold">Kursga taklif havolalari</h2>
               {canInvite && <CreateInviteButton courseId={course.id} />}
             </div>
             <p className="text-xs text-muted-foreground">

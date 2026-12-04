@@ -16,6 +16,7 @@ export default async function AgeCategoriesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Taksonomiya"
         title="Yosh toifasi"
         subtitle="Masalalarni audiotoriya bo'yicha guruhlash."
       />

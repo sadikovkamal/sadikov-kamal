@@ -91,12 +91,12 @@ export default async function ProblemDetailPage({
 
       {/* Title + actions */}
       <header className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted/60 rounded px-2 py-1 shrink-0">
+        <div className="min-w-0 space-y-1.5">
+          <p className="font-mono text-[11px] tracking-[0.14em] text-accent-brand uppercase">
+            Masala{p.source?.name ? ` · ${p.source.name}` : ""}
+          </p>
+          <h1 className="font-mono text-[30px] leading-none tracking-tight tabular-nums sm:text-[34px]">
             {p.code}
-          </code>
-          <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] min-w-0 break-words">
-            {p.source?.name ?? "Masala"}
           </h1>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -127,6 +127,9 @@ export default async function ProblemDetailPage({
               through MarkdownPreview; form-uploaded images live only in
               the `images` row and render below as standalone figures. */}
           <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-6 md:px-8 md:py-7">
+            <p className="mb-3 font-mono text-[10.5px] tracking-[0.14em] text-muted-foreground uppercase">
+              Masala sharti
+            </p>
             <MarkdownPreview
               source={resolveImageRefs(p.bodyMd, r2Base)}
               className="[&_img]:max-w-[640px] [&_img]:mx-auto [&_img]:block [&_img]:my-6"
@@ -153,28 +156,36 @@ export default async function ProblemDetailPage({
             )}
           </div>
 
-          <section className="mt-6 space-y-3" aria-labelledby="solutions-heading">
+          <section className="mt-8 space-y-3" aria-labelledby="solutions-heading">
             <div className="flex items-center justify-between gap-3">
-              <h2
-                id="solutions-heading"
-                className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground"
-              >
-                Yechimlar{solutions.length > 0 && ` (${solutions.length})`}
+              <h2 id="solutions-heading" className="flex items-center gap-2.5 font-display text-[28px] leading-none">
+                Yechimlar
+                {solutions.length > 0 && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 font-sans text-xs tabular-nums text-muted-foreground">
+                    {solutions.length}
+                  </span>
+                )}
               </h2>
               <AddSolutionButton {...editorTarget} />
             </div>
             {solutions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {"Hali yechim qo'shilmagan."}
-              </p>
+              <div className="rounded-2xl border border-dashed px-6 py-8 text-center">
+                <p className="font-display text-lg">Hali yechim yo&apos;q</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Bir nechta usulni alohida yechim sifatida qo&apos;shish mumkin.
+                </p>
+              </div>
             ) : (
               solutions.map((s, i) => (
                 <div
                   key={s.id}
                   className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm"
                 >
-                  <div className="flex items-center justify-between gap-3 px-4 py-2 border-b">
-                    <span className="text-xs font-medium text-muted-foreground">
+                  <div className="flex items-center justify-between gap-3 rounded-t-2xl border-b bg-muted/40 px-4 py-2">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <span className="font-display text-lg leading-none text-accent-brand italic">
+                        {ROMAN[i] ?? i + 1}
+                      </span>
                       {i + 1}-yechim
                     </span>
                     <SolutionCardActions
@@ -311,3 +322,5 @@ function MetaRow({
     </div>
   );
 }
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];

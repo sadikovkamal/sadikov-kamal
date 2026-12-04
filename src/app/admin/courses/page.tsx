@@ -18,6 +18,7 @@ export default async function CoursesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Kontent"
         title="Kurslar"
         subtitle="Bob → Stage → Point → Step tuzilmasidagi kurslar. O'quvchilar ularni Telegram Mini App'da o'qiydi."
         actions={!readOnly && <NewCourseButton />}
@@ -25,7 +26,7 @@ export default async function CoursesPage() {
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="text-left font-medium px-3 py-2">Nomi</th>
                 <th className="text-left font-medium px-3 py-2">Holat</th>

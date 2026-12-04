@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -156,9 +157,11 @@ export function StepFooter({
   pointHref: string;
 }) {
   const { error, isPending, run } = useAction();
+  const [confirmDialog, ask] = useConfirm();
   const router = useRouter();
   return (
     <div className="space-y-1 border-t pt-3">
+      {confirmDialog}
       <div className="flex gap-2">
         <Button
           variant="outline"
@@ -172,9 +175,13 @@ export function StepFooter({
           variant="ghost"
           size="sm"
           disabled={isPending}
-          onClick={() => {
-            if (!confirm("Step o'chirilsinmi? Topshiriqlari bo'lsa, u faqat yashiriladi.")) return;
-            run(() => deleteNodeAction({ level: "step", id: stepId }), () => router.push(pointHref));
+          onClick={async () => {
+            const ok = await ask({
+              title: "Step o'chirilsinmi?",
+              description: "O'quvchilar topshiriq yuborgan bo'lsa, step o'chirilmaydi — faqat yashiriladi.",
+              confirmLabel: "O'chirish",
+            });
+            if (ok) run(() => deleteNodeAction({ level: "step", id: stepId }), () => router.push(pointHref));
           }}
         >
           O&apos;chirish

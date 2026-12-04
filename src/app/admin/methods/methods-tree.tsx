@@ -102,7 +102,7 @@ export function MethodsTree({ methods }: { methods: MethodWithCount[] }) {
         <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-xs text-muted-foreground">
+              <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
                 <tr className="border-b">
                   <th className="text-left font-medium px-3 py-2 w-[110px] whitespace-nowrap">
                     Kod

@@ -16,6 +16,7 @@ export default async function TopicsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Taksonomiya"
         title="Mavzular"
         subtitle="Ierarxik tasnif."
       />

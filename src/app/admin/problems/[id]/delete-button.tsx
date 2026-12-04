@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,9 +30,12 @@ export function DeleteProblemButton({ code }: { code: string }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button variant="destructive">{"O'chirish"}</Button>} />
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{"Bu masalani o'chirasizmi?"}</DialogTitle>
+          <span aria-hidden className="mb-2 flex size-11 items-center justify-center rounded-xl bg-danger-soft text-destructive">
+            <Ban className="size-5" />
+          </span>
+          <DialogTitle>{`${code} o'chirilsinmi?`}</DialogTitle>
           <DialogDescription>
             {"Bu amal qaytarib bo'lmaydi. Masala yozuvi, uning yechimlari va mavzu/sinf aloqalari o'chiriladi."}
           </DialogDescription>

@@ -128,33 +128,30 @@ export default async function AgeCategoryTopicsPage({
       {/* Header — graduation icon + name + code, source filter on the
           right. The filter narrows the tree below to topics that
           appear under (this age category × selected sources). */}
-      <header className="flex items-start gap-4 pb-4 border-b">
+      <header className="flex flex-wrap items-center gap-5 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/10 sm:p-6">
         <div
-          className="size-14 shrink-0 rounded-lg flex items-center justify-center bg-[var(--accent-brand)]/8 text-[var(--accent-brand-strong)] ring-1 ring-[var(--accent-brand)]/15"
+          className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground"
           aria-hidden
         >
-          <GraduationCap className="size-7" strokeWidth={1.75} />
+          <GraduationCap className="size-8" strokeWidth={1.6} />
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-display text-[34px] leading-[1.05] tracking-tight sm:text-[38px] truncate">
-              {category.name}
-            </h1>
-            <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-              {category.code}
-            </code>
-          </div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {topicsForCategory.length} ta mavzu
+          <p className="font-mono text-[11px] tracking-[0.14em] text-gold-strong uppercase">
+            Yosh toifasi · {category.code}
           </p>
+          <h1 className="font-display text-[32px] leading-[1.05] tracking-tight break-words sm:text-[38px]">
+            {category.name}
+          </h1>
         </div>
-        <div className="shrink-0 self-center">
-          <AgeCategorySourceFilter
-            sourcesAvailable={allSources}
-            selectedSourceCodes={selectedSourceCodes}
-          />
+        <div className="shrink-0 text-center">
+          <p className="font-display text-[34px] leading-none tabular-nums">{topicsForCategory.length}</p>
+          <p className="mt-1 text-xs text-muted-foreground">mavzu</p>
         </div>
       </header>
+
+      <div className="flex justify-end">
+        <AgeCategorySourceFilter sourcesAvailable={allSources} selectedSourceCodes={selectedSourceCodes} />
+      </div>
 
       {/* Topics tree */}
       {topicsForCategory.length === 0 ? (

@@ -16,6 +16,7 @@ export default async function SourcesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Taksonomiya"
         title="Manbalar"
         subtitle="Olimpiadalar, kitoblar va kurslar."
       />

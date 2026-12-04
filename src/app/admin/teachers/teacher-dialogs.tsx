@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useState, useTransition } from "react";
 import { Check, Copy, Eye, KeyRound, Pencil, Plus } from "lucide-react";
 import {
@@ -52,6 +53,7 @@ export function TeacherRowActions({
   const [linkPath, setLinkPath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [confirmDialog, ask] = useConfirm();
 
   function run(fn: () => Promise<{ error: string } | { success: true; path?: string } | void>) {
     setError(null);
@@ -103,10 +105,14 @@ export function TeacherRowActions({
           variant={teacher.disabled ? "outline" : "ghost"}
           size="sm"
           disabled={isPending}
-          onClick={() => {
+          onClick={async () => {
             if (
               !teacher.disabled &&
-              !confirm(`${teacher.fullName} bloklansinmi? U tizimdan chiqariladi.`)
+              !(await ask({
+                title: `${teacher.fullName} bloklansinmi?`,
+                description: "U tizimdan chiqariladi va qayta kira olmaydi. Masalalari va kurslari saqlanadi.",
+                confirmLabel: "Bloklash",
+              }))
             ) {
               return;
             }
@@ -116,6 +122,7 @@ export function TeacherRowActions({
           {teacher.disabled ? "Faollashtirish" : "Bloklash"}
         </Button>
       )}
+      {confirmDialog}
       {editing && (
         <TeacherDialog teacher={teacher} onClose={() => setEditing(false)} />
       )}

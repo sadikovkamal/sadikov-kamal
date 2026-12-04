@@ -44,6 +44,7 @@ export default async function PlatformPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Boshqaruv"
         title="Platforma"
         subtitle={`Barcha o'qituvchilar bo'yicha. Masalalar: ${formatCount(o.content.problems)}, testlar: ${formatCount(o.content.tests)}.`}
       />
@@ -52,7 +53,7 @@ export default async function PlatformPage() {
         {cards.map((c) => {
           const body = (
             <>
-              <p className="text-xs text-muted-foreground">{c.label}</p>
+              <p className="font-mono text-[10.5px] tracking-[0.12em] text-muted-foreground uppercase">{c.label}</p>
               <p className="mt-2 font-display text-[40px] leading-none tabular-nums">{formatCount(c.value)}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{c.hint}</p>
             </>

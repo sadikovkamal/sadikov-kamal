@@ -91,9 +91,10 @@ export interface ProblemBodyEditorProps {
   extraCommands?: BlockCommand[];
   /**
    * "card" (default) frames the editor with a border and toolbar header;
-   * "document" drops the frame so it reads as part of a Notion-like page.
+   * "document" drops the frame so it reads as part of a Notion-like page;
+   * "inline" is the same for short fields (no block gutter).
    */
-  variant?: "card" | "document";
+  variant?: "card" | "document" | "inline";
   /** Accessible name of the editing surface. */
   ariaLabel?: string;
 }
@@ -149,7 +150,10 @@ export function ProblemBodyEditor({
       attributes: {
         // Min-height + padding live here so the contenteditable area itself is
         // the click target / scroll container.
-        class: "pbe-content prose max-w-none focus:outline-none py-3 pr-4 pl-4 [@media(hover:hover)]:pl-12",
+        class:
+          variant === "inline"
+            ? "pbe-content prose max-w-none focus:outline-none py-2 px-3"
+            : "pbe-content prose max-w-none focus:outline-none py-3 pr-4 pl-4 [@media(hover:hover)]:pl-12",
         style: `min-height:${minHeight}`,
         role: "textbox",
         "aria-multiline": "true",
@@ -279,7 +283,8 @@ export function ProblemBodyEditor({
     return [...list, ...(extraCommands ?? [])];
   }, [enableImageInsertion, extraCommands, imagePicker]);
 
-  const isDocument = variant === "document";
+  // "inline": a short field (test option) — floating toolbar, no block gutter.
+  const isDocument = variant === "document" || variant === "inline";
 
   return (
     <div
@@ -342,7 +347,7 @@ export function ProblemBodyEditor({
           {editor ? (
             <>
               <EditorContent editor={editor} />
-              <BlockHandle editor={editor} container={scrollEl} />
+              {variant !== "inline" && <BlockHandle editor={editor} container={scrollEl} />}
               <SlashMenu editor={editor} commands={slashCommands} />
               <BubbleToolbar editor={editor} />
             </>

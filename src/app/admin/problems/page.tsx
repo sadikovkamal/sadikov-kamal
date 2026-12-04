@@ -98,6 +98,7 @@ export default async function ProblemsListPage({
     // admin layout's vertical padding (py-6 = 3rem, lg:py-8 = 4rem).
     <div className="flex flex-col gap-5 h-[calc(100dvh-3rem)] lg:h-[calc(100dvh-4rem)] min-h-0">
       <PageHeader
+        eyebrow="Kontent"
         title="Masalalar"
         subtitle={`Jami ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}
         actions={

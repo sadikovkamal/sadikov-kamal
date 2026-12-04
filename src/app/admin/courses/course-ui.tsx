@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -113,8 +114,10 @@ export function StatusActions({
 }) {
   const { error, isPending, run } = useAction();
   const set = (next: keyof typeof STATUS) => run(() => setCourseStatusAction({ courseId, status: next }));
+  const [confirmDialog, ask] = useConfirm();
   return (
     <div className="flex items-center gap-2">
+      {confirmDialog}
       {error && <span className="text-xs text-destructive">{error}</span>}
       {status !== "published" && (
         <Button size="sm" disabled={isPending} onClick={() => set("published")}>
@@ -140,8 +143,14 @@ export function StatusActions({
           size="sm"
           variant="ghost"
           disabled={isPending}
-          onClick={() => {
-            if (confirm("Kurs arxivlansinmi? O'quvchilar uni ko'rmay qoladi.")) set("archived");
+          onClick={async () => {
+            const ok = await ask({
+              title: "Kurs arxivlansinmi?",
+              description: "O'quvchilar uni ko'rmay qoladi. Baholar va yechimlar saqlanadi, istalgan vaqt qayta nashr etish mumkin.",
+              confirmLabel: "Arxivlash",
+              tone: "warning",
+            });
+            if (ok) set("archived");
           }}
         >
           Arxivlash
@@ -169,6 +178,7 @@ export function NodeHeader({
 }) {
   const [value, setValue] = useState(title);
   const { error, isPending, run } = useAction();
+  const [confirmDialog, ask] = useConfirm();
   const router = useRouter();
   return (
     <div className="space-y-2">
@@ -187,14 +197,19 @@ export function NodeHeader({
           type="button"
           variant="ghost"
           disabled={isPending}
-          onClick={() => {
-            if (!confirm(`"${title}" va uning ichidagi hamma narsa o'chirilsinmi?`)) return;
-            run(() => deleteNodeAction({ level, id }), () => router.push(backHref));
+          onClick={async () => {
+            const ok = await ask({
+              title: `"${title}" o'chirilsinmi?`,
+              description: "Uning ichidagi hamma narsa ham o'chiriladi. Topshiriq yuborilgan steplar faqat yashiriladi.",
+              confirmLabel: "O'chirish",
+            });
+            if (ok) run(() => deleteNodeAction({ level, id }), () => router.push(backHref));
           }}
         >
           O&apos;chirish
         </Button>
       </form>
+      {confirmDialog}
       <ErrorText error={error} />
     </div>
   );

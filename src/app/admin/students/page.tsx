@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Avatar } from "@/components/initials-avatar";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { inviteUrl, listActiveInvites, listStudents } from "@/lib/students/queries";
 import { formatDate } from "@/lib/utils";
@@ -28,6 +29,7 @@ export default async function StudentsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Kontent"
         title="O'quvchilar"
         subtitle="O'quvchilar Telegram Mini App orqali o'qiydi. Ism-familiyani siz kiritasiz."
         actions={
@@ -54,7 +56,7 @@ export default async function StudentsPage() {
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="text-left font-medium px-3 py-2">Ism</th>
                 <th className="text-left font-medium px-3 py-2 whitespace-nowrap">
@@ -76,8 +78,9 @@ export default async function StudentsPage() {
               )}
               {students.map((s) => (
                 <tr key={s.id}>
-                  <td className="px-3 py-2 font-medium">
-                    <Link href={`/admin/students/${s.id}`} className="hover:underline">
+                  <td className="px-3 py-2.5 font-medium">
+                    <Link href={`/admin/students/${s.id}`} className="flex items-center gap-2.5 text-primary hover:underline">
+                      <Avatar name={s.fullName} className="size-8 text-[11px]" />
                       {s.fullName}
                     </Link>
                   </td>
@@ -89,13 +92,11 @@ export default async function StudentsPage() {
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {s.botBlockedAt ? (
-                      <span className="text-destructive">Botni bloklagan</span>
+                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-destructive">Botni bloklagan</span>
                     ) : !s.botStartedAt ? (
-                      <span className="text-warning">
-                        Botni ochmagan
-                      </span>
+                      <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">Botni ochmagan</span>
                     ) : (
-                      <span className="text-muted-foreground">Faol</span>
+                      <span className="rounded-full bg-success-soft px-2 py-0.5 text-success">Faol</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">

@@ -105,13 +105,13 @@ export function SourceTopicsTree({
       <div className="rounded-2xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <thead className="bg-muted/40 font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
               <tr className="border-b">
                 <th className="text-left font-medium px-3 py-2 w-[110px] whitespace-nowrap">
                   Kod
                 </th>
                 <th className="text-left font-medium px-3 py-2">Mavzu</th>
-                <th className="text-right font-medium px-3 py-2 w-[120px] whitespace-nowrap">
+                <th className="text-right font-medium px-3 py-2 w-[220px] whitespace-nowrap">
                   Masalalar
                 </th>
               </tr>
@@ -120,6 +120,7 @@ export function SourceTopicsTree({
               {renderRows({
                 nodes: tree,
                 depth: 0,
+                max: Math.max(1, ...topics.map((t) => t.problemCount)),
                 collapsed,
                 onToggle: toggle,
                 onOpen: openProblems,
@@ -135,12 +136,15 @@ export function SourceTopicsTree({
 function renderRows({
   nodes,
   depth,
+  max,
   collapsed,
   onToggle,
   onOpen,
 }: {
   nodes: TopicTreeNode<TopicWithCount>[];
   depth: number;
+  /** Largest count on the page — scales the bars. */
+  max: number;
   collapsed: Set<string>;
   onToggle: (id: string) => void;
   /** Navigate to /admin/problems with source × topic filters applied. */
@@ -227,19 +231,24 @@ function renderRows({
             {/* Inline chip — same shape as /admin/topics. */}
             <span
               className={
-                "inline-flex items-center min-w-0 max-w-full " +
-                "rounded-md bg-muted/50 ring-1 ring-foreground/5 " +
-                "px-2 py-1 text-sm font-medium " +
-                "group-hover:bg-muted group-hover:ring-foreground/10 " +
-                "transition-colors"
+                "min-w-0 truncate py-1 text-sm " +
+                (depth === 0 ? "font-semibold" : "text-primary underline-offset-2 group-hover:underline")
               }
             >
-              <span className="truncate">{node.topic.name}</span>
+              {node.topic.name}
             </span>
           </div>
         </td>
-        <td className="px-3 py-2 text-right tabular-nums text-xs text-muted-foreground">
-          {node.topic.problemCount}
+        <td className="px-3 py-2">
+          <div className="flex items-center justify-end gap-3">
+            <span className="hidden h-1.5 w-32 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
+              <span
+                className={"block h-full rounded-full " + (depth === 0 ? "bg-primary" : "bg-primary/55")}
+                style={{ width: `${Math.round((node.topic.problemCount / max) * 100)}%` }}
+              />
+            </span>
+            <span className="w-8 text-right text-sm tabular-nums">{node.topic.problemCount}</span>
+          </div>
         </td>
       </tr>
     );
@@ -248,6 +257,7 @@ function renderRows({
       rows.push(
         ...renderRows({
           nodes: node.children,
+          max,
           depth: depth + 1,
           collapsed,
           onToggle,

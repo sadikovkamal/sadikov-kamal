@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getGradebook } from "@/lib/courses/grading";
@@ -15,16 +16,12 @@ export default async function GradebookPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Ball — oxirgi baholangan urinish. <span className="text-destructive">●</span> kechikkan
-        (muddat o&apos;tgan, topshirilmagan yoki kech topshirilgan). Progress — bajarilgan
-        qadamlar ({book.totalSteps} tadan).
-      </p>
-      <div className="rounded-2xl ring-1 ring-foreground/10 bg-card overflow-x-auto">
-        <table className="text-sm">
-          <thead className="bg-muted/40 text-xs text-muted-foreground">
+      <div className="overflow-x-auto rounded-2xl bg-card ring-1 ring-foreground/10">
+        <table className="w-full text-sm">
+          <thead className="bg-muted font-mono text-[10.5px] tracking-[0.1em] text-muted-foreground uppercase">
             <tr className="border-b">
-              <th className="sticky left-0 bg-card text-left font-medium px-3 py-2">O&apos;quvchi</th>
+              <th className="sticky left-0 bg-muted px-3 py-2.5 text-left font-medium">O&apos;quvchi</th>
+              <th className="px-3 py-2.5 text-left font-medium">Progress</th>
               {book.steps.map((s, i) => (
                 <th
                   key={s.id}
@@ -37,7 +34,6 @@ export default async function GradebookPage({ params }: { params: Promise<{ id: 
                 </th>
               ))}
               <th className="px-3 py-2 font-medium text-right">Jami /{book.maxTotal}</th>
-              <th className="px-3 py-2 font-medium text-right">Progress</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -55,14 +51,28 @@ export default async function GradebookPage({ params }: { params: Promise<{ id: 
                     {r.fullName}
                   </Link>
                 </td>
-                <GradeCells cells={r.cells} />
+                <td className="px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <span
+                        className={cn("block h-full rounded-full", r.percent >= 50 ? "bg-success" : "bg-gold")}
+                        style={{ width: `${r.percent}%` }}
+                      />
+                    </span>
+                    <span className="text-xs tabular-nums">{r.percent}%</span>
+                  </div>
+                </td>
+                <GradeCells cells={r.cells} maxes={book.steps.map((s) => s.maxPoints ?? 0)} />
                 <td className="px-3 py-2 text-right tabular-nums font-medium">{r.total}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.percent}%</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Ball — oxirgi baholangan urinish. Katakcha bosilsa — o&apos;sha yechimni baholash ekrani ochiladi.
+        Progress — bajarilgan qadamlar ({book.totalSteps} tadan).
+      </p>
     </div>
   );
 }

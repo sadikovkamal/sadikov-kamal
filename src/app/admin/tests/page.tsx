@@ -5,7 +5,7 @@ import { getOwnerScope } from "@/lib/auth/scope";
 import { listTests, type TestListFilters } from "@/lib/tests/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "../_components/page-header";
 import { loadTestTaxonomy } from "./_taxonomy";
 import { TestImportButton } from "./test-import-button";
@@ -57,6 +57,7 @@ export default async function TestsListPage({
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
+        eyebrow="Kontent"
         title="Testlar"
         subtitle={`Jami ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}
         actions={
@@ -124,40 +125,49 @@ export default async function TestsListPage({
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground py-10 text-center">Testlar topilmadi.</p>
       ) : (
-        <ul className="rounded-2xl ring-1 ring-foreground/10 bg-card divide-y">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <Link
-                href={`/admin/tests/${r.code}`}
-                className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors"
-              >
-                <code className="font-mono text-xs tabular-nums text-muted-foreground pt-0.5 shrink-0">
-                  {r.code}
-                </code>
-                <Badge variant="outline" className="shrink-0">
-                  {r.kind === "closed" ? "Yopiq" : "Ochiq"}
-                </Badge>
-                {r.courseCount > 0 && (
-                  <Badge variant="secondary" className="shrink-0">
-                    {r.courseCount} ta kursda ishlatilgan
-                  </Badge>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  {/* Escaped + KaTeX-rendered server-side (stripMarkdownToPreview). */}
-                  <p
-                    className="text-sm line-clamp-2"
-                    dangerouslySetInnerHTML={{ __html: r.bodyPreview }}
-                  />
-                  {r.topics.length > 0 && (
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {r.topics.map((t) => t.name).join(" · ")}
-                    </p>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+          <div
+            role="row"
+            className="hidden grid-cols-[110px_minmax(0,1fr)_90px_110px] gap-4 border-b bg-muted/40 px-4 py-2 font-mono text-[10.5px] tracking-[0.12em] text-muted-foreground uppercase sm:grid"
+          >
+            <span>Kod</span>
+            <span>Savol</span>
+            <span>Turi</span>
+            <span className="text-right">Kurslarda</span>
+          </div>
+          <ul className="divide-y">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/admin/tests/${r.code}`}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/50 sm:grid-cols-[110px_minmax(0,1fr)_90px_110px]"
+                >
+                  <code className="pt-0.5 font-mono text-xs tabular-nums text-muted-foreground">{r.code}</code>
+                  <span
+                    className={cn(
+                      "w-fit rounded-full px-2 py-0.5 text-xs sm:order-3",
+                      r.kind === "closed" ? "bg-gold-soft text-gold-strong" : "bg-primary/10 text-primary"
+                    )}
+                  >
+                    {r.kind === "closed" ? "Yopiq" : "Ochiq"}
+                  </span>
+                  <div className="col-span-2 min-w-0 space-y-1 sm:order-2 sm:col-span-1">
+                    {/* Escaped + KaTeX-rendered server-side (stripMarkdownToPreview). */}
+                    <p className="line-clamp-2 text-sm" dangerouslySetInnerHTML={{ __html: r.bodyPreview }} />
+                    {r.topics.length > 0 && (
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {r.topics.map((t) => t.name).join(" · ")}
+                      </p>
+                    )}
+                  </div>
+                  <span className="hidden text-right text-xs tabular-nums text-muted-foreground sm:order-4 sm:block">
+                    {r.courseCount > 0 ? `${r.courseCount} ta` : "—"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {pages > 1 && (

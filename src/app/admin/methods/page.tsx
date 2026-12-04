@@ -16,6 +16,7 @@ export default async function MethodsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Taksonomiya"
         title="Metodlar"
         subtitle="Masala qanday metod bilan yechilishi (ixtiyoriy)."
       />

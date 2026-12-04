@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { useState, useTransition } from "react";
 import { Check, Copy, Link2, Pencil, Plus } from "lucide-react";
 import {
@@ -52,8 +53,10 @@ export function AddStudentButton() {
 export function StudentRowActions({ student }: { student: { id: string; fullName: string } }) {
   const [editing, setEditing] = useState(false);
   const { error, isPending, run } = useAction();
+  const [confirmDialog, ask] = useConfirm();
   return (
     <div className="flex items-center justify-end gap-1">
+      {confirmDialog}
       {error && <span className="text-xs text-destructive mr-2">{error}</span>}
       <Button
         variant="ghost"
@@ -68,11 +71,14 @@ export function StudentRowActions({ student }: { student: { id: string; fullName
         variant="ghost"
         size="sm"
         disabled={isPending}
-        onClick={() => {
-          if (!confirm(`${student.fullName} guruhdan chiqarilsinmi? Topshiriqlar tarixi saqlanadi.`)) {
-            return;
-          }
-          run(() => removeStudentAction(student.id));
+        onClick={async () => {
+          const ok = await ask({
+            title: `${student.fullName} guruhdan chiqarilsinmi?`,
+            description: "U kurslaringizni ko'rmay qoladi. Topshiriqlar tarixi saqlanadi.",
+            confirmLabel: "Chiqarish",
+            tone: "warning",
+          });
+          if (ok) run(() => removeStudentAction(student.id));
         }}
       >
         Chiqarish
@@ -224,8 +230,10 @@ export function CreateInviteButton({ courseId }: { courseId?: string }) {
 export function InviteRowActions({ id, url }: { id: string; url: string }) {
   const [copied, setCopied] = useState(false);
   const { error, isPending, run } = useAction();
+  const [confirmDialog, ask] = useConfirm();
   return (
     <div className="flex flex-1 items-center gap-2 min-w-64">
+      {confirmDialog}
       <Input readOnly value={url} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
       <Button
         variant="outline"
@@ -248,10 +256,13 @@ export function InviteRowActions({ id, url }: { id: string; url: string }) {
         variant="ghost"
         size="sm"
         disabled={isPending}
-        onClick={() => {
-          if (confirm("Havola bekor qilinsinmi? U endi ishlamaydi.")) {
-            run(() => revokeInviteAction(id));
-          }
+        onClick={async () => {
+          const ok = await ask({
+            title: "Havola bekor qilinsinmi?",
+            description: "U endi ishlamaydi. Havola orqali qo'shilgan o'quvchilar guruhda qoladi.",
+            confirmLabel: "Bekor qilish",
+          });
+          if (ok) run(() => revokeInviteAction(id));
         }}
       >
         Bekor qilish

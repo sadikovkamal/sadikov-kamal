@@ -56,12 +56,17 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
             onChange={(e) => set({ descriptionMd: e.target.value })}
           />
         </div>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-muted/60 px-4 py-3 text-sm">
           <input
             type="checkbox"
-            className="mt-0.5 size-4 accent-primary"
+            role="switch"
+            className="peer sr-only"
             checked={s.sequentialUnlock}
             onChange={(e) => set({ sequentialUnlock: e.target.checked })}
+          />
+          <span
+            aria-hidden
+            className="relative h-6 w-10 shrink-0 rounded-full bg-foreground/20 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-4"
           />
           <span>
             <span className="font-medium">Ketma-ket ochilish</span>
@@ -71,11 +76,12 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
             </span>
           </span>
         </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="c-vis">Masala yechimini o&apos;quvchiga ko&apos;rsatish</Label>
           <select
             id="c-vis"
-            className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+            className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
             value={s.solutionVisibility}
             onChange={(e) => set({ solutionVisibility: e.target.value as Settings["solutionVisibility"] })}
           >
@@ -93,10 +99,10 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
             type="number"
             min={1}
             max={100}
-            className="w-32"
             value={s.maxAttempts}
             onChange={(e) => set({ maxAttempts: e.target.value })}
           />
+        </div>
         </div>
       </fieldset>
       <ErrorText error={error} />
