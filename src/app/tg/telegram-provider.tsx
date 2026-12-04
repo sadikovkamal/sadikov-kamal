@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -178,14 +179,21 @@ export function PrimaryAction({
 }) {
   const { webApp } = useTelegram();
   const main = webApp?.MainButton;
+  // Latest props for the native handler: subscribing once per `main` avoids
+  // an offClick/onClick gap (and a stale closure) on every parent render.
+  const latest = useRef({ onClick, disabled, busy });
+  useEffect(() => {
+    latest.current = { onClick, disabled, busy };
+  });
   useEffect(() => {
     if (!main) return;
     const click = () => {
+      const { onClick, disabled, busy } = latest.current;
       if (!disabled && !busy) onClick();
     };
     main.onClick(click);
     return () => main.offClick(click);
-  }, [main, onClick, disabled, busy]);
+  }, [main]);
   useEffect(() => {
     if (!main) return;
     // Progress first: the SDK's hideProgress() switches the button back on.

@@ -17,6 +17,8 @@ import { GradeForm } from "../submission-ui";
 
 export const metadata: Metadata = { title: "Baholash — Admin" };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function GradingPage({
   params,
   searchParams,
@@ -26,6 +28,8 @@ export default async function GradingPage({
 }) {
   const { ownerId, readOnly } = await getOwnerScope();
   const { id } = await params;
+  // A non-UUID id would make Postgres throw (invalid uuid) instead of 404.
+  if (!UUID_RE.test(id)) notFound();
   const sp = await searchParams;
   const f = parseQueueFilters((k) => (typeof sp[k] === "string" ? (sp[k] as string) : null));
   const [s, nextId] = await Promise.all([

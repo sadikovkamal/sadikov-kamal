@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -30,12 +31,18 @@ import {
 } from "@/components/ui/dialog";
 import { bulkDeleteProblemsAction } from "./_actions";
 import { BulkEditDialog } from "./bulk-edit-dialog";
-import { PrintDialog } from "./print-dialog";
 import { useSelection } from "./_selection-context";
 import { BULK_OP_LIMIT, PRINT_LIMIT } from "./_constants";
 import { PAGE_SIZE_OPTIONS } from "./_url-state";
 import type { FilterOption } from "./filters";
 import type { ProblemListResult } from "@/lib/problems/queries";
+
+// The print dialog (dnd-kit, preview, DOCX download) is only needed after
+// the user clicks "Chop etish": keep it out of the list's initial bundle.
+const PrintDialog = dynamic(
+  () => import("./print-dialog").then((m) => m.PrintDialog),
+  { ssr: false },
+);
 
 export interface ProblemsListProps {
   rows: ProblemListResult["rows"];
@@ -84,6 +91,8 @@ export function ProblemsList({
   const { selected, selectMany, deselectMany, toggle, clear } = useSelection();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  // Mounted on first open, then kept so the close animation still plays.
+  const [printMounted, setPrintMounted] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -242,7 +251,10 @@ export function ProblemsList({
             <Button
               variant="outline"
               size="xs"
-              onClick={() => setPrintOpen(true)}
+              onClick={() => {
+                setPrintMounted(true);
+                setPrintOpen(true);
+              }}
               disabled={isPending || overPrintLimit}
               title={
                 overBulkLimit
@@ -343,7 +355,7 @@ export function ProblemsList({
         )}
       </div>
 
-      <PrintDialog open={printOpen} onOpenChange={setPrintOpen} />
+      {printMounted && <PrintDialog open={printOpen} onOpenChange={setPrintOpen} />}
 
       <BulkEditDialog
         open={bulkEditOpen}

@@ -9,6 +9,7 @@ import { TelegramProvider } from "./telegram-provider";
 
 export const metadata: Metadata = {
   title: "Sadikov Kamal",
+  robots: { index: false, follow: false },
 };
 
 export default function TelegramLayout({ children }: { children: React.ReactNode }) {

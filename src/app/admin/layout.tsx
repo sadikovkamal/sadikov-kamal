@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,6 +8,10 @@ import { logoutAction } from "./_actions/logout";
 import { SidebarShell } from "./sidebar-shell";
 
 const SIDEBAR_COOKIE = "sidebar:collapsed";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,

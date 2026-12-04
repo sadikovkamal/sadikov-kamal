@@ -7,7 +7,7 @@ import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { parseYouTubeId } from "@/lib/courses/youtube";
 import { formatDue } from "@/lib/courses/due";
 import { MarkdownPreview } from "@/components/markdown-preview";
-import { VideoEmbed } from "../../video-embed";
+import { VideoEmbed } from "@/components/video-embed";
 
 export const metadata: Metadata = { title: "O'quvchi ko'zi bilan — Admin" };
 

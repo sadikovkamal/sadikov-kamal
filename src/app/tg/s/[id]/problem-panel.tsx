@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { TgMarkdown } from "../../tg-markdown";
@@ -81,6 +81,8 @@ export function ProblemPanel({
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // MainButton's handler can fire twice before `busy` re-renders: guard synchronously.
+  const inFlight = useRef(false);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = Array.from(e.target.files ?? []);
@@ -90,6 +92,8 @@ export function ProblemPanel({
   }
 
   async function onSend() {
+    if (inFlight.current || files.length === 0) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -104,6 +108,7 @@ export function ProblemPanel({
     } catch {
       setError("Rasmni o'qib bo'lmadi. Boshqa rasm tanlang.");
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

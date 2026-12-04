@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -24,6 +25,17 @@ import { SourceTopicsTree } from "./source-topics-tree";
  * parent card on /admin/sources navigates with `?parent=<code>` instead
  * and stays in the explorer view.
  */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  return {
+    title: `${code} — Admin`,
+  };
+}
+
 export default async function SourceTopicsPage({
   params,
   searchParams,

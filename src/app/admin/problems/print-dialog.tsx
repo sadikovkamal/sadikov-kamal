@@ -230,7 +230,8 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
         document.body.appendChild(anchor);
         anchor.click();
         document.body.removeChild(anchor);
-        queueMicrotask(() => URL.revokeObjectURL(url));
+        // Give the browser time to start the download before revoking.
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
 
         const failedHeader = response.headers.get("x-print-failed-images");
         const failedImages = failedHeader ? Number.parseInt(failedHeader, 10) : 0;

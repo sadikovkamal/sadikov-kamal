@@ -28,12 +28,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { ImagePlus, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
-import { MarkdownEditor } from "@/components/markdown-editor";
 import {
   resolveImageRefs,
   relativizeImageRefs,
@@ -46,6 +46,13 @@ import { docToMarkdown } from "./markdown/doc-to-markdown";
 import { FormulaToolbar } from "./toolbar/formula-toolbar";
 import { SourceToggle, type EditorMode } from "./source-mode/source-toggle";
 import { tryEnterVisual } from "./source-mode/guard";
+
+// CodeMirror-based source editor: only rendered in "Manba" (source) mode,
+// so it is split out of the visual editor's bundle.
+const MarkdownEditor = dynamic(
+  () => import("@/components/markdown-editor").then((m) => m.MarkdownEditor),
+  { ssr: false },
+);
 
 export interface ProblemBodyEditorProps {
   value: string; // body_md (portable form: image refs are `r2:<storageKey>`)

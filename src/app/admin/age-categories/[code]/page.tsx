@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronRight, GraduationCap } from "lucide-react";
@@ -19,6 +20,17 @@ import { AgeCategoryTopicsTree } from "./age-category-topics-tree";
  * applied, per product decision (age categories filter audience,
  * not provenance).
  */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  return {
+    title: `${code} — Admin`,
+  };
+}
+
 export default async function AgeCategoryTopicsPage({
   params,
   searchParams,

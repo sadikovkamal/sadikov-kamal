@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Circle, Lock } from "lucide-react";
 import { LoadScreen, useTgJson } from "../../tg-load";
-import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
+
+// Markdown + KaTeX is a minor, below-the-fold part of this screen: split it
+// (and its KaTeX CSS) out of the page's initial chunk.
+const TgMarkdown = dynamic(() => import("../../tg-markdown").then((m) => m.TgMarkdown), {
+  loading: () => <div className="h-4 w-2/3 animate-pulse rounded bg-muted" aria-hidden />,
+});
 
 interface StepRow {
   id: string;

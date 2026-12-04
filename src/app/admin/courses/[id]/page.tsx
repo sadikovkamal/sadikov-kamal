@@ -7,7 +7,7 @@ import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { formatDue } from "@/lib/courses/due";
 import { parseYouTubeId } from "@/lib/courses/youtube";
-import { VideoEmbed } from "../video-embed";
+import { VideoEmbed } from "@/components/video-embed";
 import { MarkdownPreview } from "@/components/markdown-preview";
 import { cn } from "@/lib/utils";
 import { loadTestTaxonomy } from "../../tests/_taxonomy";

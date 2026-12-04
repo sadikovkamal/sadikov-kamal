@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { VideoEmbed } from "@/app/admin/courses/video-embed";
+import { VideoEmbed } from "@/components/video-embed";
 import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";

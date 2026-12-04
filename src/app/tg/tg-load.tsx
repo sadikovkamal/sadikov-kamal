@@ -15,7 +15,8 @@ export function useTgJson<T>(url: string) {
   const [state, setState] = useState<Load<T>>({ kind: "loading" });
 
   const reload = useCallback(async () => {
-    setState({ kind: "loading" });
+    // Refresh in place: keep showing loaded data instead of a full-screen spinner.
+    setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
     try {
       const res = await tgFetch(url);
       if (!res.ok) return setState({ kind: "error", status: res.status });

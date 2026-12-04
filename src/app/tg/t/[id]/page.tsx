@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../../tg-load";
@@ -59,13 +59,18 @@ function Grade({ view, query }: { view: View; query: string }) {
   const [comment, setComment] = useState(s.comment ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // MainButton's handler can fire twice before `busy` re-renders: guard synchronously.
+  const inFlight = useRef(false);
   // replace: Telegram's back button returns to the queue, not through every graded one.
   const next = view.nextId ? `/tg/t/${view.nextId}${query ? `?${query}` : ""}` : null;
 
   async function send(action: "grade" | "return") {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     const err = await post(`/api/tg/teacher/submissions/${s.id}`, { action, score, comment });
+    inFlight.current = false;
     setBusy(false);
     if (err) return setError(err);
     if (next) router.replace(next);
@@ -104,6 +109,7 @@ function Grade({ view, query }: { view: View; query: string }) {
         className="space-y-2 rounded-xl bg-card p-3"
         onSubmit={(e) => {
           e.preventDefault();
+          if (!score.trim()) return;
           void send("grade");
         }}
       >
