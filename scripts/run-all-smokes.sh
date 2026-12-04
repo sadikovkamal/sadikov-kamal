@@ -44,6 +44,7 @@ PLAIN=(
   "image-ref-smoke.ts"
   "markdown-smoke.ts"
   "wysiwyg-smoke.ts"
+  "rich-editor-smoke.ts"
   "r2-smoke.ts"
   "taxonomy-pages-smoke.ts"
   "cron-smoke.ts"

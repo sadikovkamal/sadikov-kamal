@@ -1,28 +1,29 @@
 /**
- * The locked editor schema for the WYSIWYG math editor.
+ * The editor schema — a Notion-style block editor that still round-trips
+ * losslessly through markdown (see ../markdown).
  *
- * A deliberately MINIMAL TipTap v3 extension set — no StarterKit. The schema
- * cannot represent anything outside our grammar, which is what guarantees
- * round-trip fidelity:
+ *   doc        → block+
+ *   block      → paragraph | heading(1–3) | bulletList | orderedList
+ *              | blockquote | codeBlock | horizontalRule | table
+ *              | mathDisplay | image
+ *   inline     → text (bold, italic, strike, code, link) | mathInline | hardBreak
  *
- *   doc       → (paragraph | mathDisplay | image)+
- *   paragraph → (text | mathInline)*
- *
- * Import paths confirmed for TipTap v3.25.0 (see NOTES.md):
- *   - Document/Paragraph/Text from their own packages
- *   - UndoRedo, Gapcursor, Dropcursor from the consolidated @tiptap/extensions
+ * Every node and mark here has a markdown form that MarkdownPreview, the
+ * Telegram Mini App and the DOCX exporter already render, so richer bodies
+ * stay portable. Underline is deliberately left out: markdown has no syntax
+ * for it. Table cells hold a single paragraph, matching GFM pipe tables.
  */
 
-import { Document } from "@tiptap/extension-document";
-import { Paragraph } from "@tiptap/extension-paragraph";
-import { Text } from "@tiptap/extension-text";
-import { UndoRedo, Gapcursor, Dropcursor } from "@tiptap/extensions";
 import { Extension } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Placeholder } from "@tiptap/extensions";
 import type { MathfieldElement } from "mathlive";
 
 import { MathInline } from "./math-inline";
 import { MathDisplay } from "./math-display";
 import { ImageNode } from "./image";
+import { BlockKeys } from "./block-keys";
 
 /**
  * Per-editor registry of the currently-focused MathLive field. The math
@@ -45,24 +46,52 @@ export const ActiveMathfield = Extension.create<
   },
 });
 
-/**
- * Lock the top-level document content to our closed block set. Without this,
- * Document's default `block+` would permit any registered block; we want the
- * schema itself to reject anything outside the grammar.
- */
-const LockedDocument = Document.extend({
-  content: "(paragraph | mathDisplay | image)+",
+/** Remember whether a list is tight or loose so it re-renders identically. */
+const ListTightness = Extension.create({
+  name: "listTightness",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["bulletList", "orderedList"],
+        attributes: {
+          tight: { default: true, rendered: false },
+        },
+      },
+    ];
+  },
 });
 
+const CellParagraph = { content: "paragraph" } as const;
+
 export const editorExtensions = [
-  LockedDocument,
-  Paragraph,
-  Text,
+  StarterKit.configure({
+    heading: { levels: [1, 2, 3] },
+    underline: false,
+    link: {
+      openOnClick: false,
+      autolink: true,
+      defaultProtocol: "https",
+      HTMLAttributes: { rel: "noopener noreferrer nofollow", target: null },
+    },
+    codeBlock: { HTMLAttributes: { class: "pbe-code" } },
+    trailingNode: { node: "paragraph" },
+  }),
+  Table.configure({ resizable: false, HTMLAttributes: { class: "pbe-table" } }),
+  TableRow,
+  TableHeader.extend(CellParagraph),
+  TableCell.extend(CellParagraph),
+  ListTightness,
   MathInline,
   MathDisplay,
   ImageNode,
-  UndoRedo,
-  Gapcursor,
-  Dropcursor,
+  Placeholder.configure({
+    includeChildren: false,
+    showOnlyCurrent: true,
+    placeholder: ({ node }) => {
+      if (node.type.name === "heading") return `Sarlavha ${node.attrs.level}`;
+      return "Yozing yoki buyruqlar uchun “/” bosing…";
+    },
+  }),
   ActiveMathfield,
+  BlockKeys,
 ];

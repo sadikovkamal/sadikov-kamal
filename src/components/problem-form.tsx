@@ -127,47 +127,50 @@ export function ProblemForm({
 
   return (
     <FormProvider {...methods}>
-      <form
-        onSubmit={methods.handleSubmit(onSubmit)}
-        className="space-y-6"
-      >
-        {/* Metadata first — Topics lead the form, so the writer commits to
-            classification before drafting the markdown body. */}
-        <section className="space-y-3">
-          <SectionLabel>Tafsilotlar</SectionLabel>
-          <MetadataForm
-            topicsAvailable={topicsAvailable}
-            sourcesAvailable={sourcesAvailable}
-            ageCategoriesAvailable={ageCategoriesAvailable}
-            methodsAvailable={methodsAvailable}
-          />
-        </section>
-
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <SectionLabel>Masala matni</SectionLabel>
-            <Controller
-              control={methods.control}
-              name="image"
-              render={({ field }) => (
-                <ImageUploadField
-                  value={field.value}
-                  onChange={field.onChange}
-                  uploadPrefix={uploadPrefix}
-                />
-              )}
+      <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
+        {/* Details card first (classification before drafting), then the
+            writing surface. The page already has an import column beside. */}
+        <div className="flex flex-col gap-6">
+          <section className="order-2 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <SectionLabel>Masala matni</SectionLabel>
+              <Controller
+                control={methods.control}
+                name="image"
+                render={({ field }) => (
+                  <ImageUploadField
+                    value={field.value}
+                    onChange={field.onChange}
+                    uploadPrefix={uploadPrefix}
+                  />
+                )}
+              />
+            </div>
+            <BodyEditor
+              fieldName="bodyMd"
+              uploadPrefix={uploadPrefix}
+              r2PublicUrl={r2PublicUrl}
+              showError
             />
-          </div>
-          <BodyEditor
-            fieldName="bodyMd"
-            uploadPrefix={uploadPrefix}
-            r2PublicUrl={r2PublicUrl}
-            showError
-          />
-        </section>
+            <p className="text-xs text-muted-foreground">
+              <kbd className="rounded border bg-card px-1 font-mono">/</kbd> — sarlavha, ro&apos;yxat, jadval,
+              formula; matnni belgilang — format paneli chiqadi.
+            </p>
+          </section>
+
+          <aside className="order-1 space-y-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+            <SectionLabel>Tafsilotlar</SectionLabel>
+            <MetadataForm
+              topicsAvailable={topicsAvailable}
+              sourcesAvailable={sourcesAvailable}
+              ageCategoriesAvailable={ageCategoriesAvailable}
+              methodsAvailable={methodsAvailable}
+            />
+          </aside>
+        </div>
 
         {/* Inline footer — actions sit at the bottom of the form. */}
-        <footer className="pt-4 border-t flex items-center justify-between gap-3">
+        <footer className="sticky bottom-0 z-20 -mx-1 flex items-center justify-between gap-3 border-t bg-background/90 px-1 py-3 backdrop-blur">
           <div className="min-w-0 flex-1">
             {serverError && (
               <p className="text-sm text-destructive truncate">
@@ -345,7 +348,7 @@ function BodyEditor({
         onChange={(v) => setValue(fieldName, v, { shouldDirty: true })}
         uploadPrefix={uploadPrefix}
         r2PublicUrl={r2PublicUrl}
-        minHeight="240px"
+        minHeight="360px"
         enableImageInsertion={false}
       />
       {showError && (

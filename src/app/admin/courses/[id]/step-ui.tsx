@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -20,7 +20,6 @@ import {
   addStepsAction,
   deleteNodeAction,
   searchBankAction,
-  setPointDueDateAction,
   setStepHiddenAction,
   updateStepAction,
   type BankItem,
@@ -186,80 +185,6 @@ export function StepFooter({
   );
 }
 
-/** 5.3.2: one deadline for every problem/test step of the point. */
-export function PointDueForm({ pointId }: { pointId: string }) {
-  const [due, setDue] = useState("");
-  const { error, isPending, run } = useAction();
-  return (
-    <form
-      className="space-y-1"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => setPointDueDateAction({ pointId, dueAt: due }));
-      }}
-    >
-      <Label htmlFor="point-due">Barcha masala va test steplariga muddat (bo&apos;sh = muddatsiz)</Label>
-      <div className="flex gap-2">
-        <Input id="point-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={isPending}>
-          Qo&apos;llash
-        </Button>
-      </div>
-      <ErrorText error={error} />
-    </form>
-  );
-}
-
-/** "Matn" / "Video" / "Bankdan" buttons at the end of a point. */
-export function AddStepButtons({ pointId, taxonomy }: { pointId: string; taxonomy: Taxonomy }) {
-  const [video, setVideo] = useState<string | null>(null);
-  const { error, isPending, run } = useAction();
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={isPending}
-          onClick={() => run(() => addStepsAction({ pointId, items: [{ kind: "text", bodyMd: "" }] }))}
-        >
-          <Plus data-icon="inline-start" />
-          Matn
-        </Button>
-        <Button variant="outline" size="sm" disabled={isPending} onClick={() => setVideo("")}>
-          <Plus data-icon="inline-start" />
-          Video
-        </Button>
-        <BankPickerButton pointId={pointId} afterStepId={null} taxonomy={taxonomy} label="Bankdan (masala / test)" />
-      </div>
-      {video !== null && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(
-              () => addStepsAction({ pointId, items: [{ kind: "video", videoUrl: video }] }),
-              () => setVideo(null)
-            );
-          }}
-        >
-          <Input
-            aria-label="YouTube havolasi"
-            placeholder="https://www.youtube.com/watch?v=…"
-            value={video}
-            onChange={(e) => setVideo(e.target.value)}
-            autoFocus
-          />
-          <Button type="submit" variant="outline" disabled={isPending || !parseYouTubeId(video)}>
-            Qo&apos;shish
-          </Button>
-        </form>
-      )}
-      <ErrorText error={error} />
-    </div>
-  );
-}
-
 export interface Taxonomy {
   topics: { code: string; name: string }[];
   ageCategories: { code: string; name: string }[];
@@ -283,6 +208,42 @@ export function BankPickerButton({
   label?: string;
 }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant={label ? "outline" : "ghost"}
+        size={label ? "sm" : "icon-sm"}
+        aria-label={label ?? "Shu matndan keyin bankdan qo'shish"}
+        title={label ? undefined : "Shu matndan keyin bankdan qo'shish"}
+        onClick={() => setOpen(true)}
+      >
+        <Plus data-icon={label ? "inline-start" : undefined} />
+        {label}
+      </Button>
+      {open && (
+        <BankPickerDialog
+          pointId={pointId}
+          afterStepId={afterStepId}
+          taxonomy={taxonomy}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The bank search dialog itself; mounted only while open. */
+export function BankPickerDialog({
+  pointId,
+  afterStepId,
+  taxonomy,
+  onClose,
+}: {
+  pointId: string;
+  afterStepId: string | null;
+  taxonomy: Taxonomy;
+  onClose: () => void;
+}) {
   const [filters, setFilters] = useState({ q: "", kind: "all", topic: "", age: "" });
   const [results, setResults] = useState<BankItem[] | null>(null);
   const [picked, setPicked] = useState<BankItem[]>([]);
@@ -302,27 +263,22 @@ export function BankPickerButton({
   const isPicked = (i: BankItem) => picked.some((p) => key(p) === key(i));
   const toggle = (i: BankItem) =>
     setPicked((prev) => (isPicked(i) ? prev.filter((p) => key(p) !== key(i)) : [...prev, i]));
-  const close = () => {
-    setOpen(false);
-    setPicked([]);
-  };
+  const close = onClose;
+
+  // First search on open (the dialog mounts only while open).
+  useEffect(() => {
+    let live = true;
+    void searchBankAction({ q: "", kind: "all", topic: "", age: "" }).then((res) => {
+      if (!live) return;
+      if ("error" in res) setSearchError(res.error);
+      else setResults(res.items);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   return (
-    <>
-      <Button
-        variant={label ? "outline" : "ghost"}
-        size={label ? "sm" : "icon-sm"}
-        aria-label={label ?? "Shu matndan keyin bankdan qo'shish"}
-        title={label ? undefined : "Shu matndan keyin bankdan qo'shish"}
-        onClick={() => {
-          setOpen(true);
-          if (results === null) void search();
-        }}
-      >
-        <Plus data-icon={label ? "inline-start" : undefined} />
-        {label}
-      </Button>
-      {open && (
         <Dialog open onOpenChange={(o) => !o && close()}>
           <DialogContent className="sm:max-w-3xl">
             <DialogHeader>
@@ -441,7 +397,5 @@ export function BankPickerButton({
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      )}
-    </>
   );
 }

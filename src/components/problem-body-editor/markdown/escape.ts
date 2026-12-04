@@ -38,6 +38,7 @@ export function escapeMarkdownText(text: string): string {
       case "]":
       case "<":
       case ">":
+      case "~":
         out += "\\" + ch;
         break;
       default:
@@ -51,4 +52,17 @@ export function escapeMarkdownText(text: string): string {
   out = out.replace(/^(#)/, "\\$1");
 
   return out;
+}
+
+/**
+ * Escape block-level markers that would turn the START of a line of paragraph
+ * text into a list, thematic break or setext underline when re-parsed. Called
+ * on already-escaped text that begins a paragraph or follows a hard break.
+ */
+export function escapeLineStart(escaped: string): string {
+  return escaped
+    .replace(/^(\s*)([-+])(?=\s|$)/, "$1\\$2")
+    .replace(/^(\s*\d{1,9})([.)])(?=\s|$)/, "$1\\$2")
+    .replace(/^(\s*)(=+\s*)$/, "$1\\$2")
+    .replace(/^(\s*)(-(\s*-){2,}\s*)$/, "$1\\$2");
 }

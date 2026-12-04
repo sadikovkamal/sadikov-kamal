@@ -27,11 +27,11 @@
  * never produces a hydration mismatch; the hook then returns `Editor | null`.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
-import { ImagePlus, Loader2, Pencil } from "lucide-react";
+import { ImagePlus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
 import {
@@ -46,6 +46,14 @@ import { docToMarkdown } from "./markdown/doc-to-markdown";
 import { FormulaToolbar } from "./toolbar/formula-toolbar";
 import { SourceToggle, type EditorMode } from "./source-mode/source-toggle";
 import { tryEnterVisual } from "./source-mode/guard";
+import { SlashMenu } from "./ui/slash-menu";
+import { BubbleToolbar } from "./ui/bubble-toolbar";
+import { BlockHandle } from "./ui/block-handle";
+import { TableControls } from "./ui/table-controls";
+import { MATH_COMMANDS, TEXT_COMMANDS, type BlockCommand } from "./ui/commands";
+import { cn } from "@/lib/utils";
+
+export type { BlockCommand } from "./ui/commands";
 
 // CodeMirror-based source editor: only rendered in "Manba" (source) mode,
 // so it is split out of the visual editor's bundle.
@@ -76,6 +84,18 @@ export interface ProblemBodyEditorProps {
    * image-insert controls. Defaults to `true` for standalone/other consumers.
    */
   enableImageInsertion?: boolean;
+  /**
+   * Extra "/" menu entries supplied by the host (e.g. the course point editor
+   * adds Video / Masala / Test steps). They run with the slash text removed.
+   */
+  extraCommands?: BlockCommand[];
+  /**
+   * "card" (default) frames the editor with a border and toolbar header;
+   * "document" drops the frame so it reads as part of a Notion-like page.
+   */
+  variant?: "card" | "document";
+  /** Accessible name of the editing surface. */
+  ariaLabel?: string;
 }
 
 export function ProblemBodyEditor({
@@ -85,7 +105,12 @@ export function ProblemBodyEditor({
   r2PublicUrl = "",
   minHeight = "240px",
   enableImageInsertion = true,
+  extraCommands,
+  variant = "card",
+  ariaLabel = "Matn muharriri",
 }: ProblemBodyEditorProps) {
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const [imagePicker, setImagePicker] = useState<HTMLInputElement | null>(null);
   // Whole-document mode. Both modes read/write the SAME `value`/`onChange` —
   // two views of one markdown string. Default visual for first-time users.
   const [mode, setMode] = useState<EditorMode>("visual");
@@ -124,9 +149,11 @@ export function ProblemBodyEditor({
       attributes: {
         // Min-height + padding live here so the contenteditable area itself is
         // the click target / scroll container.
-        class:
-          "pbe-content prose max-w-none focus:outline-none px-4 py-3",
+        class: "pbe-content prose max-w-none focus:outline-none py-3 pr-4 pl-4 [@media(hover:hover)]:pl-12",
         style: `min-height:${minHeight}`,
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": ariaLabel,
       },
       // Drag-and-drop image upload: upload the dropped image(s) and insert an
       // `image` node at the drop position. Returning true tells ProseMirror we
@@ -236,68 +263,95 @@ export function ProblemBodyEditor({
     [switchError, onChange]
   );
 
-  return (
-    <div className="rounded-xl ring-1 ring-foreground/10 overflow-hidden bg-card shadow-sm">
-      <header className="flex items-center gap-2 px-2 min-h-12 py-2 border-b bg-muted/30">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground pr-1">
-          <Pencil className="size-3" aria-hidden />
-          <span className="hidden sm:inline">Tahrir</span>
-        </div>
+  const slashCommands = useMemo<BlockCommand[]>(() => {
+    const list = [...TEXT_COMMANDS, ...MATH_COMMANDS];
+    if (enableImageInsertion) {
+      list.push({
+        id: "image",
+        label: "Rasm",
+        description: "PNG, JPG yoki WEBP yuklash",
+        group: "Matematika va media",
+        glyph: "▣",
+        keywords: ["image", "rasm", "surat", "chizma"],
+        run: () => imagePicker?.click(),
+      });
+    }
+    return [...list, ...(extraCommands ?? [])];
+  }, [enableImageInsertion, extraCommands, imagePicker]);
 
+  const isDocument = variant === "document";
+
+  return (
+    <div
+      className={cn(
+        "pbe-root group/pbe",
+        isDocument
+          ? "relative rounded-xl"
+          : "overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10 focus-within:ring-accent-brand/40 transition-shadow"
+      )}
+    >
+      <header
+        className={cn(
+          "flex flex-wrap items-center gap-2 px-2 py-1.5",
+          isDocument
+            ? // Floats above the block while it is being edited; no layout shift.
+              "invisible absolute right-0 bottom-full z-30 mb-1 max-w-full rounded-xl bg-popover/95 opacity-0 shadow-[0_12px_30px_-14px_rgb(22_27_46/0.35)] ring-1 ring-foreground/10 backdrop-blur transition-opacity group-focus-within/pbe:visible group-focus-within/pbe:opacity-100"
+            : "min-h-11 border-b bg-muted/40"
+        )}
+      >
         {mode === "visual" ? (
           <>
             <FormulaToolbar editor={editor} />
             {enableImageInsertion && (
               <>
-                <span
-                  className="mx-1 h-5 w-px bg-foreground/10"
-                  aria-hidden
-                />
-                <ImageUploadButton
-                  editor={editor}
-                  uploadPrefix={uploadPrefix}
-                />
+                <span className="mx-1 h-5 w-px bg-foreground/10" aria-hidden />
+                <ImageUploadButton editor={editor} uploadPrefix={uploadPrefix} onPicker={setImagePicker} />
               </>
             )}
+            {editor && <TableControls editor={editor} />}
           </>
         ) : (
           enableImageInsertion && (
-            <SourceImageUploadButton
-              value={value}
-              onChange={onChange}
-              uploadPrefix={uploadPrefix}
-            />
+            <SourceImageUploadButton value={value} onChange={onChange} uploadPrefix={uploadPrefix} />
           )
         )}
 
         <div className="ml-auto flex items-center gap-2">
+          {mode === "visual" && (
+            <span className="hidden text-[11px] text-muted-foreground xl:inline">
+              <kbd className="rounded border bg-card px-1 font-mono">/</kbd> bloklar ·{" "}
+              <kbd className="rounded border bg-card px-1 font-mono">⌥↑↓</kbd> ko&apos;chirish
+            </span>
+          )}
           <SourceToggle mode={mode} onChange={requestMode} />
         </div>
       </header>
 
       {switchError && (
-        <p
-          role="alert"
-          className="px-4 py-2 text-xs text-destructive border-b bg-destructive/5"
-        >
+        <p role="alert" className="border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">
           {switchError}
         </p>
       )}
 
-      <div className="overflow-auto">
+      <div ref={setScrollEl} className="relative overflow-auto">
         {/* The visual editor stays mounted across modes (preserving undo
             history); we only swap which view is shown. Source mode edits the
             same `value`, and the reconciliation effect re-syncs the visual
             document when we flip back. */}
         <div hidden={mode !== "visual"}>
           {editor ? (
-            <EditorContent editor={editor} />
+            <>
+              <EditorContent editor={editor} />
+              <BlockHandle editor={editor} container={scrollEl} />
+              <SlashMenu editor={editor} commands={slashCommands} />
+              <BubbleToolbar editor={editor} />
+            </>
           ) : (
-            <div
-              className="px-4 py-3 text-sm text-muted-foreground"
-              style={{ minHeight }}
-            >
-              {"Muharrir yuklanmoqda…"}
+            <div className="space-y-2 px-4 py-4" style={{ minHeight }} aria-busy="true">
+              <span className="sr-only">Muharrir yuklanmoqda…</span>
+              <div className="skeleton h-3 w-4/5" />
+              <div className="skeleton h-3 w-3/5" />
+              <div className="skeleton h-3 w-2/3" />
             </div>
           )}
         </div>
@@ -470,9 +524,12 @@ async function uploadAndInsert(
 function ImageUploadButton({
   editor,
   uploadPrefix,
+  onPicker,
 }: {
   editor: Editor | null;
   uploadPrefix: string;
+  /** Lets the "/" menu's "Rasm" entry open the same file picker. */
+  onPicker?: (el: HTMLInputElement | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -499,7 +556,10 @@ function ImageUploadButton({
   return (
     <div className="flex items-center gap-2">
       <input
-        ref={inputRef}
+        ref={(el) => {
+          inputRef.current = el;
+          onPicker?.(el);
+        }}
         type="file"
         accept={IMAGE_ACCEPT}
         className="sr-only"
