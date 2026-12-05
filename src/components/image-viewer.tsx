@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Thumbnail that opens a full-screen viewer with zoom and rotate (CSS
@@ -18,24 +20,50 @@ export function ImageViewer({ src, alt, thumbClass = "size-24" }: { src: string 
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (!src) return <span className={`block rounded-lg bg-muted ${thumbClass}`} aria-hidden />;
-  const btn = "rounded-md bg-white/15 px-3 py-1.5 text-sm text-white hover:bg-white/25";
+  if (!src) return <span className={cn("block rounded-[8px] border border-line bg-s2", thumbClass)} aria-hidden />;
+  const btn = "btn g h-11 min-w-11 px-3 text-ink sm:h-9 sm:min-w-9";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0" aria-label={`${alt} — kattalashtirish`}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
+        aria-label={`${alt} — kattalashtirish`}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated bytes */}
-        <img src={src} alt={alt} className={`rounded-lg object-cover ring-1 ring-foreground/10 ${thumbClass}`} />
+        <img src={src} alt={alt} className={cn("rounded-[8px] border border-line object-cover transition-colors hover:border-line2", thumbClass)} />
       </button>
       {open && (
-        <div role="dialog" aria-modal="true" aria-label={alt} data-no-swipe className="fixed inset-0 z-50 flex flex-col bg-black/90">
-          <div className="flex flex-wrap items-center justify-center gap-2 p-2">
-            <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Kichiklashtirish">−</button>
-            <span className="w-12 text-center text-sm tabular-nums text-white">{Math.round(zoom * 100)}%</span>
-            <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Kattalashtirish">+</button>
-            <button type="button" className={btn} onClick={() => setTurn((t) => (t + 90) % 360)}>Burish ↻</button>
-            <button type="button" className={btn} onClick={() => setOpen(false)}>Yopish</button>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt}
+          data-no-swipe
+          className="fixed inset-0 z-50 flex flex-col bg-bg/95 backdrop-blur-sm"
+        >
+          <div className="safe-t flex justify-center p-2 sm:p-3">
+            <div role="toolbar" aria-label="Rasm boshqaruvi" className="pane popin flex items-center gap-1 p-1">
+              <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Kichiklashtirish">
+                <ZoomOut aria-hidden />
+              </button>
+              <span className="mono tnum w-14 text-center text-[12.5px] text-ink2" aria-live="polite">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Kattalashtirish">
+                <ZoomIn aria-hidden />
+              </button>
+              <span className="mx-1 h-5 w-px bg-line2" aria-hidden />
+              <button type="button" className={btn} onClick={() => setTurn((t) => (t + 90) % 360)} aria-label="Burish">
+                <RotateCw aria-hidden />
+                <span className="hidden sm:inline">Burish</span>
+              </button>
+              <button type="button" className={btn} onClick={() => setOpen(false)} aria-label="Yopish">
+                <X aria-hidden />
+                <span className="hidden sm:inline">Yopish</span>
+              </button>
+            </div>
           </div>
-          <div className="flex-1 overflow-auto" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div className="safe-b flex-1 overflow-auto" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
             {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated bytes */}
             <img
               src={src}

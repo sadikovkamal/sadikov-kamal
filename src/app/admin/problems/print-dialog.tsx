@@ -266,7 +266,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
         // the header/footer can paint edge-to-edge; `gap-0` overrides
         // DialogContent's default grid gap. Phones get the bottom-sheet
         // (ui/Dialog) at near-full height.
-        className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:h-[85vh] sm:max-w-[1100px]"
+        className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:h-[85vh] sm:max-w-[1100px] sm:p-0"
         showCloseButton={false}
       >
         {/* Header */}

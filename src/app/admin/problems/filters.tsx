@@ -24,7 +24,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
 import type { ProblemListSort } from "@/lib/problems/queries";
 

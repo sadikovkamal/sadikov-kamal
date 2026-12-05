@@ -592,7 +592,7 @@ function ProblemRow({
     <tr
       className={cn(
         "group",
-        selected && "sel shadow-[inset_2px_0_0_var(--g-acc)]"
+        selected && "sel shadow-[inset_2px_0_0_var(--g-acc)] hover:bg-acc-soft"
       )}
     >
       <td className="pr-0!">
@@ -675,14 +675,14 @@ function ProblemCard({
       )}
     >
       <div className="flex items-center gap-2">
-        {/* 44px hit area via the Checkbox's ::after */}
-        <span className="flex size-6 items-center justify-center">
+        {/* 44px touch target: the label forwards taps to the checkbox */}
+        <label className="-my-2.5 -ml-2.5 flex size-11 shrink-0 cursor-pointer items-center justify-center">
           <Checkbox
             checked={selected}
             onCheckedChange={onToggle}
             aria-label={`${row.code} tanlash`}
           />
-        </span>
+        </label>
         <Code href={`/admin/problems/${row.code}`} className="text-[12.5px]">
           {row.code}
         </Code>

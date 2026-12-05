@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import Image from "next/image";
-import { ImagePlus, Layers, Loader2, X } from "lucide-react";
+import { ImagePlus, Layers, Trash2, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -73,6 +71,7 @@ export function SourceEditDialog({
   );
   const [description, setDescription] = useState(source?.description ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const flat = useMemo(
@@ -107,7 +106,9 @@ export function SourceEditDialog({
   const parentOptions = flat.filter((n) => !blockedIds.has(n.source.id));
   const selectedParent = parentOptions.find((n) => n.source.id === parentId);
 
-  function onSave() {
+  function onSave(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (isPending || name.trim().length === 0) return;
     setError(null);
     const payload = {
       name: name.trim(),
@@ -136,122 +137,146 @@ export function SourceEditDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {mode === "create" ? "Yangi manba" : "Manbani tahrirlash"}
+    <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!isPending}>
+        <form onSubmit={onSave} className="contents" aria-busy={isPending}>
+          <DialogHeader>
+            <DialogTitle>{mode === "create" ? "Yangi manba" : "Manbani tahrirlash"}</DialogTitle>
             {mode === "edit" && source && (
-              <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                {source.code}
-              </code>
+              <p className="mono text-[12px] text-ink3">{source.code}</p>
             )}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <Label htmlFor="source-name">Nomi</Label>
-            <Input
-              id="source-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Masalan: IMO 2025"
-            />
-          </div>
+          </DialogHeader>
+          <fieldset disabled={isPending} className="flex min-w-0 flex-col gap-3.5 disabled:opacity-60">
+            <div className="lbl">
+              <label htmlFor="source-name">Nomi</label>
+              <Input
+                id="source-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Masalan: IMO 2025"
+                autoFocus={mode === "create"}
+                className="h-11 sm:h-9"
+              />
+            </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="source-parent">Parent</Label>
-            <Select
-              value={parentId}
-              onValueChange={(v) => setParentId(v ?? NO_PARENT)}
-            >
-              <SelectTrigger id="source-parent" className="w-full">
-                <SelectValue placeholder="Tanlang">
-                  {(value) => {
-                    if (!value || value === NO_PARENT) {
-                      return (
-                        <span className="flex items-center gap-2">
-                          <Layers
-                            className="size-3.5 text-muted-foreground"
-                            aria-hidden
-                          />
-                          Asosiy manba
-                        </span>
-                      );
-                    }
-                    return selectedParent?.source.name ?? "Tanlang";
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent className="max-h-[320px]">
-                <SelectItem value={NO_PARENT}>
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Layers className="size-3.5 shrink-0" aria-hidden />
-                    <span>Asosiy manba</span>
-                  </span>
-                </SelectItem>
-                {parentOptions.map(({ source: s, depth }) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    <ParentRow name={s.name} depth={depth} />
+            <div className="lbl">
+              <label htmlFor="source-parent">Ota manba</label>
+              <Select value={parentId} onValueChange={(v) => setParentId(v ?? NO_PARENT)}>
+                <SelectTrigger id="source-parent" className="h-11! w-full text-base sm:h-9! md:text-[13.5px]">
+                  <SelectValue placeholder="Tanlang">
+                    {(value) => {
+                      if (!value || value === NO_PARENT) {
+                        return (
+                          <span className="flex items-center gap-2 text-ink2">
+                            <Layers className="size-3.5 text-ink3" aria-hidden />
+                            Asosiy manba
+                          </span>
+                        );
+                      }
+                      return selectedParent?.source.name ?? "Tanlang";
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="max-h-[320px]">
+                  <SelectItem value={NO_PARENT} className="min-h-10 sm:min-h-0">
+                    <span className="flex items-center gap-2 text-ink2">
+                      <Layers className="size-3.5 shrink-0" aria-hidden />
+                      <span>Asosiy manba</span>
+                    </span>
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+                  {parentOptions.map(({ source: s, depth }) => (
+                    <SelectItem key={s.id} value={s.id} className="min-h-10 sm:min-h-0">
+                      <ParentRow name={s.name} depth={depth} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          {/* Logo — optional. Uploaded immediately on file pick; the
-              form just stores the resulting storage_key. */}
-          <div className="space-y-1">
-            <Label>Logo (ixtiyoriy)</Label>
-            <LogoPicker
-              name={name || source?.name || "?"}
-              currentKey={logoStorageKey}
-              currentUrl={logoPublicUrl}
-              uploadPrefix={`sources/${source?.id ?? "draft"}`}
-              onChange={(key, url) => {
-                setLogoStorageKey(key);
-                setLogoPublicUrl(url);
-              }}
-            />
-          </div>
+            {/* Logo — optional. Uploaded immediately on file pick; the
+                form just stores the resulting storage_key. */}
+            <div className="lbl">
+              <span>
+                Logo <span className="font-normal text-ink3">· ixtiyoriy</span>
+              </span>
+              <LogoPicker
+                name={name || source?.name || "?"}
+                currentKey={logoStorageKey}
+                currentUrl={logoPublicUrl}
+                uploadPrefix={`sources/${source?.id ?? "draft"}`}
+                onChange={(key, url) => {
+                  setLogoStorageKey(key);
+                  setLogoPublicUrl(url);
+                }}
+              />
+            </div>
 
-          {/* Description — free-form admin notes. Shown only in the
-              info modal on /admin/sources, so this is the one place
-              admins fill it in. Optional. */}
-          <div className="space-y-1">
-            <Label htmlFor="source-description">Ma&apos;lumot (ixtiyoriy)</Label>
-            <Textarea
-              id="source-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-              placeholder="Manba haqida qo'shimcha izoh, havola, eslatma…"
-            />
-          </div>
+            {/* Description — free-form admin notes. Shown in the info
+                modal on /admin/sources and the source page header. */}
+            <div className="lbl">
+              <label htmlFor="source-description">
+                Ma&apos;lumot <span className="font-normal text-ink3">· ixtiyoriy</span>
+              </label>
+              <Textarea
+                id="source-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+                placeholder="Manba haqida qo'shimcha izoh, havola, eslatma…"
+              />
+            </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
-        <DialogFooter>
-          {mode === "edit" && (
-            <Button
-              variant="destructive"
-              onClick={onDelete}
-              disabled={isPending}
-              className="mr-auto"
+            {error && (
+              <p role="alert" className="rounded-lg border border-err/30 bg-err-soft px-3 py-2 text-[13px] text-err">
+                {error}
+              </p>
+            )}
+          </fieldset>
+          <DialogFooter>
+            {mode === "edit" &&
+              (confirmDelete ? (
+                <span className="flex items-center gap-2 sm:mr-auto">
+                  <button
+                    type="button"
+                    className="btn dd max-sm:h-11 max-sm:flex-1"
+                    onClick={onDelete}
+                    disabled={isPending}
+                  >
+                    Ha, o&apos;chirish
+                  </button>
+                  <button
+                    type="button"
+                    className="btn g max-sm:h-11"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={isPending}
+                  >
+                    Yo&apos;q
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn d sm:mr-auto"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={isPending}
+                >
+                  <Trash2 aria-hidden />
+                  O&apos;chirish
+                </button>
+              ))}
+            <button type="button" className="btn" onClick={onClose} disabled={isPending}>
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              className="btn p min-w-28"
+              disabled={isPending || name.trim().length === 0}
             >
-              O&apos;chirish
-            </Button>
-          )}
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
-            Bekor qilish
-          </Button>
-          <Button
-            onClick={onSave}
-            disabled={isPending || name.trim().length === 0}
-          >
-            {isPending ? "Saqlanmoqda…" : "Saqlash"}
-          </Button>
-        </DialogFooter>
+              {isPending && <span className="spin border-white/35 border-t-white" aria-hidden />}
+              {isPending ? "Saqlanmoqda" : mode === "create" ? "Yaratish" : "Saqlash"}
+            </button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -298,67 +323,56 @@ function LogoPicker({
   }
 
   return (
-    <div className="flex items-center gap-3">
-      {/* Preview */}
-      {currentUrl ? (
-        <div className="relative size-12 rounded-lg overflow-hidden ring-1 ring-foreground/10 bg-card shrink-0">
-          <Image
-            src={currentUrl}
-            alt="Logo preview"
-            fill
-            sizes="48px"
-            className="object-cover"
-          />
-        </div>
-      ) : (
-        <SourceLogo name={name} publicUrl={null} size="md" />
-      )}
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept={IMAGE_ACCEPT}
-        className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handleFile(f);
-        }}
-      />
-
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-      >
-        {uploading ? (
-          <Loader2 data-icon="inline-start" className="animate-spin" />
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {currentUrl ? (
+          <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-line bg-s2">
+            <Image src={currentUrl} alt="Logo ko'rinishi" fill sizes="48px" className="object-contain p-1" />
+          </div>
         ) : (
-          <ImagePlus data-icon="inline-start" />
+          <SourceLogo name={name} publicUrl={null} size="md" className="size-12" />
         )}
-        {uploading
-          ? "Yuklanmoqda…"
-          : currentKey
-            ? "Almashtirish"
-            : "Logo yuklash"}
-      </Button>
 
-      {currentKey && (
-        <Button
+        <input
+          ref={inputRef}
+          type="file"
+          accept={IMAGE_ACCEPT}
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) handleFile(f);
+          }}
+        />
+
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onChange(null, null)}
+          className="btn sm max-sm:h-11"
+          onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className="text-muted-foreground"
         >
-          <X data-icon="inline-start" />
-          Olib tashlash
-        </Button>
-      )}
+          {uploading ? <span className="spin" aria-hidden /> : <ImagePlus aria-hidden />}
+          {uploading ? "Yuklanmoqda" : currentKey ? "Almashtirish" : "Logo yuklash"}
+        </button>
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+        {currentKey && (
+          <button
+            type="button"
+            className="btn sm g max-sm:h-11"
+            onClick={() => onChange(null, null)}
+            disabled={uploading}
+          >
+            <X aria-hidden />
+            Olib tashlash
+          </button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-[12px] font-normal text-err">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -370,7 +384,7 @@ function ParentRow({ name, depth }: { name: string; depth: number }) {
       style={{ paddingLeft: `${depth * 14}px` }}
     >
       {depth > 0 && (
-        <span className="text-muted-foreground/40 shrink-0" aria-hidden>
+        <span className="shrink-0 text-ink3" aria-hidden>
           ↳
         </span>
       )}
