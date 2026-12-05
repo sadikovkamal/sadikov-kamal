@@ -9,13 +9,17 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from "react";
 
 /** The slice of window.Telegram.WebApp this app uses. */
 interface WebApp {
   initData: string;
   themeParams: Record<string, string | undefined>;
+  /** Telegram's current theme; we follow it with Grafit's own tokens. */
+  colorScheme?: "light" | "dark";
+  /** Bot API 6.1+; may be missing on old clients. */
+  setHeaderColor?: (color: string) => void;
+  setBackgroundColor?: (color: string) => void;
   ready(): void;
   expand(): void;
   onEvent(event: "themeChanged", cb: () => void): void;
@@ -55,34 +59,33 @@ interface TelegramContextValue {
 
 const TelegramContext = createContext<TelegramContextValue | null>(null);
 
-// Telegram theme key -> app design token (globals.css). Unset keys keep
-// the app's default, so the page still renders outside Telegram.
-const THEME_TOKENS: Record<string, string[]> = {
-  bg_color: ["--background"],
-  text_color: ["--foreground", "--card-foreground"],
-  hint_color: ["--muted-foreground"],
-  link_color: ["--accent-brand"],
-  button_color: ["--primary"],
-  button_text_color: ["--primary-foreground"],
-  secondary_bg_color: ["--secondary", "--muted"],
-  section_bg_color: ["--card"],
-  section_separator_color: ["--border"],
-  destructive_text_color: ["--destructive"],
-};
+// Grafit page background per theme (globals.css --g-bg). Read from the
+// computed token when possible so the two can't drift; these are fallbacks.
+const BG_FALLBACK = { dark: "#0B0C10", light: "#F6F7F9" } as const;
 
-function themeStyle(theme: WebApp["themeParams"]): CSSProperties {
-  const style: Record<string, string> = {};
-  for (const [key, tokens] of Object.entries(THEME_TOKENS)) {
-    const color = theme[key];
-    if (color) for (const t of tokens) style[t] = color;
+/**
+ * Follow Telegram's colorScheme with Grafit's light/dark tokens (not raw
+ * themeParams, so the Mini App matches the design). Deliberately does not
+ * write localStorage "theme": that is the website's own choice.
+ */
+function applyTelegramTheme(wa: WebApp) {
+  const dark = wa.colorScheme !== "light";
+  const root = document.documentElement;
+  root.classList.toggle("dark", dark);
+  window.dispatchEvent(new Event("grafit-theme"));
+  const token = getComputedStyle(root).getPropertyValue("--g-bg").trim();
+  const bg = /^#[0-9a-f]{6}$/i.test(token) ? token : BG_FALLBACK[dark ? "dark" : "light"];
+  try {
+    if (typeof wa.setHeaderColor === "function") wa.setHeaderColor(bg);
+    if (typeof wa.setBackgroundColor === "function") wa.setBackgroundColor(bg);
+  } catch {
+    /* old client: unsupported color API */
   }
-  return style as CSSProperties;
 }
 
 export function TelegramProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [webApp, setWebApp] = useState<WebApp | null>(null);
-  const [style, setStyle] = useState<CSSProperties>({});
 
   // onReady also re-fires on remount, so keep it idempotent.
   const init = useCallback(() => {
@@ -94,14 +97,14 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
     }
     wa.ready();
     wa.expand();
-    setStyle(themeStyle(wa.themeParams));
+    applyTelegramTheme(wa);
     setWebApp(wa);
     setStatus("ready");
   }, []);
 
   useEffect(() => {
     if (!webApp) return;
-    const onTheme = () => setStyle(themeStyle(webApp.themeParams));
+    const onTheme = () => applyTelegramTheme(webApp);
     webApp.onEvent("themeChanged", onTheme);
     return () => webApp.offEvent("themeChanged", onTheme);
   }, [webApp]);
@@ -132,8 +135,7 @@ export function TelegramProvider({ children }: { children: React.ReactNode }) {
           safe area and the area under Telegram's own header. Unset (older
           clients, a plain browser) they fall back to the CSS env() insets. */}
       <div
-        style={style}
-        className="min-h-dvh bg-background text-foreground pt-[calc(var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))+var(--tg-content-safe-area-inset-top,0px))] pb-[calc(var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+var(--tg-content-safe-area-inset-bottom,0px))] pl-[var(--tg-safe-area-inset-left,env(safe-area-inset-left,0px))] pr-[var(--tg-safe-area-inset-right,env(safe-area-inset-right,0px))]"
+        className="flex min-h-dvh flex-col bg-bg text-ink pt-[calc(var(--tg-safe-area-inset-top,env(safe-area-inset-top,0px))+var(--tg-content-safe-area-inset-top,0px))] pb-[calc(var(--tg-safe-area-inset-bottom,env(safe-area-inset-bottom,0px))+var(--tg-content-safe-area-inset-bottom,0px))] pl-[var(--tg-safe-area-inset-left,env(safe-area-inset-left,0px))] pr-[var(--tg-safe-area-inset-right,env(safe-area-inset-right,0px))]"
       >
         {children}
       </div>
@@ -215,8 +217,10 @@ export function PrimaryAction({
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
-      className="w-full rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
+      aria-busy={busy || undefined}
+      className="btn p lg w-full text-[15px] font-semibold"
     >
+      {busy && <span className="spin border-primary-foreground/35 border-t-primary-foreground" aria-hidden />}
       {busy ? "Yuborilmoqda…" : label}
     </button>
   );

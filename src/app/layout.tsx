@@ -58,8 +58,9 @@ export const viewport: Viewport = {
 
 // Runs before paint: applies the saved theme (dark is the default Grafit
 // theme) so there is no light/dark flash. Keep in sync with
-// src/components/theme.ts.
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');var d=document.documentElement;if(t==='light'){d.classList.remove('dark')}else{d.classList.add('dark')}}catch(e){}})();`;
+// src/components/theme.tsx. In the Telegram Mini App the launch hash
+// carries themeParams, so the bg colour decides dark/light instead.
+const THEME_SCRIPT = `(function(){try{var d=document.documentElement;var h=location.hash||'';var m=h.match(/tgWebAppThemeParams=([^&]+)/);if(m){var p=JSON.parse(decodeURIComponent(m[1]));var c=(p.bg_color||'').replace('#','');if(c.length===6){var r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);d.classList.toggle('dark',(0.299*r+0.587*g+0.114*b)<128);return}}var t=localStorage.getItem('theme');if(t==='light'){d.classList.remove('dark')}else{d.classList.add('dark')}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

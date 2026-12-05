@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Camera, CircleAlert, ImagePlus, X } from "lucide-react";
+import { StatusChip, type Tone } from "@/components/grafit";
+import { cn } from "@/lib/utils";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { TgMarkdown } from "../../tg-markdown";
@@ -55,11 +58,41 @@ export function SubmissionImage({ id, thumbClass = "size-20" }: { id: string; th
   return <ImageViewer src={src} alt="Yuborilgan yechim" thumbClass={thumbClass} />;
 }
 
-const STATUS: Record<SubmissionRow["status"], string> = {
-  submitted: "Tekshirilmoqda",
-  graded: "Baholandi",
-  returned: "Qaytarildi — qayta yuboring",
+const STATUS: Record<SubmissionRow["status"], { tone: Tone; text: string }> = {
+  submitted: { tone: "warn", text: "Tekshirilmoqda" },
+  graded: { tone: "ok", text: "Baholandi" },
+  returned: { tone: "err", text: "Qaytarildi — qayta yuboring" },
 };
+
+/** Local preview of a picked photo (object URL revoked with the element). */
+function PickedThumb({ file, index, onRemove, disabled }: { file: File; index: number; onRemove: () => void; disabled: boolean }) {
+  const attach = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img) return;
+      const url = URL.createObjectURL(file);
+      img.src = url;
+      return () => URL.revokeObjectURL(url);
+    },
+    [file]
+  );
+  return (
+    <li className="popin relative aspect-[3/4] overflow-hidden rounded-[10px] border border-line bg-s2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
+      <img ref={attach} alt={`Rasm ${index + 1}`} className="size-full object-cover" />
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={`${index + 1}-rasmni olib tashlash`}
+        className="absolute top-0 right-0 flex size-11 items-center justify-center disabled:opacity-50"
+      >
+        <span className="flex size-7 items-center justify-center rounded-full border border-line2 bg-s1 text-ink">
+          <X className="size-3.5" aria-hidden />
+        </span>
+      </button>
+    </li>
+  );
+}
 
 /** 6.3: send 1–5 photos of the solution; history with teacher's grade. */
 export function ProblemPanel({
@@ -113,53 +146,92 @@ export function ProblemPanel({
     }
   }
 
-  const pick = "flex-1 cursor-pointer rounded-lg bg-secondary px-3 py-3 text-center text-sm";
+  const pick = cn(
+    "flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line2 bg-s1 text-[13px] font-medium text-ink2 transition-colors hover:border-ink3 hover:text-ink",
+    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-acc-ink",
+    "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 [&_svg]:size-5"
+  );
   return (
-    <section className="space-y-3 rounded-xl bg-card p-3">
-      {submissions.map((s) => (
-        <div key={s.id} className="space-y-2 border-b pb-3 text-sm last:border-b-0">
-          <p className="font-medium">
-            {s.attemptNo}-urinish · {STATUS[s.status]}
-            {s.status === "graded" && ` · ${s.score ?? 0}${maxPoints !== null ? ` / ${maxPoints}` : ""} ball`}
-          </p>
-          {s.comment && <p className="text-muted-foreground">O&apos;qituvchi: {s.comment}</p>}
-          <div className="flex flex-wrap gap-2">
-            {s.images?.map((i) => <SubmissionImage key={i.id} id={i.id} />)}
-          </div>
-        </div>
-      ))}
+    <section className="rise d2 flex flex-col gap-3" aria-label="Yechim yuborish">
+      {submissions.length > 0 && (
+        <ul className="card overflow-hidden">
+          {submissions.map((s) => (
+            <li key={s.id} className="flex flex-col gap-2 border-b border-line px-3.5 py-3 text-[13px] last:border-b-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="subtle">
+                  <span className="mono">{s.attemptNo}</span>-urinish
+                </span>
+                <StatusChip tone={STATUS[s.status].tone}>
+                  {s.status === "graded" ? (
+                    <span className="mono">
+                      {s.score ?? 0}
+                      {maxPoints !== null ? ` / ${maxPoints}` : ""} ball
+                    </span>
+                  ) : (
+                    STATUS[s.status].text
+                  )}
+                </StatusChip>
+              </div>
+              {s.comment && (
+                <p className="muted">
+                  <span className="text-ink">O&apos;qituvchi:</span> {s.comment}
+                </p>
+              )}
+              {s.images && s.images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {s.images.map((i) => (
+                    <SubmissionImage key={i.id} id={i.id} thumbClass="size-16" />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <AttemptsLine attempts={attempts} />
       {attempts.canSubmit && (
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <label className={pick}>
-              Kamera
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} disabled={busy} />
-            </label>
-            <label className={pick}>
-              Galereya
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
-            </label>
-          </div>
-          {files.length > 0 && (
-            <ul className="space-y-1 text-sm">
-              {files.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{f.name || `Rasm ${i + 1}`}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}
-                    className="text-destructive"
-                    disabled={busy}
-                  >
-                    Olib tashlash
-                  </button>
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[13px] font-medium text-ink">
+            Yechim rasmlari{" "}
+            <span className="subtle mono font-normal">
+              · {files.length} / {MAX_FILES}
+            </span>
+          </p>
+          <ul className="grid grid-cols-3 gap-2" aria-label="Tanlangan rasmlar">
+            {files.map((f, i) => (
+              <PickedThumb
+                key={`${f.name}-${f.size}-${i}`}
+                file={f}
+                index={i}
+                disabled={busy}
+                onRemove={() => setFiles((xs) => xs.filter((_, j) => j !== i))}
+              />
+            ))}
+            {files.length < MAX_FILES && (
+              <>
+                <li>
+                  <label className={pick}>
+                    <Camera aria-hidden />
+                    Kamera
+                    <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} disabled={busy} />
+                  </label>
                 </li>
-              ))}
-            </ul>
+                <li>
+                  <label className={pick}>
+                    <ImagePlus aria-hidden />
+                    Galereya
+                    <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
+                  </label>
+                </li>
+              </>
+            )}
+          </ul>
+          {error && (
+            <p role="alert" className="shake flex items-center gap-2 text-[13px] text-err">
+              <CircleAlert className="size-4 shrink-0" aria-hidden />
+              {error}
+            </p>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
           <PrimaryAction
             label={`Yechimni yuborish (${files.length}/${MAX_FILES})`}
             onClick={() => void onSend()}
@@ -168,12 +240,13 @@ export function ProblemPanel({
           />
         </div>
       )}
+      <AttemptsLine attempts={attempts} />
 
       {solutions && solutions.length > 0 && (
-        <div className="space-y-2 border-t pt-3">
-          <p className="text-sm font-medium">Yechim</p>
+        <div className="card flex flex-col gap-2 px-3.5 py-3">
+          <p className="cap">Yechim</p>
           {solutions.map((s, i) => (
-            <TgMarkdown key={i} source={s} className="text-sm" />
+            <TgMarkdown key={i} source={s} className="read [&>:first-child]:mt-0" />
           ))}
         </div>
       )}

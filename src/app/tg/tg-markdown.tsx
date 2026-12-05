@@ -16,8 +16,9 @@ import { sanitizeSchema } from "@/lib/markdown/sanitize-schema";
 export function TgMarkdown({ source, className = "" }: { source: string; className?: string }) {
   return (
     <div
-      // Prose colors follow the Telegram theme (TelegramProvider sets the tokens).
-      className={`prose max-w-none [--tw-prose-body:var(--foreground)] [--tw-prose-headings:var(--foreground)] [--tw-prose-bold:var(--foreground)] [--tw-prose-links:var(--accent-brand)] [&_.katex-display]:overflow-x-auto [&_img]:max-w-full [&_img]:rounded-md ${className}`}
+      // Prose colors come from the Grafit tokens (globals.css .prose), which
+      // follow Telegram's light/dark scheme via TelegramProvider.
+      className={`prose max-w-none [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1 [&_.katex]:text-[1.05em] [&_img]:max-w-full [&_img]:rounded-[10px] [&_img]:border [&_img]:border-line [&_a]:text-acc-ink [&_table]:block [&_table]:overflow-x-auto ${className}`}
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}

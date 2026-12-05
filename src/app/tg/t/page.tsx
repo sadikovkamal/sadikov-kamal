@@ -2,10 +2,13 @@
 
 import { use } from "react";
 import Link from "next/link";
+import { ChevronRight, Inbox } from "lucide-react";
+import { EmptyState, StatusChip, type Tone } from "@/components/grafit";
 import { useRouter } from "next/navigation";
 import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, useTgJson } from "../tg-load";
 import { useBack } from "../use-back";
+import { initials, Screen, ScreenTitle } from "../tg-ui";
 
 interface Queue {
   queue: {
@@ -25,7 +28,11 @@ interface Queue {
   students: { id: string; fullName: string }[];
 }
 
-const STATUS = { submitted: "Baholanmagan", graded: "Baholangan", returned: "Qaytarilgan" } as const;
+const STATUS: Record<Queue["queue"][number]["status"], { tone: Tone; text: string }> = {
+  submitted: { tone: "warn", text: "Baholanmagan" },
+  graded: { tone: "ok", text: "Baholangan" },
+  returned: { tone: "err", text: "Qaytarilgan" },
+};
 
 /** Teacher's grading queue in the Mini App; filters live in the URL. */
 export default function TeacherQueuePage({
@@ -50,12 +57,15 @@ export default function TeacherQueuePage({
     if (key === "course") next.delete("step");
     router.replace(`/tg/t?${next}`);
   };
-  const select = "w-full rounded-lg border bg-card px-2 py-2 text-sm";
+  const select = "inp h-11 min-w-0 text-[16px]";
+  const filtered = !!(sp.course || sp.step || sp.student);
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-lg font-semibold">Topshiriqlar</h1>
-      <div className="grid grid-cols-2 gap-2">
+    <Screen className="gap-3.5">
+      <ScreenTitle aside={<span className="mono subtle pb-1 text-[13px]">{q.queue.length} ta</span>}>
+        Topshiriqlar
+      </ScreenTitle>
+      <div className="rise d1 grid grid-cols-2 gap-2">
         <select aria-label="Kurs" className={select} value={sp.course ?? ""} onChange={(e) => setFilter("course", e.target.value)}>
           <option value="">Barcha kurslar</option>
           {q.courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -74,28 +84,44 @@ export default function TeacherQueuePage({
         </select>
       </div>
       {q.queue.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground">Baholanmagan yechim yo&apos;q.</p>
+        <EmptyState icon={<Inbox />} title="Baholanmagan yechim yo'q" className="py-10">
+          {filtered ? "Filtrlarni o'zgartirib ko'ring." : "Yangi yechimlar kelganda shu yerda paydo bo'ladi."}
+        </EmptyState>
       ) : (
-        <ul className="divide-y rounded-xl bg-card">
+        <ul className="rise d2 card overflow-hidden">
           {q.queue.map((r) => (
-            <li key={r.id}>
-              <Link href={`/tg/t/${r.id}${query ? `?${query}` : ""}`} className="block px-3 py-2">
-                <span className="flex justify-between gap-2">
-                  <span className="font-medium">{r.studentName}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {STATUS[r.status]}
-                    {r.status === "graded" && ` · ${r.score}/${r.maxPoints ?? 0}`}
+            <li key={r.id} className="border-b border-line last:border-b-0">
+              <Link
+                href={`/tg/t/${r.id}${query ? `?${query}` : ""}`}
+                className="row-h flex min-h-[60px] items-center gap-3 px-3 py-2.5 text-ink no-underline!"
+              >
+                <span className="av size-9 text-[12px]" aria-hidden>
+                  {initials(r.studentName)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[14px]">{r.studentName}</span>
+                    <StatusChip tone={STATUS[r.status].tone} className="shrink-0">
+                      {r.status === "graded" ? (
+                        <span className="mono">
+                          {r.score}/{r.maxPoints ?? 0}
+                        </span>
+                      ) : (
+                        STATUS[r.status].text
+                      )}
+                    </StatusChip>
+                  </span>
+                  <span className="subtle block truncate text-[12px]">
+                    {r.courseTitle} · {r.pointTitle} · <span className="mono">{formatDue(r.createdAt)}</span>
+                    {r.late && <span className="text-err"> · kechikkan</span>}
                   </span>
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                  {r.courseTitle} · {r.pointTitle} · {formatDue(r.createdAt)}
-                  {r.late && <span className="text-destructive"> · kechikkan</span>}
-                </span>
+                <ChevronRight className="size-4 shrink-0 text-ink3" aria-hidden />
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </main>
+    </Screen>
   );
 }
