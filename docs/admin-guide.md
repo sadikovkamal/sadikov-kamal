@@ -9,7 +9,7 @@ deployed and you're managing day-to-day content.
 ## Logging in
 
 - Production: `https://<your-domain>/login`
-- Local dev: `http://localhost:3001/login`
+- Local dev: `http://localhost:3000/login`
 
 Initial credentials: whatever you set as `SEED_ADMIN_EMAIL` /
 `SEED_ADMIN_PASSWORD` when running `npm run db:seed` against the
@@ -214,7 +214,8 @@ Daily at 02:00 UTC, the GitHub Actions workflow at
 
 1. Runs `pg_dump --no-owner --no-privileges` against `PROD_DATABASE_URL`.
 2. Gzips the dump.
-3. Uploads to `R2_BUCKET_NAME/backups/backup-YYYY-MM-DD.sql.gz`.
+3. Uploads to `backups/backup-YYYY-MM-DD.sql.gz` in the private backup
+   bucket (`R2_BACKUP_BUCKET_NAME`).
 4. Keeps the newest 30 backups and deletes the rest (by count, not age,
    so a long pause in backups never wipes them all).
 
@@ -225,23 +226,25 @@ Actions**:
 |---|---|
 | `PROD_DATABASE_URL` | The Neon connection string |
 | `R2_ACCOUNT_ID` | Same as the Worker secret |
-| `R2_ACCESS_KEY_ID` | Same |
-| `R2_SECRET_ACCESS_KEY` | Same |
-| `R2_BUCKET_NAME` | Same |
+| `R2_BACKUP_BUCKET_NAME` | A private bucket (no public URL), e.g. `sadikov-kamal-backups` |
+| `R2_BACKUP_ACCESS_KEY_ID` | R2 token with Object Read & Write on that bucket |
+| `R2_BACKUP_SECRET_ACCESS_KEY` | Its secret |
+| `R2_BUCKET_NAME` | The uploads bucket — only used to check the backup bucket is a different one |
 
 To trigger a manual run: Actions tab → "Daily DB Backup" → **Run
 workflow**.
 
-> ⚠️ If `R2_BUCKET_NAME` is the image bucket (public r2.dev URL), backups
-> may be publicly downloadable. Prefer a separate private backup bucket —
-> see `docs/restore.md` → "Backup security".
+> ⚠️ The workflow fails until the three `R2_BACKUP_*` secrets exist, and
+> refuses to run if the backup bucket is the public uploads bucket. Dumps
+> written there by older versions must be deleted by hand — see
+> `docs/restore.md` → "Backup security".
 
 ### Restoring from a backup
 
 ```bash
 # 1. Download the dump from R2 (any S3-compatible CLI):
 aws s3 cp \
-  "s3://$R2_BUCKET_NAME/backups/backup-2026-05-04.sql.gz" \
+  "s3://$R2_BACKUP_BUCKET_NAME/backups/backup-2026-05-04.sql.gz" \
   ./backup.sql.gz \
   --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 

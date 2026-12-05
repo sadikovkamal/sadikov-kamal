@@ -415,7 +415,7 @@ function makeStyledText(
  * just emits `numbering: { reference, level }` and lets the document-level
  * config supply the actual format. Keep in sync with `docx.ts`.
  */
-export const ORDERED_LIST_REFERENCE = "provia-print-ordered";
+export const ORDERED_LIST_REFERENCE = "sk-print-ordered";
 
 function renderList(
   node: List,

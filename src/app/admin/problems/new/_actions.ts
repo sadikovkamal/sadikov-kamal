@@ -24,7 +24,7 @@ const IMPORT_KEY_RE = /^imports\/[A-Za-z0-9_-]+\.zip$/;
 
 const IMPORT_CONTENT_TYPE = "application/zip";
 
-export interface UploadUrlSuccess {
+interface UploadUrlSuccess {
   success: true;
   uploadUrl: string;
   storageKey: string;

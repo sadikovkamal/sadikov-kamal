@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { passwordTokens, sessions, users } from "@/db/schema";
 import { generateSessionToken, hashSessionToken } from "@/lib/auth/tokens";
 
-export const PASSWORD_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
+const PASSWORD_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
 export const MIN_PASSWORD_LENGTH = 12;
 /** Same cost factor as login / seeds. */
 const BCRYPT_COST = 12;

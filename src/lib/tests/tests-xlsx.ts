@@ -31,13 +31,13 @@ export const MAX_ROWS = 300;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
 const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
-export const OPTION_COLUMNS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
+const OPTION_COLUMNS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 export const REQUIRED_HEADERS = ["turi", "savol", "javob"] as const;
 const OPTIONAL_HEADERS = ["rejim", "xatolik", "izoh", "mavzular", "yosh", ...OPTION_COLUMNS] as const;
 
 type Header = (typeof REQUIRED_HEADERS)[number] | (typeof OPTIONAL_HEADERS)[number];
 
-export interface TestRowReport {
+interface TestRowReport {
   excelRow: number;
   /** Short preview of the question for the error list. */
   preview: string;

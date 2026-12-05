@@ -38,7 +38,14 @@ to'ldiriladi.
     namuna faylni yuklab oling. Biror qatorda xato bo'lsa, hech narsa
     qo'shilmaydi: xatolar qator raqami bilan ko'rsatiladi.
 - **Mavzular, Manbalar, Yosh toifasi**: sizning taksonomiyangiz. Faqat eng
-  pastki (barg) mavzuga masala biriktiriladi.
+  pastki (barg) mavzuga masala biriktiriladi. Shu sababli ichida masala
+  yoki test bor mavzuga ichki mavzu qo'shib bo'lmaydi: avval masalalarni
+  boshqa mavzuga ko'chiring.
+- Test saqlanganidan keyin to'g'ri javobni o'zgartirsangiz, o'quvchilarning
+  avvalgi javoblari yangi kalit bo'yicha avtomatik qayta baholanadi.
+
+Panel telefonda ham ishlaydi: menyu yuqoridagi menyu tugmasi bilan
+ochiladi.
 
 ## 3. Kurs yaratish
 
@@ -81,7 +88,9 @@ sahifasi):
   ism-familiya.
 
 Keyin kursning **O'quvchilar** bo'limida o'quvchilarni kursga
-**Biriktiring**.
+**Biriktiring**. Kurs nashr etilgan bo'lsa, biriktirilgan o'quvchiga bot
+**kurs ochilgani haqida xabar** yuboradi. Qoralama kursda xabar kurs nashr
+etilganda ketadi.
 
 "Botni ochmagan" yoki "Botni bloklagan" belgisi bo'lgan o'quvchilarga bot
 xabari yetib bormaydi. Ularga taklif havolasini yuboring: bot ilovasini
@@ -103,11 +112,14 @@ ochgach, xabarlar kela boshlaydi.
     O'quvchiga natija haqida xabar boradi.
   - **Qaytarish**: yechim o'quvchiga qayta yuborish uchun qaytariladi.
     Qaytarilgan yechim urinishlar chegarasiga qaramay qayta yuborishga
-    imkon beradi.
+    imkon beradi. Yechimni muddat tugaganidan keyin qaytarsangiz ham,
+    o'quvchi uni bir marta qayta yubora oladi.
   - **Keyingisi** tugmasi navbatdagi baholanmagan yechimga o'tkazadi.
 - Telefondan: bot ilovasini **O'qituvchi** rolida oching. U yerda ham xuddi
   shu navbat, rasmlar va baholash formasi bor.
-- Testlar avtomatik tekshiriladi, ularni baholash shart emas.
+- Testlar avtomatik tekshiriladi, ularni baholash shart emas. Qadamning
+  maksimal balini o'zgartirsangiz, test ballari yangi qiymatga moslanadi,
+  masala ballari esa yangi maksimumdan oshmaydigan qilib qisqartiriladi.
 - **Jurnal** (kurs ichida): har bir o'quvchi va har bir masala bo'yicha
   ballar, jami ball va progress. Qizil ● belgisi kechikishni bildiradi:
   muddat o'tgan, lekin hech narsa topshirilmagan yoki yechim muddatdan keyin

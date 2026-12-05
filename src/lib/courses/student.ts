@@ -290,7 +290,7 @@ export async function getCourseView(studentId: string, courseId: string) {
  * The step with its course and position, after every access check.
  * 404 = not the student's (or hidden), 403 = locked in sequential mode.
  */
-export async function resolveStep(studentId: string, stepId: string) {
+async function resolveStep(studentId: string, stepId: string) {
   if (!UUID.test(stepId)) throw notFound();
   const [course] = await activeCourses(studentId, { stepId });
   if (!course) throw notFound();
@@ -349,7 +349,7 @@ type Attempt = Awaited<ReturnType<typeof attemptsOf>>[number];
  * A solution the teacher returned after the deadline may still be sent
  * once more (the student was told to resubmit).
  */
-export function attemptState(
+function attemptState(
   maxAttempts: number | null,
   dueAt: Date | null,
   subs: ReadonlyArray<Pick<Attempt, "status" | "isCorrect"> & { gradedAt?: Date | null }>,
@@ -382,7 +382,7 @@ export function attemptState(
  * otherwise the next try would just copy the answer. Tests are graded on
  * submit, so for them both settings mean the same.
  */
-export function revealAllowed(
+function revealAllowed(
   visibility: ActiveCourse["solutionVisibility"],
   kind: "test" | "problem",
   subs: ReadonlyArray<Pick<Attempt, "status">>,

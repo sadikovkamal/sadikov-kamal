@@ -16,7 +16,7 @@ import type { ParsedBundle } from "./parse";
 import type { ValidationReport } from "./validate";
 import { BUNDLE_LIMITS } from "./schema";
 
-export interface ExecuteErrorEntry {
+interface ExecuteErrorEntry {
   index: number;
   sourcePath: string;
   error: string;

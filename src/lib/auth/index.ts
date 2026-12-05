@@ -32,7 +32,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 
 export type Role = "admin" | "teacher";
 
-export function hasRole(user: User, role: Role): boolean {
+function hasRole(user: User, role: Role): boolean {
   return role === "admin" ? user.isAdmin : user.isTeacher;
 }
 

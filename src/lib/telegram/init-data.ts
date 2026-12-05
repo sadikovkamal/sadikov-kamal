@@ -6,7 +6,7 @@
  * https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
  */
 
-export interface TelegramUser {
+interface TelegramUser {
   id: number;
   first_name: string;
   last_name?: string;
@@ -16,7 +16,7 @@ export interface TelegramUser {
   allows_write_to_pm?: boolean;
 }
 
-export type InitDataFailure =
+type InitDataFailure =
   | "missing_token"
   | "duplicate_key"
   | "missing_hash"

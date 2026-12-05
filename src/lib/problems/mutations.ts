@@ -199,7 +199,7 @@ async function solutionImageKeys(
   return rows.map((r) => r.storageKey);
 }
 
-export interface ProblemImageInput {
+interface ProblemImageInput {
   storageKey: string;
   originalFilename: string;
   sizeBytes: number;

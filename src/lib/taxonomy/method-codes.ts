@@ -14,28 +14,12 @@
  */
 
 import type { Method } from "@/db/schema";
+import { makeCodeFamily } from "@/lib/codes";
 
-export const METHOD_CODE_PREFIX = "M";
-export const METHOD_CODE_PAD = 6;
-export const METHOD_CODE_REGEX = /^M\d{6,}$/;
+const methodCodes = makeCodeFamily({ prefix: "M", pad: 6 });
 
-export function formatMethodCode(seq: number): string {
-  return `${METHOD_CODE_PREFIX}${String(seq).padStart(METHOD_CODE_PAD, "0")}`;
-}
-
-export function parseMethodCodeSeq(code: string): number {
-  if (!METHOD_CODE_REGEX.test(code)) return Number.NaN;
-  return Number.parseInt(code.slice(METHOD_CODE_PREFIX.length), 10);
-}
-
-export function nextMethodCode(existingCodes: string[]): string {
-  let max = 0;
-  for (const code of existingCodes) {
-    const n = parseMethodCodeSeq(code);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return formatMethodCode(max + 1);
-}
+/** Next `M######` code after the highest in `existingCodes`. */
+export const nextMethodCode = methodCodes.next;
 
 // --- Hierarchy path -------------------------------------------------------
 

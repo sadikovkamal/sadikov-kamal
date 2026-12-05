@@ -22,6 +22,12 @@ const STATUS: Record<string, string> = {
   returned: "qaytarilgan",
 };
 
+const FIELD: Record<string, string> = {
+  fullName: "ism",
+  email: "email",
+  telegramId: "Telegram ID",
+};
+
 function describe(r: AuditRow): string {
   const d = r.details;
   const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "—" : String(v));
@@ -30,7 +36,18 @@ function describe(r: AuditRow): string {
       return `${str(d.fullName)} (${str(d.email)})`;
     case "teacher.block":
     case "teacher.unblock":
+    case "teacher.reset_password":
+    case "view_as.start":
       return str(d.fullName);
+    case "teacher.update": {
+      const changes = (d.changes ?? {}) as Record<string, { old?: unknown; new?: unknown }>;
+      const parts = Object.entries(changes).map(
+        ([field, c]) => `${FIELD[field] ?? field}: ${str(c?.old)} → ${str(c?.new)}`
+      );
+      return `${str(d.fullName)} — ${parts.join("; ")}`;
+    }
+    case "test.regrade":
+      return `${str(d.submissions)} ta javob qayta baholandi`;
     case "course.archive":
     case "course.status":
       return `${str(d.title)}: ${STATUS[str(d.from)] ?? str(d.from)} → ${STATUS[str(d.to)] ?? str(d.to)}`;

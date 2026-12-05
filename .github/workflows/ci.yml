@@ -31,6 +31,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Typecheck scripts
+        run: npx tsc -p tsconfig.scripts.json --noEmit
+
       - name: Build (OpenNext / Cloudflare Workers)
         # Builds exactly what deploys. No DB or real secrets needed: nothing
         # connects at build time. R2_PUBLIC_URL feeds next/image + CSP.

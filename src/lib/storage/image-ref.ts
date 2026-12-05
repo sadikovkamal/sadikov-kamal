@@ -17,7 +17,7 @@
  */
 
 /** Scheme marking a body image ref as an R2 storage key. */
-export const IMAGE_REF_SCHEME = "r2:";
+const IMAGE_REF_SCHEME = "r2:";
 
 /** Build the portable body ref for a storage key: `problems/x.png` → `r2:problems/x.png`. */
 export function toImageRef(storageKey: string): string {

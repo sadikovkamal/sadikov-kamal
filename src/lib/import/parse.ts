@@ -336,7 +336,7 @@ export function splitSections(content: string): { body: string; solutions: strin
  * for validation (every ref must be present in the bundle and per
  * problem there's at most one) and for rewriting at execute time.
  */
-export function extractImageRefs(content: string): string[] {
+function extractImageRefs(content: string): string[] {
   const refs: string[] = [];
   const regex = /!\[[^\]]*\]\(images\/([^)]+)\)/g;
   let m: RegExpExecArray | null;

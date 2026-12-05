@@ -3,7 +3,7 @@ import { rateLimited, requireTelegramUser } from "@/lib/telegram/request";
 import type { LimitName } from "@/lib/rate-limit";
 import { StudentStepError } from "@/lib/courses/student";
 
-export const noStore = { "Cache-Control": "no-store" };
+const noStore = { "Cache-Control": "no-store" };
 
 /**
  * Run a student Mini App handler: initData + student role first, then

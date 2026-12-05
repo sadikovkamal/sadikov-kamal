@@ -82,7 +82,7 @@ async function main() {
   const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/");
   assert(start?.chat_id === 42 && start.text.includes("Ali"), "start reply");
   assert(
-    start.reply_markup?.inline_keyboard[0][0].web_app.url === "https://example.test/tg",
+    start.reply_markup?.inline_keyboard[0]?.[0]?.web_app.url === "https://example.test/tg",
     "web_app button url"
   );
   const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test");

@@ -97,7 +97,7 @@ async function main() {
     console.log(`[5] ${present.length} rows recorded for sentinel`);
 
     // Manually backdate one row to >24h ago, then run the purge cron.
-    const oldId = present[0].id;
+    const oldId = present[0]!.id;
     await db
       .update(loginAttempts)
       .set({ attemptedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) })

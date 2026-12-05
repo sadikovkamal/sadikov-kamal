@@ -31,7 +31,7 @@ const LEVEL = {
   step: { table: "course_steps", parent: "point_id", parentLevel: "point" },
 } as const;
 
-export const CHILD_LEVEL: Record<ParentLevel, NodeLevel> = {
+const CHILD_LEVEL: Record<ParentLevel, NodeLevel> = {
   course: "chapter",
   chapter: "stage",
   stage: "point",
@@ -60,7 +60,7 @@ const NODE_FROM: Record<ParentLevel | NodeLevel, string> = {
  * Course id of `ownerId`'s node; throws when the node doesn't exist or
  * belongs to another teacher (both look the same). Every write starts here.
  */
-export async function ownedCourseOf(
+async function ownedCourseOf(
   tx: Exec,
   ownerId: string,
   level: ParentLevel | NodeLevel,
@@ -84,7 +84,7 @@ async function descendantStepIds(tx: Exec, level: NodeLevel, id: string): Promis
 }
 
 /** Steps that have student submissions — those are hidden, never deleted. */
-export async function stepsWithSubmissions(tx: Exec, stepIds: string[]): Promise<string[]> {
+async function stepsWithSubmissions(tx: Exec, stepIds: string[]): Promise<string[]> {
   if (stepIds.length === 0) return [];
   const list = sql.join(stepIds.map((id) => sql`${id}::uuid`), sql`, `);
   const rows = (await tx.execute(sql`

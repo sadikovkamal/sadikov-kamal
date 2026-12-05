@@ -7,7 +7,7 @@ import { verifyInitData, type InitDataResult } from "./init-data";
 
 type Verified = Extract<InitDataResult, { ok: true }>;
 
-export function telegramUnauthorized(): NextResponse {
+function telegramUnauthorized(): NextResponse {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 }
 

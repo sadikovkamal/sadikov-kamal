@@ -8,7 +8,7 @@ import { topics } from "@/db/schema";
 import { TOPIC_CODE_REGEX } from "./topic-codes";
 
 /** Per-row shape after raw parsing. parentCode is null for root rows. */
-export interface ParsedRow {
+interface ParsedRow {
   /** 1-based Excel row number (header is 1, first data row is 2). */
   excelRow: number;
   name: string;
@@ -22,7 +22,7 @@ export interface ParsedBundle {
 }
 
 /** Row after validation, with resolved parentId (UUID) when applicable. */
-export interface ValidatedRow {
+interface ValidatedRow {
   excelRow: number;
   name: string;
   parentCode: string | null;
@@ -44,8 +44,8 @@ export const MAX_ROWS = 500;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
 const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
-export const MAX_NAME_LEN = 100;
-export const MAX_DESCRIPTION_LEN = 1000;
+const MAX_NAME_LEN = 100;
+const MAX_DESCRIPTION_LEN = 1000;
 export const REQUIRED_HEADERS = ["name", "parent_id", "description"] as const;
 
 export async function parseTopicsXlsx(

@@ -337,25 +337,25 @@ export interface ProblemListSort {
   direction: "asc" | "desc";
 }
 
-export interface ProblemListAgeCategory {
+interface ProblemListAgeCategory {
   id: string;
   code: string;
   name: string;
 }
 
-export interface ProblemListTopic {
+interface ProblemListTopic {
   id: string;
   code: string;
   name: string;
 }
 
-export interface ProblemListMethod {
+interface ProblemListMethod {
   id: string;
   code: string;
   name: string;
 }
 
-export interface ProblemListRow {
+interface ProblemListRow {
   id: string;
   code: string;
   bodyPreview: string;

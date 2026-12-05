@@ -119,22 +119,22 @@ async function main() {
     `C: expected 7 row errors, got ${dirtyReport.errorCount}`
   );
   // Spot-check error messages.
-  const r1 = dirtyReport.rows[0];
+  const r1 = dirtyReport.rows[0]!;
   assert(r1.errors.some((e) => e.includes("bo'sh")), "C row1: empty-name msg");
-  const r2 = dirtyReport.rows[1];
+  const r2 = dirtyReport.rows[1]!;
   assert(
     r2.errors.some((e) => e.toLowerCase().includes("format")),
     "C row2: format msg"
   );
-  const r3 = dirtyReport.rows[2];
+  const r3 = dirtyReport.rows[2]!;
   assert(r3.errors.some((e) => e.includes("T999999")), "C row3: parent msg");
   assert(
-    dirtyReport.rows[3].errors.some((e) => e.includes("dublikat")) &&
-      dirtyReport.rows[4].errors.some((e) => e.includes("dublikat")),
+    dirtyReport.rows[3]!.errors.some((e) => e.includes("dublikat")) &&
+      dirtyReport.rows[4]!.errors.some((e) => e.includes("dublikat")),
     "C rows 4/5: in-file dup msg"
   );
   assert(
-    dirtyReport.rows[6].errors.some((e) => e.includes("Ta'rif")),
+    dirtyReport.rows[6]!.errors.some((e) => e.includes("Ta'rif")),
     "C row7: description-length msg"
   );
   console.log("[3] row-level errors ok");

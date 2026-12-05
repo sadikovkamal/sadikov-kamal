@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { IMAGE_MAX_BYTES } from "@/lib/storage/image-upload";
+import { AGE_CATEGORY_CODE_REGEX } from "@/lib/taxonomy/age-category-codes";
+import { SOURCE_CODE_REGEX } from "@/lib/taxonomy/source-codes";
+import { TOPIC_CODE_REGEX } from "@/lib/taxonomy/topic-codes";
 
 /**
  * Frontmatter schema for the v2 bulk-import format.
@@ -24,10 +27,6 @@ import { IMAGE_MAX_BYTES } from "@/lib/storage/image-upload";
  * gone — the `problems` table no longer carries year/answer/solution,
  * and codes are auto-assigned (P#######).
  */
-
-export const SOURCE_CODE_REGEX = /^S\d{6,}$/;
-export const AGE_CATEGORY_CODE_REGEX = /^A\d{6,}$/;
-export const TOPIC_CODE_REGEX = /^T\d{6,}$/;
 
 export const problemFrontmatterSchema = z.object({
   source: z

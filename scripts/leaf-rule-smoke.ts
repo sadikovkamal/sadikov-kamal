@@ -337,7 +337,7 @@ async function listingExpansion() {
     .where(eq(topics.id, leafATopicId));
   const filteredLeaf = await listProblems(
     OWNER,
-    { topicCodes: [leafARow.code] },
+    { topicCodes: [leafARow!.code] },
     { field: "createdAt", direction: "desc" },
     1,
     100

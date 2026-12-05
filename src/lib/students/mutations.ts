@@ -167,7 +167,7 @@ export async function markBotBlocked(telegramId: number): Promise<void> {
 // ---- invites ---------------------------------------------------------------
 
 /** start_param allows [A-Za-z0-9_-]{1,64}; 16 random bytes → 22 chars. */
-export const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /** Group invite, or a course invite when `courseId` (the owner's) is given. */
 export async function createInvite(

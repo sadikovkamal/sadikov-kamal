@@ -273,7 +273,7 @@ export async function getSubmissionForGrading(ownerId: string, submissionId: str
   };
 }
 
-export const MAX_COMMENT = 2000;
+const MAX_COMMENT = 2000;
 
 /**
  * 7.1.2 / 7.1.4: grade (score 0..max_points) or return (the student gets

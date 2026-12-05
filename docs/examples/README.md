@@ -12,6 +12,10 @@ double-check the format spec (`docs/format-spec.md`).
 
 ## Regenerating the zip
 
+Simplest: `npx tsx scripts/build-sample-zip.ts` (writes
+`docs/examples/sample-batch.zip` with forward-slash paths). The manual
+routes below do the same.
+
 ZIP entries should use forward-slash paths so the importer
 (running on Cloudflare Workers) can read them. Windows' built-in
 `Compress-Archive` writes backslashes — use Python or 7-zip instead.

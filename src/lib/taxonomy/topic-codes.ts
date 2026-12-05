@@ -13,38 +13,14 @@
  */
 
 import type { Topic } from "@/db/schema";
+import { makeCodeFamily } from "@/lib/codes";
 
-export const TOPIC_CODE_PREFIX = "T";
-export const TOPIC_CODE_PAD = 6;
-export const TOPIC_CODE_REGEX = /^T\d{6,}$/;
+const topicCodes = makeCodeFamily({ prefix: "T", pad: 6 });
 
-export function formatTopicCode(seq: number): string {
-  return `${TOPIC_CODE_PREFIX}${String(seq).padStart(TOPIC_CODE_PAD, "0")}`;
-}
+export const TOPIC_CODE_REGEX = topicCodes.regex;
 
-/**
- * Pull the numeric part out of a `T######` code. Returns NaN if the input
- * doesn't match the expected shape — callers should treat NaN as "skip".
- */
-export function parseTopicCodeSeq(code: string): number {
-  if (!TOPIC_CODE_REGEX.test(code)) return Number.NaN;
-  return Number.parseInt(code.slice(TOPIC_CODE_PREFIX.length), 10);
-}
-
-/**
- * Given the current set of topics, return the next code in sequence.
- * Reads max(seq) and adds one. The DB has a UNIQUE constraint on `code`,
- * so even if two creates race we'll get a clean constraint violation
- * rather than two topics with the same code.
- */
-export function nextTopicCode(existingCodes: string[]): string {
-  let max = 0;
-  for (const code of existingCodes) {
-    const n = parseTopicCodeSeq(code);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return formatTopicCode(max + 1);
-}
+/** Next `T######` code after the highest in `existingCodes`. */
+export const nextTopicCode = topicCodes.next;
 
 // --- Hierarchy path -------------------------------------------------------
 

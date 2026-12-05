@@ -14,25 +14,12 @@
  * read, search for, and reference in conversation.
  */
 
-export const PROBLEM_CODE_PREFIX = "P";
-export const PROBLEM_CODE_PAD = 7;
-export const PROBLEM_CODE_REGEX = /^P\d{7,}$/;
+import { makeCodeFamily } from "@/lib/codes";
 
-export function formatProblemCode(seq: number): string {
-  return `${PROBLEM_CODE_PREFIX}${String(seq).padStart(
-    PROBLEM_CODE_PAD,
-    "0"
-  )}`;
-}
+const problemCodes = makeCodeFamily({ prefix: "P", pad: 7 });
 
-/**
- * Pull the numeric tail out of a `P#######` code. Returns NaN when the
- * input doesn't match — callers should treat NaN as "skip".
- */
-export function parseProblemCodeSeq(code: string): number {
-  if (!PROBLEM_CODE_REGEX.test(code)) return Number.NaN;
-  return Number.parseInt(code.slice(PROBLEM_CODE_PREFIX.length), 10);
-}
+export const PROBLEM_CODE_REGEX = problemCodes.regex;
+export const formatProblemCode = problemCodes.format;
 
 // `nextProblemCode` was removed: each call site reads
 // `select max(code)` itself (single round-trip) and feeds the parsed
