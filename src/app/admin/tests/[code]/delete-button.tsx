@@ -1,5 +1,6 @@
 "use client";
 
+import { actionErrorMessage } from "@/components/action-error";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,10 +20,15 @@ export function DeleteTestButton({ code }: { code: string }) {
   const [isPending, startTransition] = useTransition();
 
   function onDelete() {
+    setError(null);
     startTransition(async () => {
       // Redirects to the list on success.
-      const res = await deleteTestAction(code);
-      if (res?.error) setError(res.error);
+      try {
+        const res = await deleteTestAction(code);
+        if (res?.error) setError(res.error);
+      } catch (e) {
+        setError(actionErrorMessage(e));
+      }
     });
   }
 
@@ -36,7 +42,7 @@ export function DeleteTestButton({ code }: { code: string }) {
             {"Bu amal qaytarib bo'lmaydi. Savol, variantlar va javoblar o'chiriladi."}
           </DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
             Bekor qilish

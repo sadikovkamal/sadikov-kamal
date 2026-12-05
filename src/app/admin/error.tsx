@@ -13,10 +13,10 @@ import { isReadOnlyError, READ_ONLY_MESSAGE } from "@/lib/auth/read-only";
  */
 export default function AdminError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[admin] route boundary caught:", error);
@@ -38,7 +38,7 @@ export default function AdminError({
           ref: {error.digest}
         </p>
       )}
-      <Button onClick={() => reset()}>Qayta urinish</Button>
+      <Button onClick={() => retry()}>Qayta urinish</Button>
     </div>
   );
 }

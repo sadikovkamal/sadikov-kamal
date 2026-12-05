@@ -31,7 +31,7 @@ const ProblemBodyEditor = dynamic(
     ssr: false,
     loading: () => (
       <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
-        Loading editor…
+        Muharrir yuklanmoqda…
       </div>
     ),
   }
@@ -102,7 +102,7 @@ export function SolutionCardActions({
 
   return (
     <div className="flex items-center gap-1 shrink-0">
-      {error && <span className="text-xs text-destructive mr-1">{error}</span>}
+      {error && <span role="alert" className="text-xs text-destructive mr-1">{error}</span>}
       <Button
         variant="ghost"
         size="icon-sm"
@@ -158,7 +158,7 @@ export function SolutionCardActions({
               {"Bu amal qaytarib bo'lmaydi. Yechim matni va uning rasmlari o'chiriladi."}
             </DialogDescription>
           </DialogHeader>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button
               variant="outline"
@@ -239,7 +239,7 @@ function SolutionEditorDialog({
         />
         <DialogFooter className="items-center">
           {error && (
-            <p className="text-sm text-destructive mr-auto">{error}</p>
+            <p role="alert" className="text-sm text-destructive mr-auto">{error}</p>
           )}
           <Button variant="ghost" onClick={onClose} disabled={isPending}>
             Bekor qilish

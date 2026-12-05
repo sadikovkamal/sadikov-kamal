@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { toast } from "@/components/toast";
+import { actionErrorMessage } from "@/components/action-error";
 import { NestedParentPicker } from "@/components/nested-parent-picker";
 import {
   createMethodAction,
@@ -45,6 +48,7 @@ export function MethodEditDialog({
   const [description, setDescription] = useState(method?.description ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   // Block cycles: when editing, hide the method itself and every descendant
   // from the parent picker (same rule as topics).
@@ -81,6 +85,7 @@ export function MethodEditDialog({
   );
 
   function onSave() {
+    if (isPending || name.trim().length === 0) return;
     setError(null);
     const payload = {
       name: name.trim(),
@@ -88,14 +93,19 @@ export function MethodEditDialog({
       description: description.trim() || null,
     };
     startTransition(async () => {
-      const res =
-        mode === "create"
-          ? await createMethodAction(payload)
-          : await updateMethodAction(method!.id, payload);
-      if ("error" in res) {
-        setError(res.error);
-      } else {
-        onClose();
+      try {
+        const res =
+          mode === "create"
+            ? await createMethodAction(payload)
+            : await updateMethodAction(method!.id, payload);
+        if ("error" in res) {
+          setError(res.error);
+        } else {
+          toast("Metod saqlandi");
+          onClose();
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
       }
     });
   }
@@ -104,11 +114,16 @@ export function MethodEditDialog({
     if (!method) return;
     setError(null);
     startTransition(async () => {
-      const res = await deleteMethodAction(method.id);
-      if ("error" in res) {
-        setError(res.error);
-      } else {
-        onClose();
+      try {
+        const res = await deleteMethodAction(method.id);
+        if ("error" in res) {
+          setError(res.error);
+        } else {
+          toast("Metod o'chirildi");
+          onClose();
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
       }
     });
   }
@@ -126,6 +141,13 @@ export function MethodEditDialog({
             )}
           </DialogTitle>
         </DialogHeader>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
         <div className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="method-name">Nomi</Label>
@@ -137,7 +159,7 @@ export function MethodEditDialog({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="method-parent">Parent</Label>
+            <Label htmlFor="method-parent">Ota-element</Label>
             <NestedParentPicker
               id="method-parent"
               options={parentOptions}
@@ -156,29 +178,52 @@ export function MethodEditDialog({
               rows={3}
             />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && !confirmOpen && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
         <DialogFooter>
           {mode === "edit" && (
             <Button
+              type="button"
               variant="destructive"
-              onClick={onDelete}
+              onClick={() => {
+                setError(null);
+                setConfirmOpen(true);
+              }}
               disabled={isPending}
               className="mr-auto"
             >
               O&apos;chirish
             </Button>
           )}
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isPending}
+          >
             Bekor qilish
           </Button>
           <Button
-            onClick={onSave}
+            type="submit"
             disabled={isPending || name.trim().length === 0}
           >
-            {isPending ? "Saqlanmoqda…" : "Saqlash"}
+            {isPending && !confirmOpen ? "Saqlanmoqda…" : "Saqlash"}
           </Button>
         </DialogFooter>
+        </form>
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Metod o'chirilsinmi?"
+          description={`"${method?.name ?? ""}" butunlay o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi.`}
+          pending={isPending}
+          error={error}
+          onConfirm={onDelete}
+        />
       </DialogContent>
     </Dialog>
   );

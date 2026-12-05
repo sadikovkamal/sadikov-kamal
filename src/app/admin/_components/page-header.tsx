@@ -15,7 +15,7 @@ export function PageHeader({
   return (
     <header className="flex items-start justify-between gap-4 flex-wrap">
       <div className="space-y-0.5 min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {subtitle && (
           <p className="text-sm text-muted-foreground">{subtitle}</p>
         )}

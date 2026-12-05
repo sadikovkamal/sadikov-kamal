@@ -50,6 +50,7 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --color-success: var(--success);
   --color-accent-brand: var(--accent-brand);
   --color-accent-brand-strong: var(--accent-brand-strong);
   --color-accent-brand-soft: var(--accent-brand-soft);
@@ -101,6 +102,9 @@
   --accent-brand-soft: oklch(0.96 0.02 264);
   --accent-brand-ring: oklch(0.52 0.18 264 / 0.35);
 
+  /* Positive series / success marks (charts, toasts). */
+  --success: oklch(0.7 0.15 160);
+
   /* Difficulty 1..5 — neutral ramp (light → dark = easy → hard). */
   --difficulty-1: oklch(0.87 0 0);
   --difficulty-2: oklch(0.7 0 0);
@@ -146,6 +150,7 @@
   --accent-brand-strong: oklch(0.78 0.14 264);
   --accent-brand-soft: oklch(0.28 0.06 264);
   --accent-brand-ring: oklch(0.68 0.16 264 / 0.4);
+  --success: oklch(0.75 0.14 160);
 
   --difficulty-1: oklch(0.37 0 0);
   --difficulty-2: oklch(0.5 0 0);

@@ -1,5 +1,7 @@
 "use client";
 
+import { actionErrorMessage } from "@/components/action-error";
+import { toast } from "@/components/toast";
 import { useState, useTransition } from "react";
 import { Hash, Library, Tags, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -105,11 +107,18 @@ export function BulkEditDialog({
     if (methodIds.length > 0) payload.methodIds = methodIds;
 
     startTransition(async () => {
-      const res = await bulkUpdateProblemsAction(payload);
+      let res;
+      try {
+        res = await bulkUpdateProblemsAction(payload);
+      } catch (e) {
+        setError(actionErrorMessage(e));
+        return;
+      }
       if (res && "error" in res) {
         setError(res.error);
         return;
       }
+      toast(`${problemIds.length} ta masala yangilandi`);
       reset();
       onOpenChange(false);
       // The bulk-edit targets still exist; we just clear the ticks so
@@ -201,7 +210,7 @@ export function BulkEditDialog({
         </div>
 
         {error && (
-          <p className="text-xs text-destructive leading-relaxed">{error}</p>
+          <p role="alert" className="text-xs text-destructive leading-relaxed">{error}</p>
         )}
 
         <DialogFooter>

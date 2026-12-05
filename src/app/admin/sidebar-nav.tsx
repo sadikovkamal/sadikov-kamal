@@ -126,7 +126,7 @@ export function SidebarNav({
       {sections.map((section, i) => (
         <div key={i} className="space-y-0.5">
           {section.label && !collapsed && (
-            <p className="px-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-medium">
+            <p className="px-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
               {section.label}
             </p>
           )}
@@ -148,7 +148,7 @@ export function SidebarNav({
                   "flex items-center rounded-md text-[13px] transition-colors",
                   collapsed
                     ? "size-9 justify-center mx-auto"
-                    : "gap-2.5 px-3 h-8",
+                    : "gap-2.5 px-3 h-10 md:h-8",
                   active
                     ? "bg-[var(--accent-brand)]/10 text-[var(--accent-brand-strong)] font-medium"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"

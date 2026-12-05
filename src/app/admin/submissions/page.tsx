@@ -51,7 +51,7 @@ export default async function SubmissionsPage({
           ))}
         </select>
         {f.courseId && (
-          <select name="step" defaultValue={f.stepId ?? ""} className={select} aria-label="Step">
+          <select name="step" defaultValue={f.stepId ?? ""} className={select} aria-label="Qadam">
             <option value="">Barcha masalalar</option>
             {options.steps.map((s) => (
               <option key={s.id} value={s.id}>{s.label}</option>

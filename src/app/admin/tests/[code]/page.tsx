@@ -35,7 +35,7 @@ export default async function EditTestPage({
   return (
     <div className="space-y-6">
       <header className="space-y-2 pb-5 border-b">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11px] text-muted-foreground">
+        <nav aria-label="Yo'l" className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Link href="/admin/tests" className="hover:text-foreground transition-colors">
             Testlar
           </Link>

@@ -46,7 +46,7 @@ export function SetPasswordForm({ token }: { token: string }) {
           autoComplete="new-password"
         />
       </div>
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "Saqlanmoqda…" : "Parolni saqlash"}
       </Button>

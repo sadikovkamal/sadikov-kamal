@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatDateTime } from "@/lib/utils";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { AUDIT_ACTIONS, listAudit, parseAuditCursor, type AuditRow } from "@/lib/admin/overview";
@@ -45,12 +46,6 @@ function describe(r: AuditRow): string {
       return JSON.stringify(d);
   }
 }
-
-const fmt = new Intl.DateTimeFormat("uz-UZ", {
-  timeZone: "Asia/Tashkent",
-  dateStyle: "short",
-  timeStyle: "short",
-});
 
 /** Who changed what (roadmap 8.1.3). Read-only, newest first, keyset paging. */
 export default async function AuditPage({
@@ -123,7 +118,7 @@ export default async function AuditPage({
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="px-3 py-2 whitespace-nowrap tabular-nums text-xs text-muted-foreground">
-                    {fmt.format(r.createdAt)}
+                    {formatDateTime(r.createdAt)}
                   </td>
                   <td className="px-3 py-2">{r.actorName ?? "—"}</td>
                   <td className="px-3 py-2 whitespace-nowrap">

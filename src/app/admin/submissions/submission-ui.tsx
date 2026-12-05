@@ -12,13 +12,33 @@ import { gradeAction, setDigestAction } from "./_actions";
 /** "Yangi yechim" notifications: one per submission, or a daily digest. */
 export function DigestToggle({ on }: { on: boolean }) {
   const { error, isPending, run } = useAction();
+  // Controlled, so a failed save rolls the box back instead of leaving
+  // it showing a state the server never stored.
+  const [checked, setChecked] = useState(on);
   return (
     <label className="flex items-center gap-2 text-sm">
       <input
         type="checkbox"
-        defaultChecked={on}
+        checked={checked}
         disabled={isPending}
-        onChange={(e) => run(() => setDigestAction(e.target.checked))}
+        onChange={(e) => {
+          const next = e.target.checked;
+          setChecked(next);
+          run(
+            async () => {
+              try {
+                const res = await setDigestAction(next);
+                if ("error" in res) setChecked(!next);
+                return res;
+              } catch (err) {
+                setChecked(!next);
+                throw err;
+              }
+            },
+            null,
+            "Saqlandi"
+          );
+        }}
       />
       Yangi yechimlar haqida kuniga bitta yig&apos;ma xabar
       <ErrorText error={error} />
@@ -45,7 +65,8 @@ export function GradeForm({
   const submit = (action: "grade" | "return") =>
     run(
       () => gradeAction(submissionId, { action, score, comment }),
-      () => (nextHref ? router.push(nextHref) : router.refresh())
+      () => (nextHref ? router.push(nextHref) : router.refresh()),
+      action === "grade" ? "Baholandi" : "Qaytarildi"
     );
 
   return (

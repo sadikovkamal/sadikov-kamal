@@ -18,14 +18,14 @@ export default async function StudentCardPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-5">
       <header className="space-y-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
+        <nav aria-label="Yo'l" className="flex items-center gap-1 text-xs text-muted-foreground">
           <Link href="/admin/students" className="hover:text-foreground transition-colors">
             O&apos;quvchilar
           </Link>
           <ChevronRight className="size-3" aria-hidden />
           <span className="truncate text-foreground/80">{student.fullName}</span>
         </nav>
-        <h1 className="text-xl font-semibold tracking-tight">{student.fullName}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{student.fullName}</h1>
         <p className="text-sm text-muted-foreground">
           Telegram: <span className="font-mono">{student.telegramId}</span>
           {student.tgUsername && ` · @${student.tgUsername}`} ·{" "}

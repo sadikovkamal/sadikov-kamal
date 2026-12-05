@@ -68,7 +68,7 @@ function Header() {
   return (
     <header className="space-y-2 pb-5 border-b">
       <nav
-        aria-label="Breadcrumb"
+        aria-label="Yo'l"
         className="flex items-center gap-1 text-[11px] text-muted-foreground"
       >
         <Link
@@ -137,7 +137,7 @@ function ImportSidebar() {
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-brand-strong)] hover:underline underline-offset-4"
             >
               <Download className="size-3" aria-hidden />
-              Template
+              Namuna
             </a>
           </div>
 
@@ -178,7 +178,7 @@ function SpecRow({
 }) {
   return (
     <div className="grid grid-cols-[80px_1fr] gap-2">
-      <dt className="text-muted-foreground/70 uppercase tracking-wider text-[10px] pt-0.5">
+      <dt className="text-muted-foreground uppercase tracking-wider text-[10px] pt-0.5">
         {label}
       </dt>
       <dd className="text-muted-foreground leading-relaxed">{children}</dd>

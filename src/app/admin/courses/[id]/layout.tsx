@@ -20,7 +20,7 @@ export default async function CourseLayout({
   return (
     <div className="space-y-5">
       <header className="space-y-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
+        <nav aria-label="Yo'l" className="flex items-center gap-1 text-xs text-muted-foreground">
           <Link href="/admin/courses" className="hover:text-foreground transition-colors">
             Kurslar
           </Link>
@@ -29,7 +29,7 @@ export default async function CourseLayout({
         </nav>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight truncate">{course.title}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight truncate">{course.title}</h1>
             <StatusBadge status={course.status} />
           </div>
           {!readOnly && <StatusActions courseId={course.id} status={course.status} />}

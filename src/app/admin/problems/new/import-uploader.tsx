@@ -176,6 +176,8 @@ export function ImportUploader() {
         ref={inputRef}
         id="zip"
         type="file"
+        aria-label="ZIP arxiv"
+        tabIndex={-1}
         accept=".zip,application/zip"
         className="sr-only"
         disabled={isPreviewing || isImporting}
@@ -241,7 +243,7 @@ export function ImportUploader() {
       </Button>
 
       {error && (
-        <p className="text-xs text-destructive leading-relaxed">{error}</p>
+        <p role="alert" className="text-xs text-destructive leading-relaxed">{error}</p>
       )}
 
       {/* Validation result modal */}

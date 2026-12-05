@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -26,6 +26,8 @@ import {
   type BankItem,
 } from "../_actions";
 import { ErrorText, useAction } from "../course-ui";
+import { useConfirm } from "@/components/confirm-dialog";
+import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 
 // Same lazy, client-only load as the problem form (MathLive/TipTap).
 const ProblemBodyEditor = dynamic(
@@ -54,6 +56,7 @@ export function TextStepForm({
   const [value, setValue] = useState(bodyMd);
   const [saved, setSaved] = useState(bodyMd);
   const { error, isPending, run } = useAction();
+  useUnsavedGuard(value !== saved);
   return (
     <div className="space-y-2">
       <ProblemBodyEditor
@@ -65,7 +68,7 @@ export function TextStepForm({
       <div className="flex items-center gap-3">
         <Button
           disabled={isPending || value === saved}
-          onClick={() => run(() => updateStepAction({ stepId, bodyMd: value }), () => setSaved(value))}
+          onClick={() => run(() => updateStepAction({ stepId, bodyMd: value }), () => setSaved(value), "Saqlandi")}
         >
           {isPending ? "Saqlanmoqda…" : "Saqlash"}
         </Button>
@@ -94,7 +97,7 @@ export function GradedStepForm({
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => updateStepAction({ stepId, maxPoints: points, dueAt: due }));
+        run(() => updateStepAction({ stepId, maxPoints: points, dueAt: due }), null, "Saqlandi");
       }}
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -131,7 +134,7 @@ export function VideoStepForm({ stepId, videoUrl }: { stepId: string; videoUrl: 
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => updateStepAction({ stepId, videoUrl: url }));
+        run(() => updateStepAction({ stepId, videoUrl: url }), null, "Saqlandi");
       }}
     >
       <Label htmlFor="step-video">YouTube havolasi</Label>
@@ -157,6 +160,7 @@ export function StepFooter({
   pointHref: string;
 }) {
   const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   return (
     <div className="space-y-1 border-t pt-3">
@@ -173,14 +177,23 @@ export function StepFooter({
           variant="ghost"
           size="sm"
           disabled={isPending}
-          onClick={() => {
-            if (!confirm("Step o'chirilsinmi? Topshiriqlari bo'lsa, u faqat yashiriladi.")) return;
-            run(() => deleteNodeAction({ level: "step", id: stepId }), () => router.push(pointHref));
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Qadam o'chirilsinmi?",
+              description: "Topshiriqlari bo'lsa, u faqat yashiriladi.",
+            });
+            if (!ok) return;
+            run(
+              () => deleteNodeAction({ level: "step", id: stepId }),
+              () => router.push(pointHref),
+              "O'chirildi"
+            );
           }}
         >
-          O&apos;chirish
+          {isPending ? "Bajarilmoqda…" : "O'chirish"}
         </Button>
       </div>
+      {confirmDialog}
       <ErrorText error={error} />
     </div>
   );
@@ -195,7 +208,7 @@ export function PointDueForm({ pointId }: { pointId: string }) {
       className="space-y-1"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => setPointDueDateAction({ pointId, dueAt: due }));
+        run(() => setPointDueDateAction({ pointId, dueAt: due }), null, "Muddat qo'llandi");
       }}
     >
       <Label htmlFor="point-due">Barcha masala va test steplariga muddat (bo&apos;sh = muddatsiz)</Label>
@@ -290,13 +303,24 @@ export function BankPickerButton({
   const [searching, setSearching] = useState(false);
   const { error, isPending, run } = useAction();
 
+  // A slow earlier response must not overwrite a newer search.
+  const latestSearch = useRef(0);
   async function search() {
+    const id = ++latestSearch.current;
     setSearching(true);
     setSearchError(null);
-    const res = await searchBankAction(filters);
-    setSearching(false);
-    if ("error" in res) setSearchError(res.error);
-    else setResults(res.items);
+    try {
+      const res = await searchBankAction(filters);
+      if (id !== latestSearch.current) return;
+      if ("error" in res) setSearchError(res.error);
+      else setResults(res.items);
+    } catch {
+      if (id !== latestSearch.current) return;
+      setSearchError("Qidirib bo'lmadi. Qayta urinib ko'ring.");
+      setResults((prev) => prev ?? []);
+    } finally {
+      if (id === latestSearch.current) setSearching(false);
+    }
   }
   const key = (i: BankItem) => `${i.kind}:${i.id}`;
   const isPicked = (i: BankItem) => picked.some((p) => key(p) === key(i));
@@ -432,7 +456,8 @@ export function BankPickerButton({
                             : { kind: "test", testQuestionId: p.id }
                         ),
                       }),
-                    close
+                    close,
+                    "Qo'shildi"
                   )
                 }
               >

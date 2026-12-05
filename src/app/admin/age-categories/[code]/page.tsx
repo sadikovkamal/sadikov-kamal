@@ -107,7 +107,7 @@ export default async function AgeCategoryTopicsPage({
           }
         />
         <nav
-          aria-label="Breadcrumb"
+          aria-label="Yo'l"
           className="flex items-center gap-1 text-xs text-muted-foreground"
         >
           <Link

@@ -203,26 +203,9 @@ function renderRows({
       <tr
         key={node.topic.id}
         className={
-          "group cursor-pointer transition-colors " +
-          "hover:bg-muted/30 focus-visible:bg-muted/40 " +
-          "focus:outline-none focus-visible:ring-2 " +
-          "focus-visible:ring-[var(--accent-brand)]"
+          "group cursor-pointer transition-colors hover:bg-muted/30"
         }
-        role="button"
-        tabIndex={0}
-        aria-label={
-          hasChildren
-            ? `${node.topic.name} — ${isCollapsed ? "ochish" : "yopish"}`
-            : `${node.topic.name} — masalalarini ko'rish`
-        }
-        aria-expanded={hasChildren ? !isCollapsed : undefined}
         onClick={activate}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            activate();
-          }
-        }}
       >
         <td className="px-3 py-2 whitespace-nowrap">
           <code className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -258,17 +241,27 @@ function renderRows({
                 background, instead of the whole row tinting on hover.
                 Stays tight around the text so siblings read as a list of
                 chips rather than a striped table. */}
-            <span
+            {/* The name is the real control (keyboard + screen reader);
+                the row's onClick only widens the mouse target. */}
+            <button
+              type="button"
+              aria-expanded={hasChildren ? !isCollapsed : undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                activate();
+              }}
               className={
-                "inline-flex items-center min-w-0 max-w-full " +
+                "inline-flex items-center min-w-0 max-w-full text-left " +
                 "rounded-md bg-muted/50 ring-1 ring-foreground/5 " +
-                "px-2 py-1 text-sm font-medium " +
+                "px-2 py-1 text-sm font-medium cursor-pointer " +
                 "group-hover:bg-muted group-hover:ring-foreground/10 " +
+                "focus:outline-none focus-visible:ring-2 " +
+                "focus-visible:ring-[var(--accent-brand)] " +
                 "transition-colors"
               }
             >
               <span className="truncate">{node.topic.name}</span>
-            </span>
+            </button>
           </div>
         </td>
         <td className="px-3 py-2 text-right tabular-nums text-xs text-muted-foreground">
@@ -289,7 +282,7 @@ function renderRows({
                 e.stopPropagation();
                 onEdit(node.topic.id);
               }}
-              className="opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+              className="md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
             >
               <Pencil data-icon="inline-start" />
               Tahrirlash
