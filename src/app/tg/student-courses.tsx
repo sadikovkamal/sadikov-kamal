@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LoadScreen, Message, useTgJson } from "./tg-load";
+import { LoadScreen, Message, StaleBanner, useTgJson } from "./tg-load";
 
 interface CourseRow {
   id: string;
@@ -17,7 +17,7 @@ export function StudentCourses({ notice }: { notice?: string }) {
   const { state, reload } = useTgJson<{ courses: CourseRow[] }>("/api/tg/student/courses");
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
   const { courses } = state.data;
-  if (courses.length === 0) {
+  if (courses.length === 0 && !state.stale) {
     return (
       <Message
         title="Kurslarim"
@@ -26,14 +26,22 @@ export function StudentCourses({ notice }: { notice?: string }) {
     );
   }
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
+    <main className="mx-auto w-full max-w-md flex-1 space-y-4 p-4">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold">Kurslarim</h1>
-        <Link href="/tg/grades" className="text-sm text-accent-brand">
+        <Link
+          href="/tg/grades"
+          className="flex min-h-11 items-center rounded-lg bg-secondary px-3 text-sm font-medium"
+        >
           Baholarim
         </Link>
       </div>
-      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      <StaleBanner state={state} reload={reload} />
+      {notice && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
       <ul className="space-y-2">
         {courses.map((c) => (
           <li key={c.id}>
@@ -47,11 +55,11 @@ export function StudentCourses({ notice }: { notice?: string }) {
                   aria-valuenow={c.percent}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label="Progress"
+                  aria-label={`${c.title}: bajarilgan qism`}
                 >
                   <span className="block h-full bg-primary" style={{ width: `${c.percent}%` }} />
                 </span>
-                {c.percent}%
+                {c.completed}/{c.total} · {c.percent}%
               </span>
             </Link>
           </li>

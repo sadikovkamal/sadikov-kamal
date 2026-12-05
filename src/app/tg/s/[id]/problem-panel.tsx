@@ -1,16 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { formatDue } from "@/lib/courses/due";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
+import { postErrorText, publicError, type PostResult } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
-import { AttemptsLine, useStudentPost, type Attempts, type SubmissionRow } from "./test-panel";
+import {
+  AttemptsLine,
+  invalidateProgress,
+  useReportDraft,
+  type Attempts,
+  type Draft,
+  type SubmissionRow,
+} from "./test-panel";
 
 const MAX_FILES = 5;
-const MAX_SIDE = 1600;
+// Handwriting on an A4 page stays legible at 2000 px; the quality ladder
+// below still lands under the cap (the server accepts up to 2 MB).
+const MAX_SIDE = 2000;
 const MAX_BYTES = 1.5 * 1024 * 1024;
+const UPLOAD_TIMEOUT_MS = 90_000;
 
-/** Downscale to a long side ≤ 1600 px and re-encode as JPEG ≤ 1.5 MB. */
+/** Downscale to a long side ≤ MAX_SIDE and re-encode as JPEG ≤ 1.5 MB. */
 async function compress(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
@@ -27,32 +40,96 @@ async function compress(file: File): Promise<Blob> {
       blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
       if (blob && blob.size <= MAX_BYTES) break;
     }
-    if (!blob) throw new Error("encode failed");
+    // Free the pixel buffer now: five phone photos would otherwise pile up.
+    canvas.width = canvas.height = 0;
+    if (!blob || blob.size > MAX_BYTES) throw new Error("encode failed");
     return blob;
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
+/**
+ * multipart POST with upload progress (fetch can't report it) and a
+ * timeout. Never rejects: failures come back as user-facing text.
+ */
+function upload(
+  url: string,
+  form: FormData,
+  initData: string,
+  onProgress: (percent: number) => void
+): Promise<PostResult> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Authorization", `tma ${initData}`);
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.min(99, Math.round((100 * e.loaded) / e.total)));
+    };
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        // not JSON: fall back to the generic text
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve({ ok: true, data: body });
+      resolve({ ok: false, status: xhr.status, error: postErrorText(xhr.status, publicError(body)) });
+    };
+    xhr.ontimeout = () =>
+      resolve({ ok: false, error: "Yuklash juda uzoq davom etdi. Aloqani tekshirib, qayta urinib ko'ring." });
+    xhr.onerror = () =>
+      resolve({ ok: false, error: navigator.onLine ? "Yuborib bo'lmadi. Qayta urinib ko'ring." : "Internet aloqasi yo'q" });
+    xhr.send(form);
+  });
+}
+
 /** A private submission photo: fetched with initData, shown as a blob URL (tap to zoom/rotate). */
-export function SubmissionImage({ id, thumbClass = "size-20" }: { id: string; thumbClass?: string }) {
+export function SubmissionImage({
+  id,
+  alt = "Yuborilgan yechim",
+  thumbClass = "size-20",
+}: {
+  id: string;
+  alt?: string;
+  thumbClass?: string;
+}) {
   const { tgFetch } = useTelegram();
   const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let url: string | null = null;
     let live = true;
     tgFetch(`/api/files/submissions/${id}`)
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => {
-        if (b && live) setSrc((url = URL.createObjectURL(b)));
+        if (!live) return;
+        if (b) setSrc((url = URL.createObjectURL(b)));
+        else setFailed(true);
       })
-      .catch(() => {});
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id, tgFetch]);
-  return <ImageViewer src={src} alt="Yuborilgan yechim" thumbClass={thumbClass} />;
+  }, [id, tgFetch, attempt]);
+  if (failed && !src) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+        className={`flex shrink-0 items-center justify-center rounded-lg bg-muted p-1 text-center text-xs text-muted-foreground ${thumbClass}`}
+      >
+        Yuklanmadi. Qayta urinish
+      </button>
+    );
+  }
+  return <ImageViewer src={src} alt={alt} thumbClass={thumbClass} />;
 }
 
 const STATUS: Record<SubmissionRow["status"], string> = {
@@ -60,6 +137,15 @@ const STATUS: Record<SubmissionRow["status"], string> = {
   graded: "Baholandi",
   returned: "Qaytarildi — qayta yuboring",
 };
+
+interface Picked {
+  key: number;
+  /** Identity of the source file, to skip the same photo picked twice. */
+  sig: string;
+  status: "processing" | "ready" | "error";
+  blob?: Blob;
+  url?: string;
+}
 
 /** 6.3: send 1–5 photos of the solution; history with teacher's grade. */
 export function ProblemPanel({
@@ -69,6 +155,7 @@ export function ProblemPanel({
   submissions,
   solutions,
   onDone,
+  onDraft,
 }: {
   stepId: string;
   maxPoints: number | null;
@@ -76,101 +163,248 @@ export function ProblemPanel({
   submissions: SubmissionRow[];
   solutions: string[] | null;
   onDone: () => void;
+  onDraft: (d: Draft) => void;
 }) {
-  const post = useStudentPost();
-  const [files, setFiles] = useState<File[]>([]);
+  const { initData, haptic } = useTelegram();
+  const [picked, setPicked] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
+  const [percent, setPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   // MainButton's handler can fire twice before `busy` re-renders: guard synchronously.
   const inFlight = useRef(false);
+  const nextKey = useRef(0);
+  // Every preview URL made here, so unmount can release what's left.
+  const urls = useRef(new Set<string>());
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    const all = urls.current;
+    return () => {
+      live.current = false;
+      all.forEach((u) => URL.revokeObjectURL(u));
+      all.clear();
+    };
+  }, []);
+  const release = useCallback((items: Picked[]) => {
+    for (const p of items) {
+      if (!p.url) continue;
+      URL.revokeObjectURL(p.url);
+      urls.current.delete(p.url);
+    }
+  }, []);
+
+  const processing = picked.some((p) => p.status === "processing");
+  const ready = picked.filter((p) => p.status === "ready");
+  useReportDraft(busy ? "busy" : picked.length > 0 ? "dirty" : "none", onDraft);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(e.target.files ?? []);
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    setError(picked.length + files.length > MAX_FILES ? `Ko'pi bilan ${MAX_FILES} ta rasm` : null);
-    setFiles((xs) => [...xs, ...picked].slice(0, MAX_FILES));
+    if (files.length === 0) return;
+    setSent(false);
+    const have = new Set(picked.map((p) => p.sig));
+    const fresh: { item: Picked; file: File }[] = [];
+    let skipped = 0;
+    for (const file of files) {
+      const sig = `${file.name}:${file.size}:${file.lastModified}`;
+      if (have.has(sig)) {
+        skipped++;
+        continue;
+      }
+      if (picked.length + fresh.length >= MAX_FILES) break;
+      have.add(sig);
+      fresh.push({ item: { key: nextKey.current++, sig, status: "processing" }, file });
+    }
+    const overflow = picked.length + files.length - skipped > MAX_FILES;
+    setError(
+      overflow
+        ? `Ko'pi bilan ${MAX_FILES} ta rasm yuborish mumkin.`
+        : skipped > 0
+          ? "Bu rasm allaqachon tanlangan."
+          : null
+    );
+    if (fresh.length === 0) return;
+    setPicked((xs) => [...xs, ...fresh.map((f) => f.item)]);
+    // Compress right away, one at a time (memory): a bad file is marked
+    // here, on its own tile, instead of failing the whole batch at send.
+    void (async () => {
+      for (const { item, file } of fresh) {
+        let done: Partial<Picked>;
+        try {
+          const blob = await compress(file);
+          const url = URL.createObjectURL(blob);
+          if (!live.current) return URL.revokeObjectURL(url);
+          urls.current.add(url);
+          done = { status: "ready", blob, url };
+        } catch {
+          done = { status: "error" };
+        }
+        if (!live.current) return;
+        setPicked((xs) => {
+          if (xs.some((p) => p.key === item.key)) return xs.map((p) => (p.key === item.key ? { ...p, ...done } : p));
+          // Removed while it was being prepared.
+          if (done.url) {
+            URL.revokeObjectURL(done.url);
+            urls.current.delete(done.url);
+          }
+          return xs;
+        });
+      }
+    })();
+  }
+
+  function remove(key: number) {
+    release(picked.filter((p) => p.key === key));
+    setPicked((xs) => xs.filter((p) => p.key !== key));
+    setError(null);
   }
 
   async function onSend() {
-    if (inFlight.current || files.length === 0) return;
+    if (inFlight.current || ready.length === 0 || processing) return;
     inFlight.current = true;
     setBusy(true);
+    setPercent(0);
     setError(null);
-    try {
-      const form = new FormData();
-      for (const f of files) form.append("images", await compress(f), "photo.jpg");
-      const err = await post(`/api/tg/student/steps/${stepId}/submit`, form);
-      if (err) setError(err);
-      else {
-        setFiles([]);
-        onDone();
-      }
-    } catch {
-      setError("Rasmni o'qib bo'lmadi. Boshqa rasm tanlang.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
+    const form = new FormData();
+    for (const p of ready) form.append("images", p.blob!, "photo.jpg");
+    const res = await upload(`/api/tg/student/steps/${stepId}/submit`, form, initData, setPercent);
+    inFlight.current = false;
+    if (!live.current) return;
+    setBusy(false);
+    if (res.ok) {
+      haptic("success");
+      release(picked);
+      setPicked([]);
+      setSent(true);
+      invalidateProgress();
+      return onDone();
     }
+    haptic("error");
+    setError(res.error);
+    // 409: the attempt state moved on (deadline passed, or an earlier try
+    // did arrive although its response was lost) — show what the server has.
+    if (res.status === 409) onDone();
   }
 
-  const pick = "flex-1 cursor-pointer rounded-lg bg-secondary px-3 py-3 text-center text-sm";
+  const pick =
+    "flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-secondary px-3 py-3 text-center text-sm font-medium focus-within:ring-2 focus-within:ring-primary aria-disabled:opacity-40";
+  const full = picked.length >= MAX_FILES;
   return (
     <section className="space-y-3 rounded-xl bg-card p-3">
       {submissions.map((s) => (
-        <div key={s.id} className="space-y-2 border-b pb-3 text-sm last:border-b-0">
+        <div key={s.id} className="space-y-2 border-b border-border pb-3 text-sm last:border-b-0">
           <p className="font-medium">
             {s.attemptNo}-urinish · {STATUS[s.status]}
             {s.status === "graded" && ` · ${s.score ?? 0}${maxPoints !== null ? ` / ${maxPoints}` : ""} ball`}
           </p>
+          {s.createdAt && <p className="text-xs text-muted-foreground">Yuborilgan: {formatDue(s.createdAt)}</p>}
           {s.comment && <p className="text-muted-foreground">O&apos;qituvchi: {s.comment}</p>}
           <div className="flex flex-wrap gap-2">
-            {s.images?.map((i) => <SubmissionImage key={i.id} id={i.id} />)}
+            {s.images?.map((img, i) => (
+              <SubmissionImage
+                key={img.id}
+                id={img.id}
+                alt={`${s.attemptNo}-urinish, rasm ${i + 1}/${s.images!.length}`}
+              />
+            ))}
           </div>
         </div>
       ))}
 
+      {sent && (
+        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm">
+          Yechim yuborildi. O&apos;qituvchi tekshirgach, bahosi shu yerda ko&apos;rinadi.
+        </p>
+      )}
       <AttemptsLine attempts={attempts} />
       {attempts.canSubmit && (
         <div className="space-y-2">
           <div className="flex gap-2">
-            <label className={pick}>
+            <label className={pick} aria-disabled={busy || full}>
               Kamera
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPick} disabled={busy} />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={onPick}
+                disabled={busy || full}
+              />
             </label>
-            <label className={pick}>
+            <label className={pick} aria-disabled={busy || full}>
               Galereya
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
+              <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy || full} />
             </label>
           </div>
-          {files.length > 0 && (
-            <ul className="space-y-1 text-sm">
-              {files.map((f, i) => (
-                <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{f.name || `Rasm ${i + 1}`}</span>
-                  <button
-                    type="button"
-                    onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}
-                    className="text-destructive"
-                    disabled={busy}
-                  >
-                    Olib tashlash
-                  </button>
+          {picked.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Tanlangan rasmlar">
+              {picked.map((p, i) => (
+                <li key={p.key} className="relative">
+                  {p.status === "ready" ? (
+                    <ImageViewer src={p.url!} alt={`Tanlangan rasm ${i + 1}/${picked.length}`} thumbClass="size-20" />
+                  ) : p.status === "processing" ? (
+                    <span
+                      className="block size-20 animate-pulse rounded-lg bg-muted"
+                      role="status"
+                      aria-label={`Rasm ${i + 1} tayyorlanmoqda`}
+                    />
+                  ) : (
+                    <span
+                      role="alert"
+                      className="flex size-20 items-center justify-center rounded-lg bg-destructive/10 p-1 text-center text-xs text-destructive"
+                    >
+                      O&apos;qib bo&apos;lmadi
+                    </span>
+                  )}
+                  {!busy && (
+                    <button
+                      type="button"
+                      onClick={() => remove(p.key)}
+                      aria-label={`Rasm ${i + 1} ni olib tashlash`}
+                      // The visible chip is small; the padding makes the touch target 44 px.
+                      className="absolute -right-3 -top-3 p-2"
+                    >
+                      <span className="flex size-7 items-center justify-center rounded-full bg-foreground text-background">
+                        <X className="size-4" aria-hidden />
+                      </span>
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {picked.some((p) => p.status === "error") && (
+            <p className="text-sm text-destructive">
+              Belgilangan rasmni o&apos;qib bo&apos;lmadi — uni olib tashlab, boshqasini tanlang (JPEG yoki PNG).
+            </p>
+          )}
+          {busy && (
+            <div role="status" className="space-y-1 text-sm text-muted-foreground">
+              <p>
+                Yuborilmoqda: {ready.length} ta rasm · {percent}%
+              </p>
+              <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+                <span className="block h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+              </span>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <PrimaryAction
-            label={`Yechimni yuborish (${files.length}/${MAX_FILES})`}
+            label={processing ? "Rasmlar tayyorlanmoqda…" : `Yechimni yuborish (${ready.length}/${MAX_FILES})`}
             onClick={() => void onSend()}
-            disabled={files.length === 0}
+            disabled={ready.length === 0 || processing}
             busy={busy}
           />
         </div>
       )}
 
       {solutions && solutions.length > 0 && (
-        <div className="space-y-2 border-t pt-3">
+        <div className="space-y-2 border-t border-border pt-3">
           <p className="text-sm font-medium">Yechim</p>
           {solutions.map((s, i) => (
             <TgMarkdown key={i} source={s} className="text-sm" />
