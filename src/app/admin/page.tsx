@@ -193,7 +193,6 @@ export default async function AdminDashboard() {
               >
                 <Plus data-icon="inline-start" />
                 Yangi masala
-                <span className="kbd ml-1 hidden sm:inline-flex">C</span>
               </Button>
             )}
           </>
