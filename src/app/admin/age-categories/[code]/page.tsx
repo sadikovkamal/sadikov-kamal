@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight, GraduationCap } from "lucide-react";
+import { ChevronRight, GraduationCap } from "lucide-react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources } from "@/db/schema";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { listTopicsForAgeCategory } from "@/lib/taxonomy/queries";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/grafit";
 import { AgeCategorySourceFilter } from "./age-category-source-filter";
 import { AgeCategoryTopicsTree } from "./age-category-topics-tree";
 
@@ -92,87 +92,87 @@ export default async function AgeCategoryTopicsPage({
   );
 
   return (
-    <div className="space-y-5 max-w-5xl">
-      {/* Back + breadcrumb */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={
-            <Link href="/admin/age-categories">
-              <ArrowLeft data-icon="inline-start" />
-              Orqaga
-            </Link>
-          }
-        />
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <Link
-            href="/admin/age-categories"
-            className="hover:text-foreground transition-colors"
-          >
-            Yosh toifalari
-          </Link>
-          <span className="flex items-center gap-1">
-            <ChevronRight className="size-3" aria-hidden />
-            <span className="text-foreground/80 font-medium">
-              {category.name}
-            </span>
-          </span>
-        </nav>
-      </div>
+    <div className="flex max-w-6xl flex-col gap-5 sm:gap-6">
+      <nav aria-label="Yo'l" className="rise flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
+        <Link href="/admin/age-categories" className="text-ink2 hover:text-ink">
+          Yosh toifalari
+        </Link>
+        <span className="flex min-w-0 items-center gap-1">
+          <ChevronRight className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          <span className="truncate text-ink">{category.name}</span>
+        </span>
+      </nav>
 
-      {/* Header — graduation icon + name + code, source filter on the
-          right. The filter narrows the tree below to topics that
-          appear under (this age category × selected sources). */}
-      <header className="flex items-start gap-4 pb-4 border-b">
+      {/* Header card — same structure as the per-source page. */}
+      <section className="card rise d1 relative flex flex-wrap items-center gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
         <div
-          className="size-14 shrink-0 rounded-lg flex items-center justify-center bg-[var(--accent-brand)]/8 text-[var(--accent-brand-strong)] ring-1 ring-[var(--accent-brand)]/15"
+          className="gridpaper pointer-events-none absolute inset-0 opacity-35 [mask-image:linear-gradient(90deg,transparent_40%,black)]"
+          aria-hidden
+        />
+        <span
+          className="relative flex size-14 shrink-0 items-center justify-center rounded-[14px] bg-acc-soft text-acc-ink"
           aria-hidden
         >
           <GraduationCap className="size-7" strokeWidth={1.75} />
+        </span>
+        <div className="relative flex min-w-[min(240px,100%)] flex-1 flex-col gap-1">
+          <p className="cap">
+            Yosh toifasi · <span className="mono">{category.code}</span>
+          </p>
+          <h1 className="disp text-[24px] leading-[1.15] break-words text-ink sm:text-[28px]">
+            {category.name}
+          </h1>
+          {category.description && (
+            <p className="line-clamp-2 text-[13.5px] text-ink2">{category.description}</p>
+          )}
         </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-semibold tracking-tight truncate">
-              {category.name}
-            </h1>
-            <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-              {category.code}
-            </code>
+        <dl className="relative flex overflow-hidden rounded-[10px] border border-line bg-s1">
+          <div className="flex flex-col-reverse px-4 py-2.5 sm:px-[18px]">
+            <dt className="text-[12px] text-ink3">mavzu</dt>
+            <dd className="disp tnum text-[22px] leading-tight text-ink sm:text-[24px]">
+              {topicsForCategory.length}
+            </dd>
           </div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {topicsForCategory.length} ta mavzu
-          </p>
-        </div>
-        <div className="shrink-0 self-center">
-          <AgeCategorySourceFilter
-            sourcesAvailable={allSources}
-            selectedSourceCodes={selectedSourceCodes}
-          />
-        </div>
-      </header>
+        </dl>
+      </section>
 
-      {/* Topics tree */}
-      {topicsForCategory.length === 0 ? (
-        <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
-          <p className="text-sm font-medium">
-            Bu yosh toifasida hali masalalar yo&apos;q
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {"Masala qo'shilgach, mavzular ro'yxati shu yerda ko'rinadi."}
-          </p>
-        </div>
-      ) : (
-        <AgeCategoryTopicsTree
-          topics={topicsForCategory}
-          ageCategoryCode={category.code}
+      <div className="rise d2 flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-[13px] text-ink3">Manba bo&apos;yicha:</span>
+        <AgeCategorySourceFilter
+          sourcesAvailable={allSources}
           selectedSourceCodes={selectedSourceCodes}
         />
-      )}
+      </div>
+
+      <div className="rise d3">
+        {topicsForCategory.length === 0 ? (
+          <section className="card">
+            <EmptyState
+              glyph="∅"
+              title={
+                selectedSourceCodes.length > 0
+                  ? "Tanlangan manbalarda masala yo'q"
+                  : "Bu yosh toifasida hali masalalar yo'q"
+              }
+              actions={
+                selectedSourceCodes.length > 0 ? (
+                  <Link href={`/admin/age-categories/${category.code}`} className="btn sm">
+                    Filtrni tozalash
+                  </Link>
+                ) : undefined
+              }
+            >
+              Masala qo&apos;shilgach, mavzular taqsimoti shu yerda ko&apos;rinadi.
+            </EmptyState>
+          </section>
+        ) : (
+          <AgeCategoryTopicsTree
+            topics={topicsForCategory}
+            ageCategoryCode={category.code}
+            selectedSourceCodes={selectedSourceCodes}
+          />
+        )}
+      </div>
     </div>
   );
 }

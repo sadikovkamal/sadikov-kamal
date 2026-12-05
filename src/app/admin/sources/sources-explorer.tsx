@@ -4,43 +4,36 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft,
-  ChevronRight,
-  Info,
-  Library,
-  Pencil,
-  Plus,
-  X,
-  ZoomIn,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, Info, Pencil, Plus, X, ZoomIn } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/grafit";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PageHeader } from "../_components/page-header";
 import { SourceEditDialog, type SourceShape } from "./source-edit-dialog";
 import { SourceLogo } from "./source-logo";
 import type { SourceWithCount } from "@/lib/taxonomy/queries";
 
 /**
- * Card-grid explorer for the sources taxonomy. One folder at a time:
+ * Card-grid explorer for the sources taxonomy (board 41 · Manbalar). One
+ * folder at a time:
  *
  *   /admin/sources                → root sources
  *   /admin/sources?parent=<code>  → children of that parent (S######)
  *
- * Each card has three affordances:
- *   - Whole-card click: navigate into a parent, or open the info
- *     dialog for a leaf.
- *   - Info button: open the metadata + description dialog without
- *     navigating.
+ * Each card has these affordances:
+ *   - Whole-card click: navigate into a parent, or open the per-source
+ *     topics page for a leaf.
+ *   - Info button: metadata + description dialog without navigating.
  *   - Edit pencil: open the edit dialog.
- *   - Logo hover (when a real image is set): zoom-in overlay; click
- *     opens a lightbox at the source resolution.
+ *   - Logo (when a real image is set): zoom button opens a lightbox.
+ * The info/edit buttons are always visible (no hover on touch).
  */
 export function SourcesExplorer({
   sources,
@@ -111,114 +104,123 @@ export function SourcesExplorer({
     ? byId.get(infoSource.parentId) ?? null
     : null;
 
-  return (
-    <div className="space-y-4">
-      {/* Breadcrumb (only when inside a parent) */}
-      {breadcrumb.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={
-              <Link
-                href={(() => {
-                  // Walk one level up the chain, resolving the UUID
-                  // parentId back to the parent's public code so the
-                  // URL stays code-keyed.
-                  const parent = current?.parentId
-                    ? byId.get(current.parentId)
-                    : null;
-                  return parent
-                    ? `/admin/sources?parent=${parent.code}`
-                    : "/admin/sources";
-                })()}
-              >
-                <ArrowLeft data-icon="inline-start" />
-                Orqaga
-              </Link>
-            }
-          />
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1 text-xs text-muted-foreground"
-          >
-            <Link
-              href="/admin/sources"
-              className="hover:text-foreground transition-colors"
-            >
-              Manbalar
-            </Link>
-            {breadcrumb.map((node, i) => {
-              const isLast = i === breadcrumb.length - 1;
-              return (
-                <span key={node.id} className="flex items-center gap-1">
-                  <ChevronRight className="size-3" aria-hidden />
-                  {isLast ? (
-                    <span className="text-foreground/80 font-medium">
-                      {node.name}
-                    </span>
-                  ) : (
-                    <Link
-                      href={`/admin/sources?parent=${node.code}`}
-                      className="hover:text-foreground transition-colors"
-                    >
-                      {node.name}
-                    </Link>
-                  )}
-                </span>
-              );
-            })}
-          </nav>
-        </div>
-      )}
+  const upHref = (() => {
+    // One level up the chain, resolving the UUID parentId back to the
+    // parent's public code so the URL stays code-keyed.
+    const parent = current?.parentId ? byId.get(current.parentId) : null;
+    return parent ? `/admin/sources?parent=${parent.code}` : "/admin/sources";
+  })();
 
-      {/* Action bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {visibleChildren.length} ta manba
-          {current && (
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        eyebrow={current ? undefined : "Taksonomiya"}
+        crumbs={
+          current
+            ? [
+                { label: "Manbalar", href: "/admin/sources" },
+                ...breadcrumb.map((node, i) =>
+                  i === breadcrumb.length - 1
+                    ? { label: node.name }
+                    : { label: node.name, href: `/admin/sources?parent=${node.code}` }
+                ),
+              ]
+            : undefined
+        }
+        title={current ? current.name : "Manbalar"}
+        subtitle={current ? undefined : "Olimpiadalar, kitoblar va kurslar."}
+        meta={
+          current ? (
             <>
-              {" "}
-              <span className="text-muted-foreground/60">
-                · {current.name} ichida
+              <span className="mono acc text-[12.5px]">{current.code}</span>
+              <span className="text-[12.5px] text-ink3">
+                {visibleChildren.length} bo&apos;lim · {current.problemCount} masala
               </span>
             </>
-          )}
-        </p>
-        <Button size="sm" onClick={() => setEditingId("new")}>
-          <Plus data-icon="inline-start" />
-          Yangi manba
-        </Button>
-      </div>
+          ) : undefined
+        }
+        actions={
+          <>
+            {current && (
+              <>
+                <Link href={upHref} className="btn sm g max-sm:h-11">
+                  <ArrowLeft aria-hidden />
+                  Orqaga
+                </Link>
+                <button
+                  type="button"
+                  className="btn sm max-sm:h-11"
+                  onClick={() => setInfoId(current.id)}
+                >
+                  <Info aria-hidden />
+                  Ma&apos;lumot
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn sm p max-sm:h-11 max-sm:flex-1"
+              onClick={() => setEditingId("new")}
+            >
+              <Plus aria-hidden />
+              {current ? "Ichki manba" : "Yangi manba"}
+            </button>
+          </>
+        }
+      />
 
-      {/* Card grid */}
       {visibleChildren.length === 0 ? (
-        <EmptyState insideName={current?.name ?? null} />
+        <section className="card rise d1">
+          <EmptyState
+            glyph="∅"
+            title={current ? `${current.name} ichida manba yo'q` : "Manbalar topilmadi"}
+            actions={
+              <button type="button" className="btn sm" onClick={() => setEditingId("new")}>
+                <Plus aria-hidden />
+                {current ? "Ichki manba" : "Birinchi manba"}
+              </button>
+            }
+          >
+            Olimpiada, kitob yoki kursni manba sifatida qo&apos;shing.
+          </EmptyState>
+        </section>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-          {visibleChildren.map((s) => {
-            const isParent = (childCountById.get(s.id) ?? 0) > 0;
-            return (
-              <SourceCard
-                key={s.id}
-                source={s}
-                childCount={childCountById.get(s.id) ?? 0}
-                // Parent → drill down into ?parent=<code> (stays in the
-                // explorer). Leaf → jump to the per-source topics page
-                // where the user picks a (source × topic) filter.
-                onOpen={() =>
-                  isParent
-                    ? navigateInto(s.code)
-                    : router.push(`/admin/sources/${s.code}`)
-                }
-                onEdit={() => setEditingId(s.id)}
-                onInfo={() => setInfoId(s.id)}
-                onZoom={() => setLightboxId(s.id)}
-              />
-            );
-          })}
-        </div>
+        <section className="rise d1 flex flex-col gap-3" aria-label="Manbalar">
+          <p className="mono tnum text-[12px] text-ink3">
+            {visibleChildren.length} ta manba
+            {current && <> · {current.name} ichida</>}
+          </p>
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {visibleChildren.map((s) => {
+              const isParent = (childCountById.get(s.id) ?? 0) > 0;
+              return (
+                <SourceCard
+                  key={s.id}
+                  source={s}
+                  childCount={childCountById.get(s.id) ?? 0}
+                  // Parent → drill down into ?parent=<code> (stays in the
+                  // explorer). Leaf → the per-source topics page.
+                  onOpen={() =>
+                    isParent ? navigateInto(s.code) : router.push(`/admin/sources/${s.code}`)
+                  }
+                  onEdit={() => setEditingId(s.id)}
+                  onInfo={() => setInfoId(s.id)}
+                  onZoom={() => setLightboxId(s.id)}
+                />
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={() => setEditingId("new")}
+                className="flex h-full min-h-[66px] w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-line2 text-[13px] text-ink3 transition-colors hover:border-ink3 hover:bg-s2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
+              >
+                <Plus className="size-4" aria-hidden />
+                {current ? "Ichki manba" : "Yangi manba"}
+              </button>
+            </li>
+          </ul>
+        </section>
       )}
 
       {editingId !== null && (
@@ -258,11 +260,6 @@ export function SourcesExplorer({
   );
 }
 
-/** Width (in px) of the right-side chevron protrusion on parent
- *  cards. Used as both the polygon offset and the inner right
- *  padding so content + icons stay inside the rectangular region. */
-const PARENT_ARROW_PX = 28;
-
 function SourceCard({
   source,
   childCount,
@@ -280,209 +277,78 @@ function SourceCard({
 }) {
   const hasChildren = childCount > 0;
   const hasLogo = !!source.logoPublicUrl;
-
-  // `problemCount` is now a rollup (own + descendants), so it's the
-  // right thing to show on every card. For parents, surface the
-  // sub-section count alongside so the "click to drill in" affordance
-  // still has a number behind it.
+  // `problemCount` is a rollup (own + descendants); parents also show
+  // their sub-section count so "click to drill in" has a number behind it.
   const metaLabel = hasChildren
-    ? `${source.problemCount} ta masala · ${childCount} ta bo'lim`
-    : `${source.problemCount} ta masala`;
+    ? `${childCount} bo'lim · ${source.problemCount} masala`
+    : `${source.problemCount} masala`;
 
-  // Common content used by both card variants. Pulled out so we can
-  // wrap it differently for the parent arrow vs. the leaf rectangle.
-  const content = (
-    <>
-      {/* Whole-card click target. Parents navigate down the source
-          tree; leaves jump to the per-source topics page (where the
-          user picks the (source × topic) filter). The "i" button on
-          the right is still the way to peek at metadata without
-          leaving the explorer. Below the action buttons in DOM order
-          so the buttons stay clickable. */}
+  return (
+    <li className="card lift group relative flex min-h-[66px] items-center gap-3 bg-bg p-3">
+      {/* Whole-card click target — first in DOM so the action buttons
+          (z-10) stay clickable above it. */}
       <button
         type="button"
         onClick={onOpen}
-        className="absolute inset-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
+        className="absolute inset-0 cursor-pointer rounded-[12px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
         aria-label={
-          hasChildren
-            ? `${source.name}ni ochish`
-            : `${source.name} bo'yicha mavzularni ko'rish`
+          hasChildren ? `${source.name}ni ochish` : `${source.name} bo'yicha mavzularni ko'rish`
         }
       />
 
-      <div
-        className="relative flex items-stretch gap-3 p-3 pointer-events-none"
-        style={
-          // Reserve room on the right for both the arrow notch and
-          // the vertical action column (24px wide + a small gap).
-          hasChildren ? { paddingRight: PARENT_ARROW_PX + 32 } : undefined
-        }
-      >
-        <div className="relative shrink-0 pointer-events-auto">
-          <SourceLogo
-            name={source.name}
-            publicUrl={source.logoPublicUrl}
-            size="md"
-          />
-          {hasLogo && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onZoom();
-              }}
-              aria-label={`${source.name} logosini kattalashtirish`}
-              className={cn(
-                "absolute inset-0 rounded-lg cursor-pointer",
-                "flex items-center justify-center",
-                "bg-foreground/50 text-white opacity-0",
-                "hover:opacity-100 focus-visible:opacity-100 transition-opacity",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
-              )}
-            >
-              <ZoomIn className="size-4" aria-hidden />
-            </button>
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
-          {/* Full name, wrapped. Action buttons are absolutely
-              positioned (vertically centered), so the card grows
-              gracefully when a name needs 2-3 lines — grid stretches
-              same-row cards to match and the chevron's clip-path
-              tracks height via its `100% 50%` apex. `pr-16` keeps the
-              text out from under the action column. */}
-          <p className="font-semibold text-sm leading-snug break-words pr-16">
-            {source.name}
-          </p>
-          <div className="flex items-center gap-1.5 min-w-0">
-            <code
-              className={cn(
-                "font-mono text-[10px] tabular-nums leading-none",
-                "px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground"
-              )}
-            >
-              {source.code}
-            </code>
-            <span
-              className="text-[11px] text-muted-foreground tabular-nums truncate"
-              title={metaLabel}
-            >
-              {metaLabel}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Action cluster — vertically stacked so a single 24px column
-          fits comfortably inside the parent arrow's narrow right
-          edge (and reads as one tidy group on leaf cards too).
-          Vertically centered against the card body. */}
-      <div
-        className="absolute top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1"
-        style={{ right: hasChildren ? PARENT_ARROW_PX + 4 : 8 }}
-      >
-        <CardIconButton
-          onClick={(e) => {
-            e.stopPropagation();
-            onInfo();
-          }}
-          icon={<Info className="size-3" aria-hidden />}
-          label={`${source.name} haqida ma'lumot`}
-        />
-        <CardIconButton
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit();
-          }}
-          icon={<Pencil className="size-3" aria-hidden />}
-          label={`${source.name}ni tahrirlash`}
-        />
-      </div>
-    </>
-  );
-
-  if (hasChildren) {
-    // Parent variant — arrow silhouette via clip-path. Outer div is
-    // the "border layer" (bg = ring colour); the inner div sits with
-    // 1px margin so the outer leaks through along the polygon edge
-    // as a hairline border. drop-shadow gives depth (box-shadow +
-    // ring would be sliced off along the clip-path edges).
-    //
-    // The polygon adds 3 vertices per left corner to approximate a
-    // ~6px radius quarter-circle, so the rectangle side of the card
-    // doesn't feel jaggedly straight against the chevron point. The
-    // chevron tip itself stays sharp — adding curve there would
-    // dilute the "arrow" affordance.
-    const r = 6;
-    const a = PARENT_ARROW_PX;
-    const mid = (r * 0.3).toFixed(1);
-    const clipPath = `polygon(
-      ${r}px 0,
-      calc(100% - ${a}px) 0,
-      100% 50%,
-      calc(100% - ${a}px) 100%,
-      ${r}px 100%,
-      ${mid}px calc(100% - ${mid}px),
-      0 calc(100% - ${r}px),
-      0 ${r}px,
-      ${mid}px ${mid}px
-    )`;
-    return (
-      <div
-        className={cn(
-          "group relative transition-colors",
-          "bg-foreground/15 hover:bg-foreground/30"
+      <div className="relative shrink-0">
+        <SourceLogo name={source.name} publicUrl={source.logoPublicUrl} size="md" />
+        {hasLogo && (
+          <button
+            type="button"
+            onClick={onZoom}
+            aria-label={`${source.name} logosini kattalashtirish`}
+            className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-[var(--g-scrim)] text-ink opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-acc-ink"
+          >
+            <ZoomIn className="size-4" aria-hidden />
+          </button>
         )}
-        style={{
-          clipPath,
-          filter:
-            "drop-shadow(0 1px 2px rgba(0,0,0,0.06)) drop-shadow(0 1px 1px rgba(0,0,0,0.04))",
-        }}
-      >
-        <div className="relative bg-card" style={{ clipPath, margin: 1 }}>
-          {content}
-        </div>
       </div>
-    );
-  }
 
-  // Leaf variant — classic rounded rectangle.
-  return (
-    <div
-      className={cn(
-        "group relative rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden transition-all",
-        "hover:ring-foreground/25 hover:shadow-md"
-      )}
-    >
-      {content}
-    </div>
-  );
-}
+      <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-[13.5px] leading-snug font-semibold break-words text-ink">{source.name}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-[12px] text-ink3">
+          <span className="mono shrink-0">{source.code}</span>
+          <span aria-hidden>·</span>
+          <span className="truncate" title={metaLabel}>
+            {metaLabel}
+          </span>
+        </p>
+      </div>
 
-function CardIconButton({
-  onClick,
-  icon,
-  label,
-}: {
-  onClick: (e: React.MouseEvent) => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "size-6 inline-flex items-center justify-center rounded-md cursor-pointer",
-        "text-muted-foreground bg-card/80 backdrop-blur ring-1 ring-foreground/10",
-        "hover:text-foreground hover:bg-card hover:ring-foreground/25 transition-colors"
-      )}
-    >
-      {icon}
-    </button>
+      <div className="relative z-10 flex shrink-0 items-center gap-0.5">
+        <button
+          type="button"
+          onClick={onInfo}
+          aria-label={`${source.name} haqida ma'lumot`}
+          title="Ma'lumot"
+          className="btn sm g ic max-sm:size-10"
+        >
+          <Info aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`${source.name}ni tahrirlash`}
+          title="Tahrirlash"
+          className="btn sm g ic max-sm:size-10"
+        >
+          <Pencil aria-hidden />
+        </button>
+        <ChevronRight
+          className={cn(
+            "pointer-events-none size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5",
+            !hasChildren && "opacity-0"
+          )}
+          aria-hidden
+        />
+      </div>
+    </li>
   );
 }
 
@@ -504,64 +370,52 @@ function SourceInfoDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <span className="truncate">{source.name}</span>
-            <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-              {source.code}
-            </code>
-          </DialogTitle>
+          <div className="flex items-center gap-3 pr-8">
+            <SourceLogo name={source.name} publicUrl={source.logoPublicUrl} size="md" />
+            <div className="min-w-0">
+              <DialogTitle className="truncate pr-0">{source.name}</DialogTitle>
+              <p className="mono text-[12px] text-ink3">{source.code}</p>
+            </div>
+          </div>
           <DialogDescription>
             {isLeaf
               ? `${source.problemCount} ta masala`
               : `${source.problemCount} ta masala · ${childCount} ta bo'lim`}
-            {parent && (
-              <>
-                {" · "}
-                <span>
-                  {"Parent: "}
-                  {parent.name}
-                </span>
-              </>
-            )}
+            {parent && <> · Ota manba: {parent.name}</>}
           </DialogDescription>
         </DialogHeader>
 
-        {/* Logo preview — only when a real image is set. Sourced from
-            the same R2 URL the explorer uses; max height keeps tall
-            book covers from blowing the dialog out. */}
+        {/* Logo preview — only when a real image is set. Max height keeps
+            tall book covers from blowing the dialog out. */}
         {source.logoPublicUrl && (
-          <div className="relative w-full h-48 rounded-lg ring-1 ring-foreground/10 bg-muted/40 overflow-hidden">
+          <div className="relative h-48 w-full overflow-hidden rounded-lg border border-line bg-s2">
             <Image
               src={source.logoPublicUrl}
               alt={`${source.name} logosi`}
               fill
               sizes="(max-width: 768px) 100vw, 400px"
-              className="object-contain"
+              className="object-contain p-2"
             />
           </div>
         )}
 
         {source.description ? (
-          <div className="rounded-lg ring-1 ring-foreground/10 bg-muted/30 px-3 py-2.5">
-            <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-              {source.description}
-            </p>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground italic">
-            Qo&apos;shimcha ma&apos;lumot kiritilmagan.
+          <p className="rounded-lg border border-line bg-bg px-3 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-ink">
+            {source.description}
           </p>
+        ) : (
+          <p className="text-[12.5px] text-ink3">Qo&apos;shimcha ma&apos;lumot kiritilmagan.</p>
         )}
 
-        <div className="flex items-center justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
+        <DialogFooter>
+          <button type="button" className="btn" onClick={onClose}>
             Yopish
-          </Button>
-          <Button onClick={onEdit}>
-            <Pencil data-icon="inline-start" />
+          </button>
+          <button type="button" className="btn p" onClick={onEdit}>
+            <Pencil aria-hidden />
             Tahrirlash
-          </Button>
-        </div>
+          </button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -585,9 +439,9 @@ function LogoLightbox({
       <DialogContent
         showCloseButton={false}
         className={cn(
-          "w-screen h-[100dvh] max-w-none sm:max-w-none",
-          "top-0 left-0 translate-x-0 translate-y-0",
-          "p-0 gap-0 rounded-none ring-0 bg-foreground/95"
+          "inset-0 h-[100dvh] max-h-none w-screen max-w-none sm:inset-0 sm:max-h-none sm:max-w-none",
+          "sm:top-0 sm:left-0 sm:translate-x-0 sm:translate-y-0",
+          "gap-0 rounded-none border-0 bg-bg/95 p-0 sm:rounded-none"
         )}
       >
         <DialogHeader className="sr-only">
@@ -597,7 +451,7 @@ function LogoLightbox({
           type="button"
           onClick={onClose}
           aria-label="Yopish"
-          className="absolute top-4 right-4 z-10 size-10 inline-flex items-center justify-center rounded-full text-white bg-foreground/40 hover:bg-foreground/60 transition-colors"
+          className="btn lg ic absolute top-4 right-4 z-10"
         >
           <X className="size-5" />
         </button>
@@ -613,27 +467,5 @@ function LogoLightbox({
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function EmptyState({ insideName }: { insideName: string | null }) {
-  return (
-    <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
-      <Library
-        className="size-7 mx-auto text-muted-foreground"
-        aria-hidden
-        strokeWidth={1.5}
-      />
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">
-          {insideName
-            ? `${insideName} ichida hech qanday manba yo'q`
-            : "Manbalar topilmadi"}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {"Yuqoridagi tugma orqali birinchi manbani qo'shing."}
-        </p>
-      </div>
-    </div>
   );
 }

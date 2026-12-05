@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import {
   Dialog,
@@ -8,9 +9,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   createAgeCategoryAction,
@@ -37,9 +36,12 @@ export function AgeCategoryEditDialog({
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  function onSave() {
+  function onSave(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (isPending || name.trim().length === 0) return;
     setError(null);
     const payload = {
       name: name.trim(),
@@ -66,60 +68,96 @@ export function AgeCategoryEditDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {mode === "create" ? "Yangi yosh toifasi" : "Yosh toifasini tahrirlash"}
+    <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!isPending}>
+        <form onSubmit={onSave} className="contents" aria-busy={isPending}>
+          <DialogHeader>
+            <DialogTitle>
+              {mode === "create" ? "Yangi yosh toifasi" : "Yosh toifasini tahrirlash"}
+            </DialogTitle>
             {mode === "edit" && category && (
-              <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                {category.code}
-              </code>
+              <p className="mono text-[12px] text-ink3">{category.code}</p>
             )}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <Label htmlFor="age-cat-name">Nomi</Label>
-            <Input
-              id="age-cat-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Masalan: Talaba, 8-sinf, Professional"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="age-cat-desc">Ta&apos;rifi (ixtiyoriy)</Label>
-            <Textarea
-              id="age-cat-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={3}
-            />
-          </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
-        <DialogFooter>
-          {mode === "edit" && (
-            <Button
-              variant="destructive"
-              onClick={onDelete}
-              disabled={isPending}
-              className="mr-auto"
+          </DialogHeader>
+          <fieldset disabled={isPending} className="flex min-w-0 flex-col gap-3.5 disabled:opacity-60">
+            {error && (
+              <p
+                role="alert"
+                className="flex gap-2.5 rounded-lg border border-err/30 bg-err-soft px-3 py-2.5 text-[13px] text-err"
+              >
+                <b aria-hidden>!</b>
+                <span>{error}</span>
+              </p>
+            )}
+            <div className="lbl">
+              <label htmlFor="age-cat-name">Nomi</label>
+              <Input
+                id="age-cat-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Masalan: Talaba, 8-sinf, Professional"
+                autoFocus={mode === "create"}
+                aria-invalid={!!error || undefined}
+                className={error ? "shake h-11 sm:h-9" : "h-11 sm:h-9"}
+              />
+            </div>
+            <div className="lbl">
+              <label htmlFor="age-cat-desc">
+                Ta&apos;rifi <span className="font-normal text-ink3">· ixtiyoriy</span>
+              </label>
+              <Textarea
+                id="age-cat-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </fieldset>
+          <DialogFooter>
+            {mode === "edit" &&
+              (confirmDelete ? (
+                <span className="flex items-center gap-2 sm:mr-auto">
+                  <button
+                    type="button"
+                    className="btn dd max-sm:h-11 max-sm:flex-1"
+                    onClick={onDelete}
+                    disabled={isPending}
+                  >
+                    Ha, o&apos;chirish
+                  </button>
+                  <button
+                    type="button"
+                    className="btn g max-sm:h-11"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={isPending}
+                  >
+                    Yo&apos;q
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn d sm:mr-auto"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={isPending}
+                >
+                  <Trash2 aria-hidden />
+                  O&apos;chirish
+                </button>
+              ))}
+            <button type="button" className="btn" onClick={onClose} disabled={isPending}>
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              className="btn p min-w-28"
+              disabled={isPending || name.trim().length === 0}
             >
-              O&apos;chirish
-            </Button>
-          )}
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
-            Bekor qilish
-          </Button>
-          <Button
-            onClick={onSave}
-            disabled={isPending || name.trim().length === 0}
-          >
-            {isPending ? "Saqlanmoqda…" : "Saqlash"}
-          </Button>
-        </DialogFooter>
+              {isPending && <span className="spin border-white/35 border-t-white" aria-hidden />}
+              {isPending ? "Saqlanmoqda" : mode === "create" ? "Yaratish" : "Saqlash"}
+            </button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

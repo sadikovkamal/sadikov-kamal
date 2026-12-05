@@ -92,66 +92,48 @@ export function GradeForm({
       }}
     >
       <fieldset disabled={isPending} className="flex min-w-0 flex-col gap-3">
-        <div className="flex items-end justify-between gap-3">
-          <label htmlFor="g-score" className="lbl">
-            <span>
-              Ball <span className="font-normal text-ink3">· maks. {maxPoints}</span>
-            </span>
-            <span className="flex items-baseline gap-1.5">
-              <Input
-                id="g-score"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={maxPoints}
-                step="any"
-                required
-                value={score}
-                onChange={(e) => setScore(e.target.value)}
-                className="disp h-11 w-20 text-center text-[20px] tnum sm:h-10 sm:text-[20px]"
-              />
-              <span className="disp text-[18px] text-ink3">/ {maxPoints}</span>
-            </span>
-          </label>
+        <label htmlFor="g-score" className="text-[12.5px] font-medium text-ink2 max-sm:sr-only">
+          Ball <span className="font-normal text-ink3">· maks. {maxPoints}</span>
+        </label>
+        <div className="-mt-1 flex items-center gap-2 max-sm:mt-0">
+          <Input
+            id="g-score"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={maxPoints}
+            step="any"
+            required
+            placeholder="—"
+            value={score}
+            onChange={(e) => setScore(e.target.value)}
+            className="disp h-11 w-[72px] shrink-0 text-center text-[20px] tnum sm:h-10 sm:w-20 sm:text-[20px]"
+          />
+          <span className="disp shrink-0 text-[18px] text-ink3">/ {maxPoints}</span>
+          {quick.length > 0 && (
+            // Phones: one scrollable row next to the input.
+            <QuickScores
+              values={quick}
+              score={score}
+              onPick={setScore}
+              className="-my-1 min-w-0 flex-1 overflow-x-auto py-1 pl-1 [scrollbar-width:none] sm:hidden"
+            />
+          )}
         </div>
-
         {quick.length > 0 && (
-          <div
-            role="group"
-            aria-label="Tez ball tanlash"
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] sm:grid sm:grid-cols-6 sm:overflow-visible"
-          >
-            {quick.map((v) => {
-              const on = score !== "" && Number(score) === v;
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setScore(String(v))}
-                  className={cn(
-                    "mono h-11 min-w-11 shrink-0 rounded-[8px] border text-[14px] font-medium transition-[background,box-shadow,border-color] duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink sm:h-10 sm:min-w-0",
-                    on
-                      ? "border-transparent bg-acc text-primary-foreground shadow-[0_0_0_3px_var(--g-acc-soft)]"
-                      : "border-line2 bg-s2 text-ink hover:border-ink3 hover:bg-s3"
-                  )}
-                >
-                  {v}
-                </button>
-              );
-            })}
-          </div>
+          <QuickScores values={quick} score={score} onPick={setScore} className="grid grid-cols-6 max-sm:hidden" />
         )}
 
         <label htmlFor="g-comment" className="lbl">
-          Izoh o&apos;quvchiga
+          <span className="max-sm:sr-only">Izoh o&apos;quvchiga</span>
           <Textarea
             id="g-comment"
             rows={3}
             maxLength={2000}
+            placeholder="Izoh o'quvchiga…"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            className="max-h-32 max-sm:min-h-14 sm:max-h-60"
+            className="max-h-28 max-sm:min-h-11 sm:max-h-60"
           />
         </label>
         <div className="flex flex-wrap gap-1.5 max-sm:hidden">
@@ -190,5 +172,41 @@ export function GradeForm({
         </p>
       </fieldset>
     </form>
+  );
+}
+
+function QuickScores({
+  values,
+  score,
+  onPick,
+  className,
+}: {
+  values: number[];
+  score: string;
+  onPick: (v: string) => void;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label="Tez ball tanlash" className={cn("flex gap-1.5", className)}>
+      {values.map((v) => {
+        const on = score !== "" && Number(score) === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(String(v))}
+            className={cn(
+              "mono h-11 min-w-11 shrink-0 rounded-[8px] border text-[14px] font-medium transition-[background,box-shadow,border-color] duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink sm:h-10 sm:min-w-0",
+              on
+                ? "border-transparent bg-acc text-primary-foreground shadow-[0_0_0_3px_var(--g-acc-soft)]"
+                : "border-line2 bg-s2 text-ink hover:border-ink3 hover:bg-s3"
+            )}
+          >
+            {v}
+          </button>
+        );
+      })}
+    </div>
   );
 }
