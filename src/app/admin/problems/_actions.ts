@@ -63,10 +63,16 @@ function userMessage(e: unknown, fallback: string): string {
   return fallback;
 }
 
+/** Same order of magnitude as a course text step. */
+const MAX_BODY_CHARS = 100_000;
+
 const problemSchema = z.object({
-  bodyMd: z.string().min(1, "Problem body is required"),
-  sourceId: z.string().uuid("Pick a source"),
-  topicIds: z.array(z.string().uuid()).min(1, "Pick at least one topic"),
+  bodyMd: z
+    .string()
+    .min(1, "Masala matni bo'sh bo'lmasligi kerak")
+    .max(MAX_BODY_CHARS, "Masala matni juda uzun"),
+  sourceId: z.string().uuid("Manbani tanlang"),
+  topicIds: z.array(z.string().uuid()).min(1, "Kamida bitta mavzuni tanlang"),
   // Age categories — UUID references into the `age_categories` taxonomy.
   // A problem can match multiple buckets (e.g. "10-sinf" + "11-sinf" or
   // "11-sinf" + "Talaba"). At least one is required so listing/filtering
@@ -81,7 +87,7 @@ const problemSchema = z.object({
   // publicUrl from the client is ignored (stripped) — it's never stored.
   image: z
     .object({
-      storageKey: z.string().regex(PROBLEM_IMAGE_KEY_RE, "Invalid image key"),
+      storageKey: z.string().regex(PROBLEM_IMAGE_KEY_RE, "Rasm kaliti yaroqsiz"),
       originalFilename: z.string(),
       sizeBytes: z.number().int().nonnegative(),
       mimeType: z.string().min(1),
@@ -98,7 +104,7 @@ export async function createProblemAction(
   const ownerId = await requireWriteOwner();
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
 
   const input: ProblemInput = parsed.data;
@@ -120,10 +126,10 @@ export async function updateProblemAction(
   raw: unknown
 ): Promise<ProblemActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
+  if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Masala kodi noto'g'ri" };
   const parsed = problemSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
 
   const id = await resolveProblemIdByCode(code, ownerId);
@@ -149,7 +155,7 @@ export async function deleteProblemAction(
   code: string
 ): Promise<ProblemActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Invalid problem code" };
+  if (!PROBLEM_CODE_REGEX.test(code)) return { error: "Masala kodi noto'g'ri" };
 
   const id = await resolveProblemIdByCode(code, ownerId);
   if (!id) return { error: "Masala topilmadi" };
@@ -189,7 +195,7 @@ export async function bulkDeleteProblemsAction(
   const parsed = bulkDeleteSchema.safeParse(ids);
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Invalid ids",
+      error: parsed.error.issues[0]?.message ?? "Noto'g'ri so'rov",
     };
   }
   if (parsed.data.length === 0) return { deletedIds: [] };
@@ -249,7 +255,7 @@ export async function bulkUpdateProblemsAction(input: unknown) {
   const parsed = bulkUpdateSchema.safeParse(input);
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? "Invalid input",
+      error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan",
     };
   }
   try {

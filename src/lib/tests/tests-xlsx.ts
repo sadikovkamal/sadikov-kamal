@@ -1,6 +1,7 @@
 import "server-only";
 
 import ExcelJS from "exceljs";
+import { zipUnpacksWithin } from "@/lib/import/zip-guard";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, topics } from "@/db/schema";
@@ -28,6 +29,8 @@ import { testInputSchema, type TestInputRaw } from "./validate";
 export const MAX_ROWS = 300;
 /** XLSX is a ZIP that exceljs fully unpacks in memory — cap it up front. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+/** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
+const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
 export const OPTION_COLUMNS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 export const REQUIRED_HEADERS = ["turi", "savol", "javob"] as const;
 const OPTIONAL_HEADERS = ["rejim", "xatolik", "izoh", "mavzular", "yosh", ...OPTION_COLUMNS] as const;
@@ -56,6 +59,10 @@ type Cells = Partial<Record<Header, string>> & { excelRow: number };
 async function readRows(bytes: Uint8Array): Promise<{ rows: Cells[]; bundleErrors: string[] }> {
   if (bytes.byteLength > MAX_FILE_BYTES) {
     return { rows: [], bundleErrors: [`Fayl juda katta (maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB)`] };
+  }
+  // Zip-bomb guard: exceljs inflates every sheet fully in memory.
+  if (!(await zipUnpacksWithin(bytes, MAX_UNPACKED_BYTES))) {
+    return { rows: [], bundleErrors: ["XLSX fayl o'qib bo'lmadi yoki juda katta"] };
   }
   const workbook = new ExcelJS.Workbook();
   try {

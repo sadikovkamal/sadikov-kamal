@@ -28,7 +28,7 @@ export async function createAgeCategoryAction(
   const ownerId = await requireWriteOwner();
   const parsed = ageCategorySchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   try {
     await createAgeCategory(parsed.data, ownerId);
@@ -45,10 +45,10 @@ export async function updateAgeCategoryAction(
   raw: unknown
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const parsed = ageCategorySchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   try {
     await updateAgeCategory(id, parsed.data, ownerId);
@@ -64,7 +64,7 @@ export async function deleteAgeCategoryAction(
   id: string
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   try {
     await deleteAgeCategory(id, ownerId);
   } catch (e) {

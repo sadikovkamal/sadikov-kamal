@@ -7,7 +7,7 @@ import {
   validateTopicsBundle,
   type ValidationReport,
 } from "@/lib/taxonomy/topics-xlsx";
-import { bulkCreateTopics } from "@/lib/taxonomy/mutations";
+import { bulkCreateTopics, TaxonomyRuleError } from "@/lib/taxonomy/mutations";
 
 export interface PreviewSuccess {
   success: true;
@@ -94,6 +94,7 @@ export async function executeTopicsImportAction(
       createdCodes,
     };
   } catch (e) {
+    if (e instanceof TaxonomyRuleError) return { error: e.message };
     const msg = e instanceof Error ? e.message : String(e);
     if (/unique/i.test(msg) || /23505/.test(msg)) {
       return {

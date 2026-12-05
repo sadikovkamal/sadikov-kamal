@@ -109,8 +109,12 @@ export const courseSteps = pgTable(
   },
   (t) => [
     index("course_steps_point_id_idx").on(t.pointId, t.position),
-    index("course_steps_problem_id_idx").on(t.problemId),
-    index("course_steps_test_question_id_idx").on(t.testQuestionId),
+    index("course_steps_problem_id_idx")
+      .on(t.problemId)
+      .where(sql`${t.problemId} IS NOT NULL`),
+    index("course_steps_test_question_id_idx")
+      .on(t.testQuestionId)
+      .where(sql`${t.testQuestionId} IS NOT NULL`),
     // Due-reminder cron scans upcoming deadlines of visible steps.
     index("course_steps_due_idx")
       .on(t.dueAt)

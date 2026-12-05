@@ -75,6 +75,7 @@ export const submissions = pgTable(
     index("submissions_option_id_idx").on(t.optionId).where(sql`${t.optionId} IS NOT NULL`),
     // Platform-wide "baholanmagan" counts and status/date scans (roadmap 9.1.3).
     index("submissions_status_created_idx").on(t.status, t.createdAt),
+    index("submissions_graded_by_idx").on(t.gradedBy).where(sql`${t.gradedBy} IS NOT NULL`),
   ]
 );
 

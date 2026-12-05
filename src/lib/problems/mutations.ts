@@ -15,7 +15,7 @@ import {
   problemSolutions,
   solutionImages,
 } from "@/db/schema";
-import { formatProblemCode, parseProblemCodeSeq } from "./codes";
+import { formatProblemCode } from "./codes";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 import { usedInCoursesMessage } from "@/lib/courses/usage";
 
@@ -98,11 +98,17 @@ export async function assertOwnProblems(
 }
 
 /**
- * The subset of `keys` nothing references any more — no `images` row,
- * no problem, solution or course text body. Solution images are tracked from
- * the body text, so a ref pasted into another body (or a problem image
- * reused in a solution) must survive the solution that also listed it.
- * Run after the deletes, inside the same transaction.
+ * The subset of `keys` nothing references any more — no `images` row and
+ * no markdown body anywhere (problems, solutions, course steps and
+ * descriptions, test questions, explanations and options). Solution
+ * images are tracked from the body text, so a ref pasted into another
+ * body (or a problem image reused in a solution or a test) must survive
+ * the row that also listed it. Run after the deletes, inside the same
+ * transaction.
+ *
+ * One pass: every body holding an `r2:` ref is scanned once and its refs
+ * extracted, however many keys are asked about (a bulk delete used to
+ * run three full scans per key).
  */
 export async function unreferencedKeys(
   tx: Pick<typeof db, "execute">,
@@ -115,19 +121,32 @@ export async function unreferencedKeys(
     sql`, `
   );
   const rows = (await tx.execute(sql`
+    WITH bodies(md) AS (
+      SELECT body_md FROM problems WHERE body_md LIKE '%r2:%'
+      UNION ALL SELECT body_md FROM problem_solutions WHERE body_md LIKE '%r2:%'
+      UNION ALL SELECT body_md FROM course_steps WHERE body_md LIKE '%r2:%'
+      UNION ALL SELECT description_md FROM courses WHERE description_md LIKE '%r2:%'
+      UNION ALL SELECT body_md FROM test_questions WHERE body_md LIKE '%r2:%'
+      UNION ALL SELECT explanation_md FROM test_questions WHERE explanation_md LIKE '%r2:%'
+      UNION ALL SELECT body_md FROM test_options WHERE body_md LIKE '%r2:%'
+    ),
+    refs AS (
+      SELECT DISTINCT m[1] AS k
+      FROM bodies, regexp_matches(md, 'r2:([^)[:space:]]+)', 'g') AS m
+    )
     SELECT t.k FROM (VALUES ${values}) AS t(k)
-    WHERE NOT EXISTS (SELECT 1 FROM ${images} WHERE ${images.storageKey} = t.k)
-      AND NOT EXISTS (SELECT 1 FROM ${problems} WHERE strpos(${problems.bodyMd}, 'r2:' || t.k) > 0)
-      AND NOT EXISTS (SELECT 1 FROM ${problemSolutions} WHERE strpos(${problemSolutions.bodyMd}, 'r2:' || t.k) > 0)
-      AND NOT EXISTS (SELECT 1 FROM course_steps WHERE strpos(course_steps.body_md, 'r2:' || t.k) > 0)
+    WHERE NOT EXISTS (SELECT 1 FROM images WHERE storage_key = t.k)
+      AND NOT EXISTS (SELECT 1 FROM refs WHERE left(refs.k, length(t.k)) = t.k)
   `)) as unknown as Array<{ k: string }>;
   return rows.map((r) => r.k);
 }
 
 /**
- * Throw if `storageKey` is already used by an `images` row of a problem
- * that isn't `ownerId`'s — a tampered key could otherwise hijack (and
- * later delete) another teacher's R2 object.
+ * Throw if `storageKey` already belongs to someone else's content — an
+ * `images` or `solution_images` row of another teacher's problem. A
+ * tampered key could otherwise hijack another teacher's R2 object.
+ * (Keys referenced only from body text are protected at delete time:
+ * {@link unreferencedKeys} never reports a key any body still uses.)
  */
 async function assertImageKeyNotForeign(
   tx: Pick<typeof db, "select">,
@@ -146,6 +165,22 @@ async function assertImageKeyNotForeign(
     )
     .limit(1);
   if (row) throw new ProblemRuleError("Rasm kaliti yaroqsiz");
+  const [sol] = await tx
+    .select({ id: solutionImages.id })
+    .from(solutionImages)
+    .innerJoin(
+      problemSolutions,
+      eq(problemSolutions.id, solutionImages.solutionId)
+    )
+    .innerJoin(problems, eq(problems.id, problemSolutions.problemId))
+    .where(
+      and(
+        eq(solutionImages.storageKey, storageKey),
+        sql`${problems.createdBy} <> ${ownerId}`
+      )
+    )
+    .limit(1);
+  if (sol) throw new ProblemRuleError("Rasm kaliti yaroqsiz");
 }
 
 /** Storage keys of every solution image of the given problems. */
@@ -208,12 +243,14 @@ export async function createProblemTx(input: ProblemInput, createdBy: string) {
     // commit/rollback), then compute next code from the current max.
     // Pulling just max() keeps this O(1) instead of fetching every code.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('problems.code'))`);
+    // Numeric max: a text max() would rank "P9999999" above "P10000000".
     const [maxRow] = await tx
-      .select({ maxCode: sql<string | null>`max(${problems.code})` })
-      .from(problems);
-    const maxCode = maxRow?.maxCode ?? null;
-    const seq = maxCode ? parseProblemCodeSeq(maxCode) : 0;
-    const code = formatProblemCode(Number.isFinite(seq) ? seq + 1 : 1);
+      .select({
+        maxSeq: sql<number | null>`max(substr(${problems.code}, 2)::bigint)::float8`,
+      })
+      .from(problems)
+      .where(sql`${problems.code} ~ '^P[0-9]+$'`);
+    const code = formatProblemCode((maxRow?.maxSeq ?? 0) + 1);
 
     const [created] = await tx
       .insert(problems)

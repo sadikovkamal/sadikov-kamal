@@ -7,6 +7,7 @@ import {
   createMethod,
   updateMethod,
   deleteMethod,
+  TaxonomyRuleError,
 } from "@/lib/taxonomy/mutations";
 
 const methodSchema = z.object({
@@ -23,7 +24,7 @@ export async function createMethodAction(raw: unknown): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
   const parsed = methodSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   try {
     await createMethod(parsed.data, ownerId);
@@ -42,10 +43,10 @@ export async function updateMethodAction(
   raw: unknown
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const parsed = methodSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   if (parsed.data.parentId === id) {
     return { error: "Metod o'ziga parent bo'la olmaydi" };
@@ -62,7 +63,7 @@ export async function updateMethodAction(
 
 export async function deleteMethodAction(id: string): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   try {
     await deleteMethod(id, ownerId);
   } catch (e) {
@@ -79,6 +80,7 @@ export async function deleteMethodAction(id: string): Promise<ActionResult> {
 }
 
 function friendlyError(e: unknown, fallback: string): string {
+  if (e instanceof TaxonomyRuleError) return e.message;
   const msg = e instanceof Error ? e.message : String(e);
   if (/unique/i.test(msg) || /23505/.test(msg)) {
     return "Bu nomli metod allaqachon mavjud";

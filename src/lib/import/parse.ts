@@ -127,7 +127,17 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     const refs = new Set(problems.flatMap((p) => [...p.imageRefs, ...p.solutionImageRefs]));
     for (const entry of zip.file(/^images\/[^/]+$/)) {
       const filename = entry.name.replace(/^images\//, "");
-      if (refs.has(filename)) images.set(filename, await readCapped(entry, budget));
+      if (!refs.has(filename)) continue;
+      const bytes = await readCapped(entry, budget);
+      if (bytes.byteLength > BUNDLE_LIMITS.maxImageBytes) {
+        bundleErrors.push(
+          `images/${filename}: rasm ${
+            BUNDLE_LIMITS.maxImageBytes / 1024 / 1024
+          } MB dan katta`
+        );
+        continue;
+      }
+      images.set(filename, bytes);
     }
   } catch (e) {
     return emptyBundle([

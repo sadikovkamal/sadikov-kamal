@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { topics, sources, ageCategories, methods } from "@/db/schema";
 import { nextTopicCode } from "./topic-codes";
+import { withDescendants } from "./hierarchy";
 import { nextAgeCategoryCode } from "./age-category-codes";
 import { nextSourceCode } from "./source-codes";
 import { nextMethodCode } from "./method-codes";
@@ -14,19 +15,76 @@ import { nextMethodCode } from "./method-codes";
 
 type NestedTable = typeof topics | typeof sources | typeof methods;
 
-/** A parent must be a row of the same taxonomy owned by the same teacher. */
-async function assertOwnParent(
+/**
+ * A rule the teacher broke (wrong parent, cycle, parent already holding
+ * problems). The message is written for the teacher and shown as-is.
+ */
+export class TaxonomyRuleError extends Error {}
+
+const NOUN = new Map<NestedTable, string>([
+  [topics, "mavzu"],
+  [sources, "manba"],
+  [methods, "metod"],
+]);
+
+/** Does anything hang directly on this node (problems, tests)? */
+async function hasAttachments(
+  tx: Pick<typeof db, "execute">,
+  table: NestedTable,
+  id: string
+): Promise<boolean> {
+  const q =
+    table === topics
+      ? sql`SELECT (EXISTS (SELECT 1 FROM problem_topics WHERE topic_id = ${id})
+                 OR EXISTS (SELECT 1 FROM test_question_topics WHERE topic_id = ${id})) AS used`
+      : table === sources
+        ? sql`SELECT EXISTS (SELECT 1 FROM problems WHERE source_id = ${id}) AS used`
+        : sql`SELECT EXISTS (SELECT 1 FROM problem_methods WHERE method_id = ${id}) AS used`;
+  const rows = (await tx.execute(q)) as unknown as Array<{ used: boolean }>;
+  return rows[0]?.used === true;
+}
+
+/**
+ * Validate a node's (new) parent:
+ *  - it is a row of the same taxonomy owned by the same teacher;
+ *  - it isn't the node itself or one of its descendants (a cycle makes
+ *    the tree pages recurse forever — the dialog hides such choices, but
+ *    two stale tabs or a hand-made request don't);
+ *  - leaf-only rule: problems/tests attach to leaves only, so a node
+ *    that already holds some can't become a parent.
+ *
+ * `id` is the node being re-parented (omit on create). An unchanged
+ * parent is not re-checked, so renaming a node never trips on old data.
+ */
+async function assertValidParent(
+  tx: Pick<typeof db, "select" | "execute">,
   table: NestedTable,
   parentId: string | null,
-  ownerId: string
+  ownerId: string,
+  id?: string
 ): Promise<void> {
   if (!parentId) return;
-  const [row] = await db
-    .select({ id: table.id })
+  const noun = NOUN.get(table)!;
+  const rows = await tx
+    .select({ id: table.id, parentId: table.parentId })
     .from(table)
-    .where(and(eq(table.id, parentId), eq(table.ownerId, ownerId)))
-    .limit(1);
-  if (!row) throw new Error("Parent topilmadi");
+    .where(eq(table.ownerId, ownerId));
+  if (!rows.some((r) => r.id === parentId)) {
+    throw new TaxonomyRuleError("Ota-element topilmadi");
+  }
+  if (id) {
+    if (rows.find((r) => r.id === id)?.parentId === parentId) return;
+    if (withDescendants([id], rows).includes(parentId)) {
+      throw new TaxonomyRuleError(
+        `Bu ${noun}ni o'ziga yoki o'zining ichki ${noun}iga ko'chirib bo'lmaydi`
+      );
+    }
+  }
+  if (await hasAttachments(tx, table, parentId)) {
+    throw new TaxonomyRuleError(
+      `Tanlangan ota-${noun}ga masala yoki test biriktirilgan. Avval ularni boshqa ${noun}ga ko'chiring.`
+    );
+  }
 }
 
 /**
@@ -59,13 +117,13 @@ export async function createTopic(
   input: TopicInput,
   ownerId: string
 ): Promise<string> {
-  await assertOwnParent(topics, input.parentId, ownerId);
   // Read just max(code) instead of every code in the table — O(1) DB
   // round-trip vs. O(N) rows pulled across the wire. UNIQUE on
   // (owner_id, code) turns a race between two parallel creates into a
   // clean constraint error; the per-owner advisory lock keeps parallel
   // creates from reading the same max in the first place.
   return db.transaction(async (tx) => {
+    await assertValidParent(tx, topics, input.parentId, ownerId);
     await lockOwnerCodes(tx, "topics", ownerId);
     const [maxRow] = await tx
       .select({ maxCode: sql<string | null>`max(${topics.code})` })
@@ -87,14 +145,19 @@ export async function updateTopic(
   input: TopicInput,
   ownerId: string
 ): Promise<void> {
-  await assertOwnParent(topics, input.parentId, ownerId);
-  assertTouched(
-    await db
-      .update(topics)
-      .set(input)
-      .where(and(eq(topics.id, id), eq(topics.ownerId, ownerId)))
-      .returning({ id: topics.id })
-  );
+  await db.transaction(async (tx) => {
+    // Serialize re-parenting per owner: two concurrent moves (A under B,
+    // B under A) could each pass the cycle check on their own.
+    await lockOwnerCodes(tx, "topics", ownerId);
+    await assertValidParent(tx, topics, input.parentId, ownerId, id);
+    assertTouched(
+      await tx
+        .update(topics)
+        .set(input)
+        .where(and(eq(topics.id, id), eq(topics.ownerId, ownerId)))
+        .returning({ id: topics.id })
+    );
+  });
 }
 
 /**
@@ -144,6 +207,10 @@ export async function bulkCreateTopics(
       .from(topics)
       .where(eq(topics.ownerId, ownerId));
 
+    for (const parentId of new Set(inputs.map((i) => i.parentId))) {
+      await assertValidParent(tx, topics, parentId, ownerId);
+    }
+
     let runningMax = maxRow?.maxCode ?? "";
     // nextTopicCode only looks at the max of what it's passed, so we feed it
     // the running max one element at a time instead of accumulating the
@@ -176,10 +243,10 @@ export async function createSource(
   input: SourceInput,
   ownerId: string
 ): Promise<string> {
-  await assertOwnParent(sources, input.parentId, ownerId);
   // Same pattern as topics: SELECT max(code), assign next sequential.
   // UNIQUE turns a race into a clean error the caller can retry.
   return db.transaction(async (tx) => {
+    await assertValidParent(tx, sources, input.parentId, ownerId);
     await lockOwnerCodes(tx, "sources", ownerId);
     const [maxRow] = await tx
       .select({ maxCode: sql<string | null>`max(${sources.code})` })
@@ -201,14 +268,19 @@ export async function updateSource(
   input: SourceInput,
   ownerId: string
 ): Promise<void> {
-  await assertOwnParent(sources, input.parentId, ownerId);
-  assertTouched(
-    await db
-      .update(sources)
-      .set(input)
-      .where(and(eq(sources.id, id), eq(sources.ownerId, ownerId)))
-      .returning({ id: sources.id })
-  );
+  await db.transaction(async (tx) => {
+    // Serialize re-parenting per owner: two concurrent moves (A under B,
+    // B under A) could each pass the cycle check on their own.
+    await lockOwnerCodes(tx, "sources", ownerId);
+    await assertValidParent(tx, sources, input.parentId, ownerId, id);
+    assertTouched(
+      await tx
+        .update(sources)
+        .set(input)
+        .where(and(eq(sources.id, id), eq(sources.ownerId, ownerId)))
+        .returning({ id: sources.id })
+    );
+  });
 }
 
 /** Like deleteTopic, ON DELETE RESTRICT trips on referencing problems. */
@@ -295,10 +367,10 @@ export async function createMethod(
   input: MethodInput,
   ownerId: string
 ): Promise<string> {
-  await assertOwnParent(methods, input.parentId, ownerId);
   // Same `select max(code)` + sequential mint pattern as topics — UNIQUE
   // on (owner_id, code) turns parallel-creator races into clean errors.
   return db.transaction(async (tx) => {
+    await assertValidParent(tx, methods, input.parentId, ownerId);
     await lockOwnerCodes(tx, "methods", ownerId);
     const [maxRow] = await tx
       .select({ maxCode: sql<string | null>`max(${methods.code})` })
@@ -320,14 +392,19 @@ export async function updateMethod(
   input: MethodInput,
   ownerId: string
 ): Promise<void> {
-  await assertOwnParent(methods, input.parentId, ownerId);
-  assertTouched(
-    await db
-      .update(methods)
-      .set(input)
-      .where(and(eq(methods.id, id), eq(methods.ownerId, ownerId)))
-      .returning({ id: methods.id })
-  );
+  await db.transaction(async (tx) => {
+    // Serialize re-parenting per owner: two concurrent moves (A under B,
+    // B under A) could each pass the cycle check on their own.
+    await lockOwnerCodes(tx, "methods", ownerId);
+    await assertValidParent(tx, methods, input.parentId, ownerId, id);
+    assertTouched(
+      await tx
+        .update(methods)
+        .set(input)
+        .where(and(eq(methods.id, id), eq(methods.ownerId, ownerId)))
+        .returning({ id: methods.id })
+    );
+  });
 }
 
 /**

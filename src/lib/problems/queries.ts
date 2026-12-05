@@ -376,6 +376,8 @@ export interface ProblemListResult {
   total: number;
 }
 
+const MAX_SEARCH_CHARS = 200;
+
 /**
  * Listing query with filters, FTS search, sort, and pagination.
  *
@@ -398,23 +400,34 @@ export async function listProblems(
   // owner's taxonomy too (codes are unique per owner, not globally).
   const conds: SQL[] = [eq(problems.createdBy, ownerId)];
 
-  if (filters.search?.trim()) {
+  // Capped: the term comes straight from the URL.
+  const search = filters.search?.trim().slice(0, MAX_SEARCH_CHARS);
+  if (search) {
     conds.push(
-      sql`to_tsvector('simple', ${problems.bodyMd}) @@ websearch_to_tsquery('simple', ${filters.search})`
+      sql`to_tsvector('simple', ${problems.bodyMd}) @@ websearch_to_tsquery('simple', ${search})`
     );
   }
+  // The three nested taxonomies a filter may need, loaded together
+  // (only the ones actually filtered on).
+  const loadNodes = (
+    table: typeof sources | typeof topics | typeof methods,
+    wanted: string[] | undefined
+  ) =>
+    wanted?.length
+      ? db
+          .select({ id: table.id, code: table.code, parentId: table.parentId })
+          .from(table)
+          .where(eq(table.ownerId, ownerId))
+      : Promise.resolve([]);
+  const [allSources, allTopics, allMethods] = await Promise.all([
+    loadNodes(sources, filters.sourceCodes),
+    loadNodes(topics, filters.topicCodes),
+    loadNodes(methods, filters.methodCodes),
+  ]);
   // Source filter — expand to descendants on the SQL side. We need
   // (id, parentId) for the topology and (code, id) for the resolution,
   // so a single read with all three columns covers both.
   if (filters.sourceCodes?.length) {
-    const allSources = await db
-      .select({
-        id: sources.id,
-        code: sources.code,
-        parentId: sources.parentId,
-      })
-      .from(sources)
-      .where(eq(sources.ownerId, ownerId));
     const idByCode = new Map(allSources.map((s) => [s.code, s.id]));
     const seedIds = filters.sourceCodes
       .map((c) => idByCode.get(c))
@@ -450,14 +463,6 @@ export async function listProblems(
 
   // Topic filter — expand to descendants like sources do.
   if (filters.topicCodes?.length) {
-    const allTopics = await db
-      .select({
-        id: topics.id,
-        code: topics.code,
-        parentId: topics.parentId,
-      })
-      .from(topics)
-      .where(eq(topics.ownerId, ownerId));
     const idByCode = new Map(allTopics.map((t) => [t.code, t.id]));
     const seedIds = filters.topicCodes
       .map((c) => idByCode.get(c))
@@ -482,14 +487,6 @@ export async function listProblems(
 
   // Method filter — same descendant expansion as topics.
   if (filters.methodCodes?.length) {
-    const allMethods = await db
-      .select({
-        id: methods.id,
-        code: methods.code,
-        parentId: methods.parentId,
-      })
-      .from(methods)
-      .where(eq(methods.ownerId, ownerId));
     const idByCode = new Map(allMethods.map((m) => [m.code, m.id]));
     const seedIds = filters.methodCodes
       .map((c) => idByCode.get(c))
@@ -522,7 +519,12 @@ export async function listProblems(
 
   const orderColumn =
     sort.field === "code" ? problems.code : problems.createdAt;
-  const orderBy = sort.direction === "asc" ? asc(orderColumn) : desc(orderColumn);
+  // `id` breaks ties: rows sharing a created_at (bulk imports) would
+  // otherwise repeat or vanish between OFFSET pages.
+  const orderBy =
+    sort.direction === "asc"
+      ? [asc(orderColumn), asc(problems.id)]
+      : [desc(orderColumn), desc(problems.id)];
 
   // Count + page run in parallel — Postgres handles both on the same
   // pool, and the page query is what gates render latency, so trimming
@@ -544,7 +546,7 @@ export async function listProblems(
     .from(problems)
     .leftJoin(sources, eq(sources.id, problems.sourceId))
     .where(whereClause)
-    .orderBy(orderBy)
+    .orderBy(...orderBy)
     .limit(pageSize)
     .offset(Math.max(0, (page - 1) * pageSize)),
   ]);
@@ -555,7 +557,7 @@ export async function listProblems(
   // Hydrate topics (id+code+name for chip links) + age categories + methods
   // in three batched queries.
   const ids = rows.map((r) => r.id);
-  const [topicRows, ageCategoryRows, methodRows, solvedRows] = await Promise.all([
+  const [topicRows, ageCategoryRows, methodRows, solvedRows, usage] = await Promise.all([
     db
       .select({
         problemId: problemTopics.problemId,
@@ -593,9 +595,9 @@ export async function listProblems(
       .selectDistinct({ problemId: problemSolutions.problemId })
       .from(problemSolutions)
       .where(inArray(problemSolutions.problemId, ids)),
+    courseUsage(db, "problem", ids),
   ]);
   const solved = new Set(solvedRows.map((r) => r.problemId));
-  const usage = await courseUsage(db, "problem", ids);
 
   const topicsByProblem = new Map<string, ProblemListTopic[]>();
   for (const r of topicRows) {

@@ -17,6 +17,9 @@ export const LIMITS = {
   answer: { max: 20, windowSec: 60 },
   /** Photo solution uploads, per student. */
   submit: { max: 10, windowSec: 10 * 60 },
+  /** Adding a student by Telegram ID from the web panel, per teacher —
+   *  each add makes the bot message that account. */
+  addStudent: { max: 30, windowSec: 10 * 60 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

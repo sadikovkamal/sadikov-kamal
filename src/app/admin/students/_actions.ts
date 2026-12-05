@@ -1,5 +1,6 @@
 "use server";
 
+import { hitRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getOwnerScope, requireWriteOwner } from "@/lib/auth/scope";
@@ -39,6 +40,9 @@ export async function addStudentAction(raw: unknown): Promise<ActionResult> {
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
   }
+  if ((await hitRateLimit("addStudent", ownerId)) !== null) {
+    return { error: RATE_LIMIT_MESSAGE };
+  }
   try {
     await addStudent(ownerId, parsed.data);
   } catch (e) {
@@ -55,7 +59,7 @@ export async function renameStudentAction(
   fullName: unknown
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(studentId).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(studentId).success) return { error: "Noto'g'ri identifikator" };
   const parsed = nameSchema.safeParse(fullName);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
@@ -71,7 +75,7 @@ export async function renameStudentAction(
 
 export async function removeStudentAction(studentId: string): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(studentId).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(studentId).success) return { error: "Noto'g'ri identifikator" };
   try {
     await removeStudent(ownerId, studentId);
   } catch (e) {
@@ -101,7 +105,7 @@ export async function createInviteAction(raw: unknown): Promise<ActionResult> {
 
 export async function revokeInviteAction(id: string): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   try {
     await revokeInvite(ownerId, id);
   } catch (e) {

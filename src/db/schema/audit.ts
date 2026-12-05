@@ -1,4 +1,5 @@
 import { pgTable, uuid, text, jsonb, timestamp, index, primaryKey } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { users } from "./users";
 import { students } from "./students";
 import { courseSteps } from "./courses";
@@ -18,6 +19,7 @@ export const auditLog = pgTable(
   (t) => [
     index("audit_log_created_at_idx").on(t.createdAt),
     index("audit_log_target_idx").on(t.targetType, t.targetId),
+    index("audit_log_actor_id_idx").on(t.actorId).where(sql`${t.actorId} IS NOT NULL`),
   ]
 );
 
@@ -34,5 +36,8 @@ export const dueReminders = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.stepId, t.studentId, t.dueAt] })]
+  (t) => [
+    primaryKey({ columns: [t.stepId, t.studentId, t.dueAt] }),
+    index("due_reminders_student_id_idx").on(t.studentId),
+  ]
 );

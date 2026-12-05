@@ -47,6 +47,11 @@ export const problems = pgTable(
     index("problems_source_idx").on(t.sourceId),
     // No separate index on code: the UNIQUE constraint's index covers it.
     index("problems_created_by_idx").on(t.createdBy),
+    index("problems_owner_created_idx").on(
+      t.createdBy,
+      t.createdAt.desc(),
+      t.id.desc()
+    ),
     // Full-text search index on body_md (Uzbek content -> 'simple' config)
     index("problems_body_fts_idx").using(
       "gin",
@@ -71,7 +76,10 @@ export const images = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("images_problem_id_idx").on(t.problemId)]
+  (t) => [
+    index("images_problem_id_idx").on(t.problemId),
+    index("images_storage_key_idx").on(t.storageKey),
+  ]
 );
 
 export const problemTopics = pgTable(

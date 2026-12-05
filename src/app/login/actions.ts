@@ -12,6 +12,7 @@ import {
   createSession,
   setSessionCookie,
   isLoginAllowed,
+  loginLimits,
   recordLoginAttempt,
   deleteLoginAttempts,
 } from "@/lib/auth";
@@ -87,17 +88,21 @@ export async function loginAction(
   const { email, password, next } = parsed.data;
 
   // --- Rate limit ----------------------------------------------------------
-  // Two dimensions so a noisy IP can't lock out a single email and a
-  // distributed credential-stuffing attack can't slip past per-IP limits.
+  // Tight limit per (email, IP); looser ones per IP and per email, so
+  // nobody can lock a teacher out from elsewhere by guessing against
+  // their address, yet a distributed guess run still hits a ceiling.
   // The attempt is recorded BEFORE counting (the count includes it), so a
   // parallel burst can't all pass the check; and before bcrypt, so a
   // timed-out request still counts. Only failures stay recorded.
   const ip = clientIp(await headers());
-  const keys = [`email:${email.toLowerCase()}`];
-  if (ip) keys.push(`ip:${ip}`);
+  const limits = loginLimits(email, ip);
 
-  const attemptIds = await Promise.all(keys.map(recordLoginAttempt));
-  const allowed = await Promise.all(keys.map(isLoginAllowed));
+  const attemptIds = await Promise.all(
+    limits.map((l) => recordLoginAttempt(l.identifier))
+  );
+  const allowed = await Promise.all(
+    limits.map((l) => isLoginAllowed(l.identifier, l.max))
+  );
   if (allowed.includes(false)) {
     // A refused attempt never ran, so it mustn't extend the lockout.
     await deleteLoginAttempts(attemptIds);

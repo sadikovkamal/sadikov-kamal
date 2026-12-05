@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMAGE_MAX_BYTES } from "@/lib/storage/image-upload";
 
 /**
  * Frontmatter schema for the v2 bulk-import format.
@@ -47,7 +48,9 @@ export const BUNDLE_LIMITS = {
   // Workers isolates have 128 MB: the ZIP plus everything it unpacks to
   // must fit, so both caps stay well under that.
   maxBytes: 25 * 1024 * 1024,
-  maxUncompressedBytes: 50 * 1024 * 1024,
+  maxUncompressedBytes: 32 * 1024 * 1024,
+  /** Per image — same as the editor's single-upload cap (IMAGE_MAX_BYTES). */
+  maxImageBytes: IMAGE_MAX_BYTES,
   maxEntries: 2000,
   maxProblems: 500,
   /** Each problem carries at most one image (mirrors the single-problem form). */

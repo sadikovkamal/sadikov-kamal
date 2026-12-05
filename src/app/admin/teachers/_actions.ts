@@ -18,6 +18,8 @@ import {
 } from "@/lib/teachers/mutations";
 import { createPasswordToken } from "@/lib/teachers/password-tokens";
 import { notify } from "@/lib/telegram/notify";
+import { audit } from "@/lib/audit";
+import { db } from "@/db";
 
 const idSchema = z.string().uuid();
 
@@ -76,14 +78,14 @@ export async function updateTeacherAction(
   id: string,
   raw: unknown
 ): Promise<TeacherActionResult> {
-  await requireAdminWrite();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  const admin = await requireAdminWrite();
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const parsed = teacherSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
   }
   try {
-    await updateTeacher(id, parsed.data);
+    await updateTeacher(id, parsed.data, admin.id);
   } catch (e) {
     return { error: friendly(e, "Saqlash muvaffaqiyatsiz tugadi") };
   }
@@ -93,11 +95,20 @@ export async function updateTeacherAction(
 
 /** "Parolni tiklash": a fresh 48h link; older links stop working. */
 export async function resetTeacherPasswordAction(id: string): Promise<LinkActionResult> {
-  await requireAdminWrite();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  const admin = await requireAdminWrite();
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const teacher = await findViewableTeacher(id);
   if (!teacher) return { error: "O'qituvchi topilmadi yoki bloklangan" };
   const token = await createPasswordToken(id, "reset");
+  // The link is shown to the admin, who could use it to take the account
+  // over — so issuing one always leaves a trace.
+  await audit(db, {
+    actorId: admin.id,
+    action: "teacher.reset_password",
+    targetType: "user",
+    targetId: id,
+    details: { fullName: teacher.fullName },
+  });
   await sendLinkViaBot(teacher.telegramId, linkPath(token));
   return { success: true, path: linkPath(token) };
 }
@@ -107,7 +118,7 @@ export async function setTeacherDisabledAction(
   disabled: boolean
 ): Promise<TeacherActionResult> {
   const admin = await requireAdminWrite();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   if (id === admin.id) return { error: "O'zingizni bloklay olmaysiz" };
   try {
     await setTeacherDisabled(id, disabled, admin.id);
@@ -127,11 +138,19 @@ const viewCookie = {
 
 /** Open a teacher's panel read-only ("Ko'rish"). */
 export async function startViewAsAction(id: string): Promise<TeacherActionResult> {
-  await requireRole("admin");
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
-  if (!(await findViewableTeacher(id))) {
+  const admin = await requireRole("admin");
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
+  const teacher = await findViewableTeacher(id);
+  if (!teacher) {
     return { error: "O'qituvchi topilmadi yoki bloklangan" };
   }
+  await audit(db, {
+    actorId: admin.id,
+    action: "view_as.start",
+    targetType: "user",
+    targetId: id,
+    details: { fullName: teacher.fullName },
+  });
   (await cookies()).set(VIEW_AS_COOKIE, id, viewCookie);
   redirect("/admin");
 }

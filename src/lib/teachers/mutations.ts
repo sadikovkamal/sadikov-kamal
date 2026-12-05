@@ -73,19 +73,52 @@ export async function createTeacher(
   return { id, token };
 }
 
-export async function updateTeacher(id: string, input: TeacherInput): Promise<void> {
+/**
+ * Changing the email or Telegram ID re-points who can log in / grade as
+ * this teacher, so the old and new values go to the audit log.
+ */
+export async function updateTeacher(
+  id: string,
+  input: TeacherInput,
+  actorId: string | null = null
+): Promise<void> {
   try {
-    const rows = await db
-      .update(users)
-      .set({
+    await db.transaction(async (tx) => {
+      const [before] = await tx
+        .select({
+          fullName: users.fullName,
+          email: users.email,
+          telegramId: users.telegramId,
+        })
+        .from(users)
+        .where(and(eq(users.id, id), eq(users.isTeacher, true)))
+        .for("update");
+      if (!before) throw new Error("O'qituvchi topilmadi");
+      const after = {
         fullName: input.fullName,
         email: input.email.toLowerCase(),
         telegramId: input.telegramId,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(users.id, id), eq(users.isTeacher, true)))
-      .returning({ id: users.id });
-    if (rows.length === 0) throw new Error("O'qituvchi topilmadi");
+      };
+      await tx
+        .update(users)
+        .set({ ...after, updatedAt: new Date() })
+        .where(eq(users.id, id));
+      const changes: Record<string, { old: unknown; new: unknown }> = {};
+      for (const key of ["fullName", "email", "telegramId"] as const) {
+        if (before[key] !== after[key]) {
+          changes[key] = { old: before[key], new: after[key] };
+        }
+      }
+      if (Object.keys(changes).length > 0) {
+        await audit(tx, {
+          actorId,
+          action: "teacher.update",
+          targetType: "user",
+          targetId: id,
+          details: { fullName: after.fullName, changes },
+        });
+      }
+    });
   } catch (e) {
     conflict(e);
   }

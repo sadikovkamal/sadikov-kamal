@@ -16,7 +16,7 @@ import {
   parseTopicsXlsx,
   validateTopicsBundle,
 } from "../src/lib/taxonomy/topics-xlsx";
-import { bulkCreateTopics } from "../src/lib/taxonomy/mutations";
+import { bulkCreateTopics, createTopic } from "../src/lib/taxonomy/mutations";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
@@ -44,13 +44,16 @@ async function main() {
     where: (u, { eq }) => eq(u.email, "admin@example.com"),
   }))?.id;
   assert(OWNER, "seeded admin missing — run npm run db:seed");
-  // Find any real existing topic to use as a parent reference. We'll
-  // attach our synthetic children to it so the validator finds the parent.
+  // A parent of our own: an existing topic may hold problems, and such a
+  // topic can't get children (leaf-only rule).
+  const parentTopicId = await createTopic(
+    { name: `Parent ${SUFFIX}`, parentId: null, description: null },
+    OWNER
+  );
   const [parent] = await db.select({ id: topics.id, code: topics.code })
     .from(topics)
-    .where(eq(topics.ownerId, OWNER))
-    .limit(1);
-  assert(parent, "topics table empty — run npm run db:seed");
+    .where(eq(topics.id, parentTopicId));
+  assert(parent, "smoke parent topic missing");
 
   // --- Scenario A: clean file ----------------------------------------------
   const cleanBytes = await buildXlsx([
@@ -161,6 +164,7 @@ async function main() {
   for (const code of createdCodes) {
     await db.delete(topics).where(and(eq(topics.ownerId, OWNER), eq(topics.code, code)));
   }
+  await db.delete(topics).where(eq(topics.id, parentTopicId));
   console.log("[5] cleanup ok");
 
   console.log("Smoke: PASSED");

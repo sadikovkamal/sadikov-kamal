@@ -27,12 +27,12 @@ export async function uploadImageAction(
   const prefix = formData.get("prefix");
 
   if (!(file instanceof File)) {
-    return { error: "No file provided" };
+    return { error: "Fayl yuklanmadi" };
   }
 
   const parsed = schema.safeParse({ prefix });
   if (!parsed.success) {
-    return { error: "Invalid prefix" };
+    return { error: "Noto'g'ri so'rov" };
   }
 
   try {
