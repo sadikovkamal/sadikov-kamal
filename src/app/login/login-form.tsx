@@ -1,53 +1,81 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { loginAction } from "./actions";
+import {
+  AUTH_INPUT,
+  AuthError,
+  AuthField,
+  PasswordField,
+  useErrorState,
+} from "./auth-fields";
 
 export function LoginForm({ next }: { next?: string }) {
-  const [error, setError] = useState<string | null>(null);
+  const { error, nonce, errorId, clear, fail } = useErrorState();
   const [isPending, startTransition] = useTransition();
+  const invalid = error ? true : undefined;
+  const describedBy = error ? errorId : undefined;
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        setError(null);
+        clear();
         const formData = new FormData(e.currentTarget);
         startTransition(async () => {
           const result = await loginAction(formData);
-          if (result?.error) setError(result.error);
+          if (result?.error) fail(result.error);
         });
       }}
-      className="space-y-4"
+      className="flex flex-col gap-[18px]"
+      aria-busy={isPending}
     >
       <input type="hidden" name="next" value={next ?? ""} />
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+      {error && <AuthError id={errorId} message={error} nonce={nonce} />}
+      <AuthField id="email" label="Email">
         <Input
           id="email"
           name="email"
           type="email"
           required
           autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          className={AUTH_INPUT}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Parol</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          required
-          autoComplete="current-password"
-        />
-      </div>
-      {error && <p className="text-destructive text-sm">{error}</p>}
-      <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Kirilmoqda…" : "Kirish"}
+      </AuthField>
+      <PasswordField
+        id="password"
+        name="password"
+        label="Parol"
+        required
+        autoComplete="current-password"
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+      />
+      <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
+        {isPending ? (
+          <>
+            <span className="spin border-current/30 border-t-current" aria-hidden />
+            Kirilmoqda…
+          </>
+        ) : (
+          <>
+            Kirish
+            <kbd className="kbd hidden border-current/25 bg-current/15 text-current sm:inline-flex" aria-hidden>
+              ↵
+            </kbd>
+          </>
+        )}
       </Button>
+      <p className="subtle text-[13px]">
+        Parolni unutdingizmi? Administratordan yangi havola so&apos;rang.
+      </p>
     </form>
   );
 }
