@@ -379,7 +379,7 @@ function PickerLogo({
     return (
       <div
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-[6px] border border-line bg-s2 p-0.5",
+          "relative shrink-0 overflow-hidden rounded-[6px] border border-line bg-logo p-0.5",
           sizeClass
         )}
       >

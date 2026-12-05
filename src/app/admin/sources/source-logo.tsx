@@ -54,7 +54,7 @@ export function SourceLogo({
     return (
       <div
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-lg border border-line bg-s2",
+          "relative shrink-0 overflow-hidden rounded-lg border border-line bg-logo",
           size === "lg" && "rounded-[14px]",
           // Tiny inner pad keeps SVG/PNG logos off the rounded corners
           // and matches how brand asset kits expect logos to be displayed.

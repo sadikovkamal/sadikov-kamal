@@ -44,6 +44,8 @@
   --color-err-soft: var(--g-err-soft);
   --color-info: var(--g-info);
   --color-info-soft: var(--g-info-soft);
+  /* Paper tile behind uploaded brand logos (logos assume a light ground). */
+  --color-logo: var(--g-logo);
 
   /* shadcn semantic names → Grafit */
   --color-background: var(--background);
@@ -123,6 +125,7 @@
   --g-info: #1f6fb0;
   --g-info-soft: #e3effa;
   --g-danger-solid: #c42e3c;
+  --g-logo: #ffffff;
   --g-sh: 0 1px 2px rgba(16, 18, 27, 0.06);
   --g-pop: 0 0 0 1px #d0d4dc, 0 20px 48px rgba(16, 18, 27, 0.16);
   --g-scrim: rgba(14, 16, 22, 0.32);
@@ -153,6 +156,7 @@
   --g-info: #66b7f4;
   --g-info-soft: rgba(102, 183, 244, 0.13);
   --g-danger-solid: #d23a48;
+  --g-logo: #e8eaef;
   --g-sh: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
   --g-pop: 0 0 0 1px #343a48, 0 24px 60px rgba(0, 0, 0, 0.6);
   --g-scrim: rgba(5, 6, 9, 0.6);
