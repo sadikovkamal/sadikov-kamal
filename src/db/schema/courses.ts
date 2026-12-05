@@ -38,6 +38,8 @@ export const courses = pgTable(
       .default("after_graded"),
     /** null = unlimited. */
     maxAttempts: integer("max_attempts"),
+    /** Set once, on the first draft → published; gates the "kurs ochildi" notice. */
+    firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

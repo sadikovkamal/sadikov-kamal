@@ -134,14 +134,25 @@ export async function updateCourse(
 ): Promise<void> {
   const published = await db.transaction(async (tx) => {
     const [before] = await tx
-      .select({ status: courses.status, title: courses.title })
+      .select({
+        status: courses.status,
+        title: courses.title,
+        firstPublishedAt: courses.firstPublishedAt,
+      })
       .from(courses)
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
       .for("update");
     if (!before) throw new CourseRuleError("Kurs topilmadi");
+    // Only the very first publication announces the course: draft →
+    // published → draft → published must not message everyone again.
+    const firstPublish = input.status === "published" && before.firstPublishedAt === null;
     await tx
       .update(courses)
-      .set({ ...input, updatedAt: new Date() })
+      .set({
+        ...input,
+        ...(firstPublish ? { firstPublishedAt: new Date() } : {}),
+        updatedAt: new Date(),
+      })
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
     // Roadmap 8.1.3: status changes (archive above all) go to the audit log.
     if (input.status && input.status !== before.status) {
@@ -153,7 +164,7 @@ export async function updateCourse(
         details: { title: input.title ?? before.title, from: before.status, to: input.status },
       });
     }
-    return before.status === "draft" && input.status === "published";
+    return firstPublish;
   });
   // First publication: students enrolled while it was a draft hear about it now.
   if (published) await notifyEnrolled(courseId);

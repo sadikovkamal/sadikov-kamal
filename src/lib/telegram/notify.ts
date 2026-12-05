@@ -31,8 +31,12 @@ export function appButton(text: string, path: string): SendMessageOptions | unde
   return base ? { webAppButton: { text, url: `${base}${path}` } } : undefined;
 }
 
-/** "failed" = transient (network, 5xx, rate limit): worth another try later. */
-export type DeliveryResult = "ok" | "blocked" | "failed";
+/**
+ * "failed" = transient (network, 5xx, rate limit): worth another try later.
+ * "rejected" = Telegram refused for good (chat not found, bad request, no
+ * bot token): retrying would only repeat the refusal.
+ */
+export type DeliveryResult = "ok" | "blocked" | "failed" | "rejected";
 
 /**
  * Send one bot message; never rejects. A 429 is retried once after
@@ -49,6 +53,8 @@ export function deliver(
     .then(async (result) => {
       if (result.ok || result.blocked) {
         const now = new Date();
+        // Bookkeeping only: the message outcome is already decided, so a DB
+        // hiccup here must not turn a delivered message into "failed".
         await db
           .update(students)
           .set(
@@ -61,11 +67,17 @@ export function deliver(
                 }
               : { botBlockedAt: now, updatedAt: now }
           )
-          .where(eq(students.telegramId, chatId));
+          .where(eq(students.telegramId, chatId))
+          .catch((e) => console.error("[telegram] delivery bookkeeping:", e));
         return result.ok ? ("ok" as const) : ("blocked" as const);
       }
       console.error(`[telegram] sendMessage failed: ${result.status} ${result.description}`);
-      return "failed" as const;
+      const transient =
+        result.status === 429 ||
+        result.status >= 500 ||
+        // 0 = never reached Telegram: a network error, unless there is no token at all.
+        (result.status === 0 && Boolean(process.env.TELEGRAM_BOT_TOKEN));
+      return transient ? ("failed" as const) : ("rejected" as const);
     })
     .catch((err) => {
       console.error("[telegram] notify:", err instanceof Error ? err.message : err);

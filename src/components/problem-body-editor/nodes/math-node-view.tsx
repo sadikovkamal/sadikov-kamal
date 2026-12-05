@@ -45,6 +45,7 @@ export function MathNodeView({
   updateAttributes,
   deleteNode,
   editor,
+  getPos,
 }: NodeViewProps) {
   const display = node.type.name === "mathDisplay";
   const latex: string = node.attrs.latex ?? "";
@@ -126,10 +127,25 @@ export function MathNodeView({
       deleteNode();
       return;
     }
-    if (cleaned !== latex || node.attrs.justInserted) {
+    clearInsertFlag();
+    if (cleaned !== latex) {
       updateAttributes({ latex: cleaned, justInserted: false });
     }
     setMode("none");
+  }
+
+  /**
+   * Clear the one-shot `justInserted` attr outside the undo history: were it
+   * part of the first commit, undoing that commit would bring back a node
+   * that opens straight into an empty field (and is deleted on blur).
+   */
+  function clearInsertFlag() {
+    if (!node.attrs.justInserted || !editor) return;
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    editor.view.dispatch(
+      editor.state.tr.setNodeAttribute(pos, "justInserted", false).setMeta("addToHistory", false)
+    );
   }
 
   function cancel() {
@@ -141,7 +157,7 @@ export function MathNodeView({
       return;
     }
     setDraft(revertRef.current);
-    if (node.attrs.justInserted) updateAttributes({ justInserted: false });
+    clearInsertFlag();
     setMode("none");
     // Return focus to the editor surface after cancelling.
     editor?.commands.focus();

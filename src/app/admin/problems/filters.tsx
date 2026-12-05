@@ -264,9 +264,6 @@ export function ProblemsFilterBar({
       {/* Primary row: search + filter popovers + sort */}
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox
-          // Re-seed the input whenever the URL's query changes from outside
-          // the box (chip removed, "Tozalash", Back/Forward).
-          key={search}
           initial={search}
           onCommit={(v) => {
             const next = new URLSearchParams(params.toString());
@@ -436,11 +433,28 @@ function SearchBox({
   onCommit: (v: string) => void;
 }) {
   const [value, setValue] = useState(initial);
+  // Re-seed the input when the URL's query changes from outside the box
+  // (chip removed, "Tozalash", Back/Forward) — but not when it merely
+  // catches up with what this box committed, so text typed while the
+  // navigation was pending (and the focus) survives.
+  const [seen, setSeen] = useState(initial);
+  const [committed, setCommitted] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    if (initial !== committed) {
+      setCommitted(initial);
+      setValue(initial);
+    }
+  }
+  const commit = (v: string) => {
+    setCommitted(v);
+    onCommit(v);
+  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onCommit(value.trim());
+        commit(value.trim());
       }}
       className="relative flex-1 min-w-[200px] max-w-sm"
     >
@@ -461,7 +475,7 @@ function SearchBox({
           type="button"
           onClick={() => {
             setValue("");
-            onCommit("");
+            commit("");
           }}
           className="absolute right-2 top-1/2 -translate-y-1/2 size-4 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground"
           aria-label="Tozalash"
