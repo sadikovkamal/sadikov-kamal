@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { TopicTreePicker } from "@/components/problem-form-pickers/topic-tree-picker";
 import { AgeCategoryGridPicker } from "@/components/problem-form-pickers/age-category-grid-picker";
 import { cn } from "@/lib/utils";
-import { isReadOnlyError, READ_ONLY_MESSAGE } from "@/lib/auth/read-only";
+import { toast } from "@/components/toast";
+import { useUnsavedGuard } from "@/components/use-unsaved-guard";
+import { actionErrorMessage } from "@/components/action-error";
 import type { Topic, AgeCategory } from "@/db/schema";
 import type { TestInputRaw } from "@/lib/tests/validate";
 import { createTestAction, updateTestAction } from "./_actions";
@@ -22,7 +24,7 @@ const ProblemBodyEditor = dynamic(
     ssr: false,
     loading: () => (
       <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[96px] text-muted-foreground text-sm">
-        Loading editor…
+        Muharrir yuklanmoqda…
       </div>
     ),
   }
@@ -82,6 +84,22 @@ export function TestForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  // Unsaved-changes guard: compare the editable state with what was last
+  // loaded or saved (row keys are client-only and excluded).
+  const snapshot = JSON.stringify([
+    kind,
+    bodyMd,
+    explanationMd,
+    topicIds,
+    ageCategoryIds,
+    options.map((o) => [o.bodyMd, o.isCorrect]),
+    answers.map((a) => [a.text, a.matchMode, a.tolerance]),
+  ]);
+  const [cleanSnapshot, setCleanSnapshot] = useState(snapshot);
+  const dirty = snapshot !== cleanSnapshot;
+  // Creating ends in a redirect; stand down while that save is in flight.
+  useUnsavedGuard(dirty && !readOnly && !saving);
+
   const patchOption = (key: string, patch: Partial<OptionRow>) =>
     setOptions((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const patchAnswer = (key: string, patch: Partial<AnswerRow>) =>
@@ -120,18 +138,14 @@ export function TestForm({
         const ids = res?.optionIds ?? [];
         setOptions((xs) => xs.map((x, i) => ({ ...x, id: ids[i] ?? x.id })));
         setSaved(true);
+        setCleanSnapshot(snapshot);
+        toast("Saqlandi");
         router.refresh();
       }
     } catch (err) {
       // redirect() after create surfaces as a thrown NEXT_REDIRECT.
       if ((err as { digest?: unknown })?.digest?.toString().startsWith("NEXT_REDIRECT")) throw err;
-      setError(
-        isReadOnlyError(err)
-          ? READ_ONLY_MESSAGE
-          : err instanceof Error
-            ? err.message
-            : "Saqlab bo'lmadi"
-      );
+      setError(actionErrorMessage(err, "Saqlab bo'lmadi"));
     } finally {
       setSaving(false);
     }
@@ -303,12 +317,18 @@ export function TestForm({
 
       <section className="space-y-4">
         <div className="space-y-2">
-          <Label>Mavzular</Label>
-          <TopicTreePicker available={topicsAvailable} value={topicIds} onChange={setTopicIds} />
+          <Label htmlFor="test-topics">Mavzular</Label>
+          <TopicTreePicker
+            id="test-topics"
+            available={topicsAvailable}
+            value={topicIds}
+            onChange={setTopicIds}
+          />
         </div>
         <div className="space-y-2">
-          <Label>Yosh toifasi</Label>
+          <Label id="test-age-categories-label">Yosh toifasi</Label>
           <AgeCategoryGridPicker
+            labelledBy="test-age-categories-label"
             available={ageCategoriesAvailable}
             value={ageCategoryIds}
             onChange={setAgeCategoryIds}
@@ -316,13 +336,33 @@ export function TestForm({
         </div>
       </section>
 
-      <footer className="pt-4 border-t flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 text-sm" aria-live="polite">
-          {error && <p className="text-destructive">{error}</p>}
-          {saved && <p className="text-muted-foreground">Saqlandi</p>}
+      <footer className="pt-4 border-t flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 text-sm">
+          {error && (
+            <p role="alert" className="text-destructive break-words">
+              {error}
+            </p>
+          )}
+          {saved && !dirty && !error && (
+            <p className="text-muted-foreground">Saqlandi</p>
+          )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <Button type="button" variant="ghost" onClick={() => router.back()} disabled={saving}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              if (
+                dirty &&
+                !readOnly &&
+                !window.confirm("Saqlanmagan o'zgarishlar bor. Sahifadan chiqilsinmi?")
+              ) {
+                return;
+              }
+              router.back();
+            }}
+            disabled={saving}
+          >
             Bekor qilish
           </Button>
           <Button type="submit" disabled={saving || readOnly}>

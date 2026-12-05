@@ -51,10 +51,13 @@ interface FlatNode extends SourcePickerNode {
  * current pick is visible.
  */
 export function SourcePicker({
+  id,
   available,
   value,
   onChange,
 }: {
+  /** Id for the trigger button — pairs with a <Label htmlFor>. */
+  id?: string;
   available: SourcePickerNode[];
   value: string | null;
   onChange: (id: string) => void;
@@ -140,6 +143,7 @@ export function SourcePicker({
       <PopoverTrigger
         render={
           <Button
+            id={id}
             type="button"
             variant="outline"
             className="w-full justify-between h-auto py-2"
@@ -164,7 +168,7 @@ export function SourcePicker({
         }
       />
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        className="w-(--anchor-width) p-0"
         align="start"
       >
         {/* Search */}
@@ -175,6 +179,7 @@ export function SourcePicker({
           />
           <input
             type="text"
+            aria-label="Manba qidirish"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Manba qidirish…"
@@ -200,7 +205,7 @@ export function SourcePicker({
             >
               Hammasini ochish
             </button>
-            <span className="text-muted-foreground/40">·</span>
+            <span aria-hidden>·</span>
             <button
               type="button"
               onClick={() => setExpanded(new Set())}
@@ -241,7 +246,11 @@ export function SourcePicker({
                         toggleExpand(node.id);
                       }}
                       className="shrink-0 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                      aria-label={isExpanded ? "Yopish" : "Ochish"}
+                      aria-label={
+                        isExpanded
+                          ? `${node.name}ni yopish`
+                          : `${node.name}ni ochish`
+                      }
                       aria-expanded={isExpanded}
                     >
                       <ChevronRight
@@ -260,6 +269,7 @@ export function SourcePicker({
                     type="button"
                     onClick={() => pick(node.id)}
                     disabled={parentSet.has(node.id)}
+                    aria-pressed={parentSet.has(node.id) ? undefined : isSelected}
                     title={
                       parentSet.has(node.id)
                         ? "Faqat ichki manba tanlanadi — bu guruh"
@@ -286,7 +296,7 @@ export function SourcePicker({
                       {node.name}
                     </span>
                     {node.hasChildren && (
-                      <span className="text-[10px] text-muted-foreground/60 tabular-nums shrink-0">
+                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
                         guruh
                       </span>
                     )}

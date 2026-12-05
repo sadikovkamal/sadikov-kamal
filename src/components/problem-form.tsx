@@ -10,6 +10,7 @@ import {
   Controller,
   useFormContext,
   useWatch,
+  type FieldErrors,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
 import { imageSizeError } from "@/lib/storage/image-upload";
 import { MetadataForm } from "@/components/metadata-form";
+import { useUnsavedGuard } from "@/components/use-unsaved-guard";
+import { actionErrorMessage } from "@/components/action-error";
 import type { Topic, AgeCategory, Method } from "@/db/schema";
 import type { SourcePickerNode } from "@/components/problem-form-pickers/source-picker";
 import {
@@ -37,7 +40,7 @@ const ProblemBodyEditor = dynamic(
     ssr: false,
     loading: () => (
       <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
-        Loading editor…
+        Muharrir yuklanmoqda…
       </div>
     ),
   }
@@ -64,6 +67,15 @@ const formSchema = z.object({
 });
 
 export type ProblemFormValues = z.infer<typeof formSchema>;
+
+/** Top-to-bottom order of the fields on screen. */
+const FIELD_ORDER = [
+  "topicIds",
+  "sourceId",
+  "ageCategoryIds",
+  "methodIds",
+  "bodyMd",
+] as const;
 
 export interface ProblemFormProps {
   mode: "create" | "edit";
@@ -97,10 +109,31 @@ export function ProblemForm({
   });
   const [isSaving, setIsSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Saving ends in a redirect, so the guard must stand down while it runs.
+  const [submitted, setSubmitted] = useState(false);
+  useUnsavedGuard(methods.formState.isDirty && !submitted);
+
+  // Validation failed: bring the first offending field into view — on a
+  // long form the message would otherwise sit above the fold, unseen.
+  function onInvalid(
+    errors: FieldErrors<ProblemFormValues>,
+    event?: React.BaseSyntheticEvent
+  ) {
+    const first = FIELD_ORDER.find((name) => errors[name]);
+    const form = event?.target;
+    if (!first || !(form instanceof HTMLFormElement)) return;
+    const wrapper = form.querySelector<HTMLElement>(`[data-field="${first}"]`);
+    if (!wrapper) return;
+    wrapper.scrollIntoView({ behavior: "smooth", block: "center" });
+    wrapper
+      .querySelector<HTMLElement>("button, [contenteditable='true'], input")
+      ?.focus({ preventScroll: true });
+  }
 
   async function onSubmit(values: ProblemFormValues) {
     setIsSaving(true);
     setServerError(null);
+    setSubmitted(true);
     try {
       const result =
         mode === "create"
@@ -108,6 +141,7 @@ export function ProblemForm({
           : await updateProblemAction(problemId!, values);
       if (result && "error" in result) {
         setServerError(result.error);
+        setSubmitted(false);
       }
     } catch (e) {
       if (
@@ -119,7 +153,8 @@ export function ProblemForm({
       ) {
         throw e;
       }
-      setServerError(e instanceof Error ? e.message : "Save failed");
+      setSubmitted(false);
+      setServerError(actionErrorMessage(e, "Saqlab bo'lmadi"));
     } finally {
       setIsSaving(false);
     }
@@ -128,7 +163,7 @@ export function ProblemForm({
   return (
     <FormProvider {...methods}>
       <form
-        onSubmit={methods.handleSubmit(onSubmit)}
+        onSubmit={methods.handleSubmit(onSubmit, onInvalid)}
         className="space-y-6"
       >
         {/* Metadata first — Topics lead the form, so the writer commits to
@@ -143,7 +178,7 @@ export function ProblemForm({
           />
         </section>
 
-        <section className="space-y-3">
+        <section className="space-y-3" data-field="bodyMd">
           <div className="flex items-center justify-between gap-3">
             <SectionLabel>Masala matni</SectionLabel>
             <Controller
@@ -167,10 +202,10 @@ export function ProblemForm({
         </section>
 
         {/* Inline footer — actions sit at the bottom of the form. */}
-        <footer className="pt-4 border-t flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
+        <footer className="pt-4 border-t flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1" role="alert">
             {serverError && (
-              <p className="text-sm text-destructive truncate">
+              <p className="text-sm text-destructive break-words">
                 {serverError}
               </p>
             )}
@@ -179,7 +214,17 @@ export function ProblemForm({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => router.back()}
+              onClick={() => {
+                if (
+                  methods.formState.isDirty &&
+                  !window.confirm(
+                    "Saqlanmagan o'zgarishlar bor. Sahifadan chiqilsinmi?"
+                  )
+                ) {
+                  return;
+                }
+                router.back();
+              }}
               disabled={isSaving}
             >
               Bekor qilish
@@ -209,7 +254,11 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 function FieldHint({ message }: { message?: unknown }) {
   if (typeof message !== "string" || !message) return null;
-  return <p className="text-destructive text-xs mt-2">{message}</p>;
+  return (
+    <p role="alert" className="text-destructive text-xs mt-2">
+      {message}
+    </p>
+  );
 }
 
 type ImageValue = z.infer<typeof imageSchema> | null;
@@ -270,6 +319,8 @@ function ImageUploadField({
         type="file"
         accept={IMAGE_ACCEPT}
         className="sr-only"
+        aria-label="Masala rasmi fayli"
+        tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) handleFile(f);
@@ -314,7 +365,11 @@ function ImageUploadField({
           {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
         </Button>
       )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

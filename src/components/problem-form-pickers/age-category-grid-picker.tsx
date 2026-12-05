@@ -14,10 +14,13 @@ import type { AgeCategory } from "@/db/schema";
  * options at a glance.
  */
 export function AgeCategoryGridPicker({
+  labelledBy,
   available,
   value,
   onChange,
 }: {
+  /** Id of the visible label naming this group. */
+  labelledBy?: string;
   available: AgeCategory[];
   value: string[];
   onChange: (v: string[]) => void;
@@ -34,7 +37,11 @@ export function AgeCategoryGridPicker({
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2">
+    <div
+      role="group"
+      aria-labelledby={labelledBy}
+      className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2"
+    >
       {sorted.map((c) => {
         const isSelected = value.includes(c.id);
         return (
@@ -76,7 +83,7 @@ export function AgeCategoryGridPicker({
                 >
                   {c.name}
                 </p>
-                <code className="font-mono text-[10px] tabular-nums text-muted-foreground/70">
+                <code className="font-mono text-[10px] tabular-nums text-muted-foreground">
                   {c.code}
                 </code>
               </div>

@@ -30,6 +30,16 @@ import type { ActiveMathfieldStorage } from "../schema/extensions";
 
 type EditMode = "none" | "visual" | "raw";
 
+/**
+ * Freshly-inserted nodes whose "open straight into editing" has already been
+ * consumed. Tracked here instead of clearing the `justInserted` attr on
+ * mount: that needed a transaction dispatched from an effect, which made
+ * TipTap call flushSync mid-lifecycle (a React warning) — and dispatching it
+ * any later re-renders the node view under the open MathLive field. The attr
+ * itself is cleared with the first commit/cancel, from an event handler.
+ */
+const consumedInserts = new WeakSet<object>();
+
 export function MathNodeView({
   node,
   updateAttributes,
@@ -38,20 +48,26 @@ export function MathNodeView({
 }: NodeViewProps) {
   const display = node.type.name === "mathDisplay";
   const latex: string = node.attrs.latex ?? "";
-  const justInserted: boolean = Boolean(node.attrs.justInserted);
+  const justInserted: boolean =
+    Boolean(node.attrs.justInserted) && !consumedInserts.has(node);
 
   // Draft holds the in-progress value while editing; committed on Enter/blur.
   const [draft, setDraft] = useState(latex);
   const [mode, setMode] = useState<EditMode>(justInserted ? "visual" : "none");
   // The value to restore if the user cancels (Escape).
   const revertRef = useRef(latex);
+  // Set while the MathField is being torn down on purpose (commit, Escape,
+  // or the switch to raw LaTeX). Chromium fires `focusout` for a removed
+  // element, which would otherwise run the blur-commit again — saving the
+  // draft the user just cancelled, or committing twice. Cleared when a
+  // field takes focus again.
+  const closingFieldRef = useRef(false);
 
-  // Clear the one-shot justInserted flag once we've consumed it to open editing.
+  // The one-shot flag is consumed by this mount: a view re-created for the
+  // same node must not reopen editing.
   useEffect(() => {
-    if (justInserted) {
-      updateAttributes({ justInserted: false });
-    }
-    // Run once on mount for a freshly-inserted node.
+    consumedInserts.add(node);
+    // Mount-only, for the node this view was created with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -67,6 +83,7 @@ export function MathNodeView({
     ).activeMathfield;
   };
   const registerActiveField = (field: MathfieldElement) => {
+    closingFieldRef.current = false;
     myFieldRef.current = field;
     const s = getStorage();
     if (s) s.field = field;
@@ -82,30 +99,41 @@ export function MathNodeView({
 
   function enterEdit(next: EditMode) {
     if (!editable) return;
+    closingFieldRef.current = false;
     revertRef.current = latex;
     setDraft(latex);
     setMode(next);
   }
 
-  function commit() {
+  /**
+   * `value` is the field's own current content when the caller has it (the
+   * MathLive wrapper always does). The `draft` state can lag a keystroke or
+   * two behind a fast typist — Enter right after typing would otherwise
+   * commit a truncated formula, or delete it as "empty".
+   */
+  function commit(value: string = draft) {
+    // Leaving on purpose: the field is about to unmount, and browsers that
+    // fire `focusout` for a removed element must not commit a second time.
+    closingFieldRef.current = true;
     clearActiveField();
     // Unfilled MathLive placeholders aren't KaTeX-renderable — strip them so a
     // partially-filled template (e.g. `\frac{5}{\placeholder{}}`) still renders
     // and a fully-empty one collapses to nothing (deleted below).
-    const cleaned = draft.replace(/\\placeholder\{\}/g, "");
+    const cleaned = value.replace(/\\placeholder\{\}/g, "");
     // An empty formula must never persist — it would serialize to a bare `$$`
     // and corrupt the surrounding markdown on re-parse. Remove it instead.
     if (cleaned.trim() === "") {
       deleteNode();
       return;
     }
-    if (cleaned !== latex) {
-      updateAttributes({ latex: cleaned });
+    if (cleaned !== latex || node.attrs.justInserted) {
+      updateAttributes({ latex: cleaned, justInserted: false });
     }
     setMode("none");
   }
 
   function cancel() {
+    closingFieldRef.current = true;
     clearActiveField();
     // A freshly-inserted formula that was never filled → remove it entirely.
     if (revertRef.current.trim() === "") {
@@ -113,6 +141,7 @@ export function MathNodeView({
       return;
     }
     setDraft(revertRef.current);
+    if (node.attrs.justInserted) updateAttributes({ justInserted: false });
     setMode("none");
     // Return focus to the editor surface after cancelling.
     editor?.commands.focus();
@@ -130,7 +159,7 @@ export function MathNodeView({
         as={display ? "div" : "span"}
         className={
           display
-            ? "pbe-math pbe-math-display my-3 block"
+            ? "pbe-math pbe-math-display my-3 block text-center"
             : "pbe-math pbe-math-inline inline-block"
         }
         data-math-display={display ? "" : undefined}
@@ -148,7 +177,11 @@ export function MathNodeView({
               enterEdit("visual");
             }
           }}
-          aria-label={latex.trim() ? `Edit formula: ${latex}` : "Empty formula, click to edit"}
+          aria-label={
+            latex.trim()
+              ? `Formulani tahrirlash: ${latex}`
+              : "Bo'sh formula, tahrirlash uchun bosing"
+          }
         >
           {restMarkup ? (
             <span dangerouslySetInnerHTML={{ __html: restMarkup }} />
@@ -186,13 +219,14 @@ export function MathNodeView({
             onCommit={commit}
             onCancel={cancel}
             onFocusField={registerActiveField}
-            onBlurField={(relatedTarget) => {
+            onBlurField={(relatedTarget, value) => {
               // Focus moved to a formula-toolbar control → keep this field open
               // (the toolbar is about to insert here and refocus it). Otherwise
               // the user clicked away, so commit.
               const el = relatedTarget as HTMLElement | null;
               if (el?.closest?.("[data-formula-tool]")) return;
-              commit();
+              if (closingFieldRef.current) return;
+              commit(value);
             }}
           />
         ) : (
@@ -202,9 +236,10 @@ export function MathNodeView({
             value={draft}
             spellCheck={false}
             className="min-w-40 rounded-sm border border-input bg-transparent px-2 py-1 font-mono text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            placeholder="raw LaTeX…"
+            placeholder="LaTeX matni…"
+            aria-label="LaTeX matni"
             onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
+            onBlur={() => commit()}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -224,15 +259,16 @@ export function MathNodeView({
             // fire and close editing before the toggle runs.
             onMouseDown={(e) => {
               e.preventDefault();
+              if (mode === "visual") closingFieldRef.current = true;
               setMode(mode === "visual" ? "raw" : "visual");
             }}
             className="rounded-sm px-1 font-mono hover:text-foreground hover:underline"
             aria-pressed={mode === "raw"}
-            title="Toggle raw LaTeX editing"
+            title="LaTeX matnini tahrirlash rejimi"
           >
             {"</> LaTeX"}
           </button>
-          <span className="opacity-60">Enter to commit · Esc to cancel</span>
+          <span>Enter — saqlash · Esc — bekor qilish</span>
         </div>
       </span>
     </NodeViewWrapper>

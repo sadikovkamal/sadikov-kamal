@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -32,10 +32,13 @@ import type { Topic } from "@/db/schema";
  * - Selected topics are shown as removable badges below the trigger.
  */
 export function TopicTreePicker({
+  id,
   available,
   value,
   onChange,
 }: {
+  /** Id for the trigger button — pairs with a <Label htmlFor>. */
+  id?: string;
   available: Topic[];
   value: string[];
   onChange: (v: string[]) => void;
@@ -88,6 +91,15 @@ export function TopicTreePicker({
     return { allow, expandedExtra };
   }, [searchLower, tree]);
 
+  // A stale draft can still hold a parent id (the node gained children
+  // later). It is not shown as selected, so drop it from the value too —
+  // otherwise it would satisfy "at least one" validation and be submitted.
+  useEffect(() => {
+    if (value.some((v) => parentSet.has(v))) {
+      onChange(value.filter((v) => !parentSet.has(v)));
+    }
+  }, [value, parentSet, onChange]);
+
   function toggleCollapse(id: string) {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -118,6 +130,7 @@ export function TopicTreePicker({
         <PopoverTrigger
           render={
             <Button
+              id={id}
               type="button"
               variant="outline"
               className="w-full justify-between"
@@ -132,7 +145,7 @@ export function TopicTreePicker({
           }
         />
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] p-0"
+          className="w-(--anchor-width) p-0"
           align="start"
         >
           {/* Search bar */}
@@ -143,6 +156,7 @@ export function TopicTreePicker({
             />
             <input
               type="text"
+              aria-label="Mavzu qidirish"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Mavzu qidirish…"
@@ -232,7 +246,8 @@ function TreeRows({
         return (
           <div key={node.topic.id}>
             <div
-              role={parentSet.has(node.topic.id) ? undefined : "button"}
+              role={parentSet.has(node.topic.id) ? undefined : "checkbox"}
+              aria-checked={parentSet.has(node.topic.id) ? undefined : isSelected}
               tabIndex={parentSet.has(node.topic.id) ? undefined : 0}
               className={cn(
                 "group flex items-center gap-1.5 px-2 py-1.5 text-sm rounded-sm transition-colors",
@@ -244,11 +259,7 @@ function TreeRows({
               style={{ paddingLeft: `${depth * 16 + 8}px` }}
               aria-disabled={parentSet.has(node.topic.id) || undefined}
               aria-label={
-                parentSet.has(node.topic.id)
-                  ? undefined
-                  : isSelected
-                    ? `${node.topic.name} mavzusini tanlovdan olib tashlash`
-                    : `${node.topic.name} mavzusini tanlash`
+                parentSet.has(node.topic.id) ? undefined : node.topic.name
               }
               title={
                 parentSet.has(node.topic.id)
@@ -280,6 +291,7 @@ function TreeRows({
                       ? `${node.topic.name}ni ochish`
                       : `${node.topic.name}ni yopish`
                   }
+                  aria-expanded={!isCollapsed}
                 >
                   <Chevron className="size-3.5" aria-hidden />
                 </button>

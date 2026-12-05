@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useState, useTransition } from "react";
+import { memo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -21,6 +21,8 @@ import {
 import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "@/components/toast";
+import { actionErrorMessage } from "@/components/action-error";
 import {
   Dialog,
   DialogContent,
@@ -120,9 +122,10 @@ export function ProblemsList({
     const newPage = Math.max(1, Math.floor(firstItemIndex / size) + 1);
     if (newPage <= 1) next.delete("page");
     else next.set("page", String(newPage));
+    // A display preference, not a destination — keep it out of history.
     startTransition(() => {
       const qs = next.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname);
+      router.replace(qs ? `${pathname}?${qs}` : pathname);
     });
   }
 
@@ -134,9 +137,6 @@ export function ProblemsList({
     const pageIds = rows.map((r) => r.id);
     if (checked) selectMany(pageIds);
     else deselectMany(pageIds);
-  }
-  function toggleOne(id: string) {
-    toggle(id);
   }
 
   async function bulkDelete() {
@@ -152,8 +152,9 @@ export function ProblemsList({
       // on other pages that wasn't part of this delete stays selected.
       deselectMany(result.deletedIds);
       setConfirmOpen(false);
+      toast(`${result.deletedIds.length} ta masala o'chirildi`);
     } catch (e) {
-      setDeleteError(e instanceof Error ? e.message : "Delete failed");
+      setDeleteError(actionErrorMessage(e, "O'chirib bo'lmadi"));
     } finally {
       setIsDeleting(false);
     }
@@ -194,9 +195,9 @@ export function ProblemsList({
     // flex-col fills the height handed down by the page. Toolbar and
     // pagination are shrink-0; the <ul> is the only flex-1/overflow-y-auto
     // element, so wheel-scroll lives inside the list, not the document.
-    <div className="flex flex-col gap-3 flex-1 min-h-0">
+    <div className="flex flex-col gap-3 lg:flex-1 lg:min-h-0">
       {/* Top toolbar: select-all + selection bar */}
-      <div className="flex items-center justify-between gap-3 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0">
         <div className="flex items-center gap-3 min-w-0 flex-wrap">
           <label className="inline-flex items-center gap-2 text-xs text-muted-foreground select-none cursor-pointer">
             <Checkbox
@@ -240,7 +241,7 @@ export function ProblemsList({
         </div>
 
         {selected.size > 0 && (
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <Button
               variant="ghost"
               size="xs"
@@ -301,19 +302,19 @@ export function ProblemsList({
 
       {/* Block cards — the scroll viewport. pr-1 keeps a hair of space
           between the rightmost card edge and the scrollbar. */}
-      <ul className="space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
+      <ul className="space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
         {rows.map((r) => (
           <ProblemCard
             key={r.id}
             row={r}
             selected={selected.has(r.id)}
-            onToggle={() => toggleOne(r.id)}
+            onToggle={toggle}
           />
         ))}
       </ul>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground pt-1 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground pt-1 shrink-0">
         <div className="flex items-center gap-3 flex-wrap">
           <span className="tabular-nums">
             {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} /{" "}
@@ -384,7 +385,9 @@ export function ProblemsList({
             </DialogDescription>
           </DialogHeader>
           {deleteError && (
-            <p className="text-destructive text-sm">{deleteError}</p>
+            <p role="alert" className="text-destructive text-sm">
+              {deleteError}
+            </p>
           )}
           <DialogFooter>
             <Button
@@ -410,14 +413,17 @@ export function ProblemsList({
 
 /* -------------------------- Card -------------------------------------- */
 
-function ProblemCard({
+// Memoized: ticking one checkbox changes `selected` for that card only, so
+// the other (up to 200) cards — each with KaTeX HTML — skip re-rendering.
+// `onToggle` is the context's stable callback, not a per-row closure.
+const ProblemCard = memo(function ProblemCard({
   row,
   selected,
   onToggle,
 }: {
   row: ProblemListResult["rows"][number];
   selected: boolean;
-  onToggle: () => void;
+  onToggle: (id: string) => void;
 }) {
   const stripe = stripeColor(row.topics[0]?.name ?? row.code);
   return (
@@ -446,7 +452,7 @@ function ProblemCard({
             >
               <Checkbox
                 checked={selected}
-                onCheckedChange={onToggle}
+                onCheckedChange={() => onToggle(row.id)}
                 aria-label={`Tanlash ${row.code}`}
               />
             </div>
@@ -577,11 +583,11 @@ function ProblemCard({
       </div>
     </li>
   );
-}
+});
 
 function CardActions({ code }: { code: string }) {
   return (
-    <div className="flex items-center gap-0.5 opacity-40 group-hover:opacity-100 transition-opacity">
+    <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 lg:opacity-40 lg:group-hover:opacity-100">
       <Button
         variant="ghost"
         size="icon-xs"
@@ -674,9 +680,14 @@ function PageInput({
   // approach would remount and steal focus).
   // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   const [prevPage, setPrevPage] = useState(page);
+  // Enter commits and the navigation then disables the input, which blurs
+  // it and would commit again before `page` catches up — remember the
+  // target that is already on its way.
+  const [pending, setPending] = useState<number | null>(null);
   if (page !== prevPage) {
     setPrevPage(page);
     setRaw(String(page));
+    setPending(null);
   }
 
   function commit() {
@@ -687,6 +698,8 @@ function PageInput({
     }
     const clamped = Math.min(totalPages, Math.max(1, n));
     if (clamped !== page) {
+      if (pending === clamped) return;
+      setPending(clamped);
       onGo(clamped);
     } else {
       // Clean up any leading-zeros or stray chars the user typed.

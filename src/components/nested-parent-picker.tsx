@@ -180,7 +180,7 @@ export function NestedParentPicker({
         }
       />
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        className="w-(--anchor-width) p-0"
         align="start"
       >
         {/* Search — flat string-match across all node names, with
@@ -193,6 +193,7 @@ export function NestedParentPicker({
           />
           <input
             type="text"
+            aria-label={searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
@@ -301,7 +302,11 @@ function TreeRows({
                     onToggleCollapse(node.option.id);
                   }}
                   className="my-1 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 shrink-0"
-                  aria-label={isCollapsed ? "Ochish" : "Yopish"}
+                  aria-label={
+                    isCollapsed
+                      ? `${node.option.name}ni ochish`
+                      : `${node.option.name}ni yopish`
+                  }
                   aria-expanded={!isCollapsed}
                 >
                   <Chevron className="size-3.5" aria-hidden />
