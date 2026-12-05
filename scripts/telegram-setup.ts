@@ -27,7 +27,8 @@ async function main() {
   const webhook = await setWebhook({
     url: `${origin}/api/telegram/webhook`,
     secret_token: TELEGRAM_WEBHOOK_SECRET,
-    allowed_updates: ["message"],
+    // my_chat_member: the user blocked / unblocked the bot.
+    allowed_updates: ["message", "my_chat_member"],
   });
   if (!webhook.ok) throw new Error(`setWebhook failed: ${webhook.description}`);
   console.log(`webhook -> ${origin}/api/telegram/webhook`);

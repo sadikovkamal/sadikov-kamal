@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { checkWebhookSecret, replyForUpdate } from "@/lib/telegram/webhook";
-import { markBotStarted } from "@/lib/students/mutations";
+import { botAccessChange, checkWebhookSecret, replyForUpdate } from "@/lib/telegram/webhook";
+import { markBotBlocked, markBotStarted } from "@/lib/students/mutations";
 
 /**
  * Telegram bot webhook (registered by scripts/telegram-setup.ts).
@@ -24,7 +24,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const reply = replyForUpdate(await request.json(), process.env.APP_URL);
+    const update = await request.json();
+    // Blocked / unblocked the bot: keep the teacher's "can't be reached" flag true.
+    const access = botAccessChange(update);
+    if (access) {
+      await (access.blocked ? markBotBlocked : markBotStarted)(access.telegramId);
+      return new Response(null, { status: 200 });
+    }
+    const reply = replyForUpdate(update, process.env.APP_URL);
     if (reply) {
       // Private /start or /help: the bot can message this user from now on
       // (private chat id = user id). Never let the DB block the reply.

@@ -12,6 +12,10 @@ export function checkWebhookSecret(
 
 /** The slice of a Telegram Update this handler reads. */
 interface Update {
+  my_chat_member?: {
+    chat?: { id?: number; type?: string };
+    new_chat_member?: { status?: string };
+  };
   message?: {
     text?: string;
     chat?: { id?: number; type?: string };
@@ -39,6 +43,22 @@ export const HELP_TEXT = [
   `Muddat tugashidan bir kun oldin eslatma keladi. Muddat tugagach yechim qabul qilinmaydi.`,
   `Taklif havolasi ishlamasa yoki kurs ko'rinmasa, o'qituvchingizga yozing.`,
 ].join("\n");
+
+/**
+ * `my_chat_member` in a private chat: the user blocked ("kicked") or
+ * unblocked ("member") the bot. Null for anything else.
+ */
+export function botAccessChange(
+  update: Update
+): { telegramId: number; blocked: boolean } | null {
+  const m = update.my_chat_member;
+  const id = m?.chat?.id;
+  const status = m?.new_chat_member?.status;
+  if (typeof id !== "number" || m?.chat?.type !== "private") return null;
+  if (status === "kicked") return { telegramId: id, blocked: true };
+  if (status === "member") return { telegramId: id, blocked: false };
+  return null;
+}
 
 /**
  * Build the sendMessage reply for /start, /start <payload>, /help (also

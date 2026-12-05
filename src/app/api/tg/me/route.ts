@@ -23,7 +23,9 @@ export async function GET(request: Request) {
   let invite: RedeemResult | undefined;
   if (startParam) {
     invite = await redeemInvite(startParam, user);
-    if (invite.ok && invite.joined) {
+    // Welcome new group members only: a member joining one more course
+    // through a course link already knows the bot.
+    if (invite.ok && invite.newMember) {
       await notify(user.id, welcomeText(invite.teacherName));
     }
   }
@@ -36,6 +38,8 @@ export async function GET(request: Request) {
       teacher: roles.teacher !== null,
       student: roles.student !== null,
       invite: invite && (invite.ok ? "ok" : invite.reason),
+      // True only on the call that actually joined (not on reloads).
+      inviteJoined: invite?.ok ? invite.joined : false,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

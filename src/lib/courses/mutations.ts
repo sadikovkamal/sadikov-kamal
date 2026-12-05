@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { audit } from "@/lib/audit";
+import { notifyEnrolled } from "./notifications";
 import {
   courses,
   courseEnrollments,
@@ -131,7 +132,7 @@ export async function updateCourse(
   courseId: string,
   input: Partial<CourseSettings> & { status?: Course["status"] }
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  const published = await db.transaction(async (tx) => {
     const [before] = await tx
       .select({ status: courses.status, title: courses.title })
       .from(courses)
@@ -152,7 +153,10 @@ export async function updateCourse(
         details: { title: input.title ?? before.title, from: before.status, to: input.status },
       });
     }
+    return before.status === "draft" && input.status === "published";
   });
+  // First publication: students enrolled while it was a draft hear about it now.
+  if (published) await notifyEnrolled(courseId);
 }
 
 // ---- tree nodes ------------------------------------------------------------
@@ -167,6 +171,8 @@ export async function addNode(
   const { table, parent, parentLevel } = LEVEL[level];
   return db.transaction(async (tx) => {
     await ownedCourseOf(tx, ownerId, parentLevel, parentId);
+    // Parallel adds under one parent must not read the same max(position).
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${parentId}, 0))`);
     const rows = (await tx.execute(sql`
       INSERT INTO ${sql.raw(table)} (${sql.raw(parent)}, title, position)
       SELECT ${parentId}::uuid, ${title}, coalesce(max(position) + 1, 0)
@@ -328,9 +334,10 @@ export async function updateStep(ownerId: string, stepId: string, patch: StepPat
   await db.transaction(async (tx) => {
     await ownedCourseOf(tx, ownerId, "step", stepId);
     const [step] = await tx
-      .select({ kind: courseSteps.kind })
+      .select({ kind: courseSteps.kind, maxPoints: courseSteps.maxPoints })
       .from(courseSteps)
-      .where(eq(courseSteps.id, stepId));
+      .where(eq(courseSteps.id, stepId))
+      .for("update");
     const set =
       step!.kind === "text"
         ? { bodyMd: patch.bodyMd }
@@ -341,6 +348,23 @@ export async function updateStep(ownerId: string, stepId: string, patch: StepPat
       .update(courseSteps)
       .set({ ...set, updatedAt: new Date() })
       .where(eq(courseSteps.id, stepId));
+    // Stored scores were frozen at answer time: keep them in line with the
+    // new maximum (tests: all-or-nothing; problems: capped, never raised).
+    const max = patch.maxPoints;
+    if (max !== undefined && max !== step!.maxPoints) {
+      if (step!.kind === "test") {
+        await tx.execute(sql`
+          UPDATE submissions SET score = CASE WHEN is_correct THEN ${max}::int ELSE 0 END,
+            updated_at = now()
+          WHERE step_id = ${stepId} AND kind = 'test'
+        `);
+      } else if (step!.kind === "problem") {
+        await tx.execute(sql`
+          UPDATE submissions SET score = ${max}::int, updated_at = now()
+          WHERE step_id = ${stepId} AND kind = 'problem' AND score > ${max}::int
+        `);
+      }
+    }
   });
 }
 
@@ -375,31 +399,42 @@ export async function setPointDueDate(
 
 // ---- enrollments -----------------------------------------------------------
 
-/** Enroll (or re-enroll after removal). Idempotent. */
+/**
+ * Enroll (or re-enroll after removal). Idempotent. Returns the students
+ * who were actually (re-)enrolled — already active ones are left out.
+ */
 export async function upsertEnrollment(
   tx: Pick<typeof db, "insert">,
   courseId: string,
-  studentId: string
-): Promise<void> {
-  await tx
+  studentIds: string | string[]
+): Promise<string[]> {
+  const ids = typeof studentIds === "string" ? [studentIds] : studentIds;
+  if (ids.length === 0) return [];
+  const rows = await tx
     .insert(courseEnrollments)
-    .values({ courseId, studentId })
+    .values(ids.map((studentId) => ({ courseId, studentId })))
     .onConflictDoUpdate({
       target: [courseEnrollments.courseId, courseEnrollments.studentId],
       set: { removedAt: null, enrolledAt: new Date() },
       setWhere: isNotNull(courseEnrollments.removedAt),
-    });
+    })
+    .returning({ studentId: courseEnrollments.studentId });
+  return rows.map((r) => r.studentId);
 }
 
-/** Enroll students of the owner's current group into the owner's course. */
+/**
+ * Enroll students of the owner's current group into the owner's course.
+ * The newly enrolled get a bot message (published courses only; a draft
+ * announces itself when it is published). Returns their ids.
+ */
 export async function enrollStudents(
   ownerId: string,
   courseId: string,
   studentIds: string[]
-): Promise<void> {
+): Promise<string[]> {
   const ids = [...new Set(studentIds)];
-  if (ids.length === 0) return;
-  await db.transaction(async (tx) => {
+  if (ids.length === 0) return [];
+  const added = await db.transaction(async (tx) => {
     await ownedCourseOf(tx, ownerId, "course", courseId);
     const own = await tx
       .select({ id: teacherStudents.studentId })
@@ -412,8 +447,10 @@ export async function enrollStudents(
         )
       );
     if (own.length !== ids.length) throw new CourseRuleError("O'quvchi topilmadi");
-    for (const id of ids) await upsertEnrollment(tx, courseId, id);
+    return upsertEnrollment(tx, courseId, ids);
   });
+  await notifyEnrolled(courseId, added);
+  return added;
 }
 
 /** Remove from the course; the row stays (removed_at) for history. */
@@ -468,7 +505,8 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
       .returning({ id: courses.id });
     const newId = copy!.id;
 
-    // Each level: insert the copies in order, map old id → new id.
+    // Each level: one read, one multi-row insert; ids are minted here so
+    // the old id → new id map needs no RETURNING round trip per row.
     const copyLevel = async (level: Exclude<NodeLevel, "step">, parentMap: Map<string, string>) => {
       const { table, parent } = LEVEL[level];
       const map = new Map<string, string>();
@@ -478,14 +516,18 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
         SELECT id, ${sql.raw(parent)} AS parent_id, title, position FROM ${sql.raw(table)}
         WHERE ${sql.raw(parent)} IN (${olds}) ORDER BY position, id
       `)) as unknown as Array<{ id: string; parent_id: string; title: string; position: number }>;
-      for (const r of rows) {
-        const [ins] = (await tx.execute(sql`
-          INSERT INTO ${sql.raw(table)} (${sql.raw(parent)}, title, position)
-          VALUES (${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position})
-          RETURNING id
-        `)) as unknown as Array<{ id: string }>;
-        map.set(r.id, ins!.id);
-      }
+      if (rows.length === 0) return map;
+      for (const r of rows) map.set(r.id, crypto.randomUUID());
+      const values = sql.join(
+        rows.map(
+          (r) =>
+            sql`(${map.get(r.id)!}::uuid, ${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position}::int)`
+        ),
+        sql`, `
+      );
+      await tx.execute(sql`
+        INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position) VALUES ${values}
+      `);
       return map;
     };
     const chapters = await copyLevel("chapter", new Map([[courseId, newId]]));

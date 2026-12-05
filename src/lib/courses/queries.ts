@@ -64,20 +64,21 @@ export async function getCourseTree(ownerId: string, courseId: string) {
       .select()
       .from(courseChapters)
       .where(eq(courseChapters.courseId, courseId))
-      .orderBy(asc(courseChapters.position)),
+      // id breaks position ties the same way the student view does.
+      .orderBy(asc(courseChapters.position), asc(courseChapters.id)),
     db
       .select({ id: courseStages.id, chapterId: courseStages.chapterId, title: courseStages.title })
       .from(courseStages)
       .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
       .where(eq(courseChapters.courseId, courseId))
-      .orderBy(asc(courseStages.position)),
+      .orderBy(asc(courseStages.position), asc(courseStages.id)),
     db
       .select({ id: coursePoints.id, stageId: coursePoints.stageId, title: coursePoints.title })
       .from(coursePoints)
       .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
       .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
       .where(eq(courseChapters.courseId, courseId))
-      .orderBy(asc(coursePoints.position)),
+      .orderBy(asc(coursePoints.position), asc(coursePoints.id)),
     db
       .select({
         step: courseSteps,
@@ -134,7 +135,7 @@ export async function getOptionsFor(questionIds: string[]) {
 }
 
 /** Students currently enrolled, named as the owner names them. */
-export async function listEnrollments(ownerId: string, courseId: string) {
+export async function listEnrollments(ownerId: string, courseId: string, onlyStudentId?: string) {
   if (!UUID.test(courseId)) return [];
   return db
     .select({
@@ -155,7 +156,8 @@ export async function listEnrollments(ownerId: string, courseId: string) {
       and(
         eq(courseEnrollments.courseId, courseId),
         eq(courses.ownerId, ownerId),
-        isNull(courseEnrollments.removedAt)
+        isNull(courseEnrollments.removedAt),
+        onlyStudentId ? eq(courseEnrollments.studentId, onlyStudentId) : undefined
       )
     )
     .orderBy(asc(teacherStudents.fullName));

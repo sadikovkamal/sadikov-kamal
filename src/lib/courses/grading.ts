@@ -20,7 +20,7 @@ import { audit } from "@/lib/audit";
 import { listSolutions } from "@/lib/problems/solutions";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
-import { notify } from "@/lib/telegram/notify";
+import { appButton, notify } from "@/lib/telegram/notify";
 import { getCourse, listEnrollments } from "./queries";
 
 /**
@@ -367,7 +367,8 @@ export async function gradeSubmission(
     (result.status === "graded"
       ? `${where} baholandi: ${result.score} / ${result.max} ball.`
       : `${where} qaytarildi — yechimni qayta yuboring.`) +
-      (result.comment ? `\nO'qituvchi izohi: ${result.comment}` : "")
+      (result.comment ? `\nO'qituvchi izohi: ${result.comment}` : ""),
+    appButton("Ochish", `/tg/s/${result.stepId}`)
   );
   return { status: result.status, score: result.score };
 }
@@ -383,9 +384,10 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
   if (!course) return null;
   const [allSteps, enrolled] = await Promise.all([
     stepsOfCourse(ownerId, courseId),
-    listEnrollments(ownerId, courseId),
+    // The student card needs one row, not the whole class.
+    listEnrollments(ownerId, courseId, onlyStudentId),
   ]);
-  const people = onlyStudentId ? enrolled.filter((e) => e.id === onlyStudentId) : enrolled;
+  const people = enrolled;
   const steps = allSteps.filter((s) => s.kind === "test" || s.kind === "problem");
   const stepIds = allSteps.map((s) => s.id);
   const studentIds = people.map((p) => p.id);
