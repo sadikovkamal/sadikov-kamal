@@ -3,30 +3,33 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  BookOpen,
-  Library,
-  GraduationCap,
-  FolderTree,
-  FilePlus,
-  Wrench,
-  Users,
+  Home,
+  Inbox,
+  Sigma,
   ListChecks,
-  Contact,
   Layers,
-  ClipboardCheck,
-  Activity,
-  ScrollText,
+  Users,
+  FolderTree,
+  Lightbulb,
+  BookOpen,
+  GraduationCap,
+  BarChart3,
+  IdCard,
+  History,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-interface NavItem {
+export interface NavItem {
   href: string;
   label: string;
+  /** Short label for the phone tab-bar. */
+  short?: string;
   icon: LucideIcon;
   /** When true, prefix-match so `/admin/problems/123` activates Masalalar. */
   prefix?: boolean;
+  /** Second key of the "G then …" shortcut. */
+  goKey?: string;
 }
 
 export interface NavRoles {
@@ -34,40 +37,48 @@ export interface NavRoles {
   teacher: boolean;
 }
 
-interface NavSection {
+export interface NavSection {
   label?: string;
   /** Which role sees the section. An admin+teacher account sees both. */
   role: keyof NavRoles;
   items: NavItem[];
 }
 
-const SECTIONS: NavSection[] = [
+export const NAV_SECTIONS: NavSection[] = [
   {
     role: "teacher",
-    items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { href: "/admin", label: "Bosh sahifa", short: "Bosh", icon: Home, goKey: "H" },
+      {
+        href: "/admin/submissions",
+        label: "Topshiriqlar",
+        short: "Baholash",
+        icon: Inbox,
+        prefix: true,
+        goKey: "B",
+      },
+    ],
   },
   {
     role: "teacher",
     label: "Kontent",
     items: [
-      { href: "/admin/problems", label: "Masalalar", icon: BookOpen, prefix: true },
-      { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true },
-      { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true },
-      { href: "/admin/students", label: "O'quvchilar", icon: Contact, prefix: true },
-      { href: "/admin/submissions", label: "Topshiriqlar", icon: ClipboardCheck, prefix: true },
+      { href: "/admin/problems", label: "Masalalar", icon: Sigma, prefix: true, goKey: "M" },
+      { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true, goKey: "T" },
+      { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
+      { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },
     ],
   },
   {
     role: "teacher",
     label: "Taksonomiya",
     items: [
-      { href: "/admin/problems/new", label: "Masala yaratish", icon: FilePlus },
       { href: "/admin/topics", label: "Mavzular", icon: FolderTree, prefix: true },
-      { href: "/admin/methods", label: "Metodlar", icon: Wrench, prefix: true },
-      { href: "/admin/sources", label: "Manbalar", icon: Library, prefix: true },
+      { href: "/admin/methods", label: "Metodlar", icon: Lightbulb, prefix: true },
+      { href: "/admin/sources", label: "Manbalar", icon: BookOpen, prefix: true },
       {
         href: "/admin/age-categories",
-        label: "Yosh toifasi",
+        label: "Yosh toifalari",
         icon: GraduationCap,
         prefix: true,
       },
@@ -77,25 +88,27 @@ const SECTIONS: NavSection[] = [
     role: "admin",
     label: "Boshqaruv",
     items: [
-      { href: "/admin/platform", label: "Platforma", icon: Activity },
-      { href: "/admin/teachers", label: "O'qituvchilar", icon: Users, prefix: true },
-      { href: "/admin/audit", label: "Audit jurnali", icon: ScrollText },
+      { href: "/admin/platform", label: "Platforma", icon: BarChart3, goKey: "P" },
+      { href: "/admin/teachers", label: "O'qituvchilar", icon: IdCard, prefix: true },
+      { href: "/admin/audit", label: "Audit jurnali", icon: History },
     ],
   },
 ];
 
-const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
+const ALL_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
-/** Most-specific match wins. If both `/admin/problems` (prefix) and
- *  `/admin/problems/new` (exact) match the pathname, only the longer
- *  href stays active so the nav doesn't double-highlight. */
+export function visibleSections(roles: NavRoles): NavSection[] {
+  return NAV_SECTIONS.filter((s) => roles[s.role]);
+}
+
+/** Most-specific match wins. */
 function matches(pathname: string, item: NavItem): boolean {
   return item.prefix
     ? pathname === item.href || pathname.startsWith(`${item.href}/`)
     : pathname === item.href;
 }
 
-function isActive(pathname: string, item: NavItem): boolean {
+export function isActive(pathname: string, item: NavItem): boolean {
   if (!matches(pathname, item)) return false;
   const longerMatch = ALL_ITEMS.some(
     (other) =>
@@ -106,63 +119,70 @@ function isActive(pathname: string, item: NavItem): boolean {
   return !longerMatch;
 }
 
+/**
+ * Sidebar navigation. `mode`:
+ *  - "full"    — 240px sidebar / drawer: icon + label + section titles
+ *  - "rail"    — 60px rail: icons only
+ *  - "auto"    — rail on 1024–1279px, full from 1280px (pure CSS)
+ */
 export function SidebarNav({
-  collapsed = false,
+  mode,
   roles,
+  onNavigate,
 }: {
-  collapsed?: boolean;
+  mode: "full" | "rail" | "auto";
   roles: NavRoles;
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const sections = SECTIONS.filter((s) => roles[s.role]);
+  const sections = visibleSections(roles);
+  // Classes that show only when the label is visible.
+  const label =
+    mode === "full" ? "" : mode === "rail" ? "hidden" : "hidden xl:inline";
+  const titleCls =
+    mode === "full" ? "block" : mode === "rail" ? "hidden" : "hidden xl:block";
+  const sepCls =
+    mode === "full" ? "hidden" : mode === "rail" ? "block" : "block xl:hidden";
 
   return (
-    <nav
-      className={cn(
-        "flex-1 flex flex-col overflow-y-auto py-3",
-        collapsed ? "gap-2 px-1.5" : "gap-4 px-2"
-      )}
-    >
+    <nav aria-label="Asosiy" className="flex flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-2.5 pb-3">
       {sections.map((section, i) => (
-        <div key={i} className="space-y-0.5">
-          {section.label && !collapsed && (
-            <p className="px-3 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground/70 font-medium">
-              {section.label}
-            </p>
-          )}
-          {/* Subtle separator between groups when collapsed */}
-          {section.label && collapsed && i > 0 && (
-            <div className="mx-2 mb-1 h-px bg-border" aria-hidden />
+        <div key={i} className="flex flex-col gap-px">
+          {section.label && (
+            <>
+              <p className={cn("cap px-2.5 pt-1 pb-1.5 text-[10.5px]", titleCls)}>
+                {section.label}
+              </p>
+              {i > 0 && (
+                <div className={cn("mx-2 mb-1.5 h-px bg-line", sepCls)} aria-hidden />
+              )}
+            </>
           )}
           {section.items.map((item) => {
             const Icon = item.icon;
             const active = isActive(pathname, item);
-
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                title={collapsed ? item.label : undefined}
+                title={mode === "full" ? undefined : item.label}
                 className={cn(
-                  "flex items-center rounded-md text-[13px] transition-colors",
-                  collapsed
-                    ? "size-9 justify-center mx-auto"
-                    : "gap-2.5 px-3 h-8",
+                  "flex h-9 items-center gap-2.5 rounded-[7px] px-2.5 text-[13.5px] no-underline! transition-[background,color] duration-[120ms] lg:h-8",
+                  mode === "rail" && "justify-center px-0",
+                  mode === "auto" && "justify-center px-0 xl:justify-start xl:px-2.5",
                   active
-                    ? "bg-[var(--accent-brand)]/10 text-[var(--accent-brand-strong)] font-medium"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    ? "bg-s3 font-medium text-ink shadow-[inset_0_0_0_1px_var(--g-line2)]"
+                    : "text-ink2 hover:bg-s2 hover:text-ink"
                 )}
               >
                 <Icon
-                  className={cn(
-                    "size-4 shrink-0",
-                    active && "text-[var(--accent-brand)]"
-                  )}
+                  className={cn("size-4 shrink-0", active ? "text-acc-ink" : "text-ink3")}
                   aria-hidden
-                  strokeWidth={active ? 2 : 1.75}
+                  strokeWidth={1.75}
                 />
-                {!collapsed && <span>{item.label}</span>}
+                <span className={cn("flex-1 truncate", label)}>{item.label}</span>
               </Link>
             );
           })}
