@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { listCourses } from "@/lib/courses/queries";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { EmptyState } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
 import { NewCourseButton, StatusBadge } from "./course-ui";
 
@@ -11,58 +12,104 @@ export const metadata: Metadata = {
   description: "Kurslar ro'yxati.",
 };
 
+type Row = Awaited<ReturnType<typeof listCourses>>[number];
+
+/** First letter of the title as the course's math glyph. */
+function glyph(title: string) {
+  return (title.trim()[0] ?? "K").toUpperCase();
+}
+
+function CourseCard({ c, i }: { c: Row; i: number }) {
+  const archived = c.status === "archived";
+  return (
+    <Link
+      href={`/admin/courses/${c.id}`}
+      className={cn(
+        "card lift rise flex min-h-[148px] flex-col gap-3 p-4 text-ink no-underline! sm:p-[18px]",
+        i < 4 && `d${i + 1}`,
+        archived && "opacity-70"
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span
+          aria-hidden
+          className={cn(
+            "math flex size-10 items-center justify-center rounded-[10px] text-[18px]",
+            c.status === "published" ? "bg-acc-soft text-acc-ink" : "bg-s3 text-ink2"
+          )}
+        >
+          {glyph(c.title)}
+        </span>
+        <StatusBadge status={c.status} />
+      </div>
+      <b className={cn("text-[15px] leading-snug font-semibold", archived ? "text-ink2" : "text-ink")}>
+        {c.title}
+      </b>
+      <span className="mono mt-auto text-[12px] text-ink3">
+        <span className="tnum">{c.stepCount}</span> step · <span className="tnum">{c.studentCount}</span>{" "}
+        o&apos;quvchi · {formatDate(c.updatedAt)}
+      </span>
+    </Link>
+  );
+}
+
 export default async function CoursesPage() {
   const { ownerId, readOnly } = await getOwnerScope();
   const rows = await listCourses(ownerId);
+  const active = rows.filter((c) => c.status !== "archived");
+  const archived = rows.filter((c) => c.status === "archived");
+  const grid = "grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:gap-3.5";
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6 sm:gap-8">
       <PageHeader
+        eyebrow="Kontent"
         title="Kurslar"
         subtitle="Bob → Stage → Point → Step tuzilmasidagi kurslar. O'quvchilar ularni Telegram Mini App'da o'qiydi."
-        actions={!readOnly && <NewCourseButton />}
+        actions={!readOnly && rows.length > 0 && <NewCourseButton />}
       />
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th className="text-left font-medium px-3 py-2">Nomi</th>
-                <th className="text-left font-medium px-3 py-2">Holat</th>
-                <th className="text-right font-medium px-3 py-2">Steplar</th>
-                <th className="text-right font-medium px-3 py-2">O&apos;quvchilar</th>
-                <th className="text-left font-medium px-3 py-2">O&apos;zgargan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">
-                    Hali kurs yo&apos;q.
-                  </td>
-                </tr>
-              )}
-              {rows.map((c) => (
-                <tr key={c.id} className={c.status === "archived" ? "opacity-60" : undefined}>
-                  <td className="px-3 py-2 font-medium">
-                    <Link href={`/admin/courses/${c.id}`} className="hover:underline">
-                      {c.title}
-                    </Link>
-                  </td>
-                  <td className="px-3 py-2">
-                    <StatusBadge status={c.status} />
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{c.stepCount}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{c.studentCount}</td>
-                  <td className="px-3 py-2 text-xs text-muted-foreground">
-                    {formatDate(c.updatedAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      {rows.length === 0 ? (
+        <div className="card">
+          <EmptyState
+            glyph="∅"
+            title="Hali kurs yo'q"
+            actions={!readOnly && <NewCourseButton />}
+          >
+            Birinchi kursni yarating: boblar, bosqichlar va qadamlar — matn, video, masala va testlar.
+          </EmptyState>
         </div>
-      </div>
+      ) : (
+        <>
+          <section aria-labelledby="courses-active" className="flex flex-col gap-3">
+            <h2 id="courses-active" className="cap flex items-center gap-2">
+              Faol <span className="chip h-[18px] px-1.5 text-[11px]">{active.length}</span>
+            </h2>
+            {active.length === 0 ? (
+              <p className="subtle text-[13px]">Faol kurs yo&apos;q — hammasi arxivda.</p>
+            ) : (
+              <div className={grid}>
+                {active.map((c, i) => (
+                  <CourseCard key={c.id} c={c} i={i} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {archived.length > 0 && (
+            <section aria-labelledby="courses-archived" className="flex flex-col gap-3">
+              <h2 id="courses-archived" className="cap flex items-center gap-2">
+                Arxiv <span className="chip h-[18px] px-1.5 text-[11px]">{archived.length}</span>
+              </h2>
+              <div className={grid}>
+                {archived.map((c, i) => (
+                  <CourseCard key={c.id} c={c} i={i} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

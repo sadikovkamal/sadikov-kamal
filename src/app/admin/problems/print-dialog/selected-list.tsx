@@ -79,15 +79,15 @@ export function SelectedList({
   // the server fetch resolves.
   if (problems === "loading") {
     return (
-      <ul className="flex flex-col gap-1 px-3 pb-3">
+      <ul className="flex flex-col gap-1.5 px-4" aria-busy="true">
         {orderedIds.map((id) => (
           <li
             key={id}
-            className="flex items-center gap-2 rounded-md border border-border/60 bg-muted/30 px-2 py-1.5"
+            className="flex h-10 items-center gap-2.5 rounded-lg border border-line bg-bg px-2.5"
           >
-            <div className="h-3 w-6 animate-pulse rounded bg-muted" />
-            <div className="h-3 w-16 animate-pulse rounded bg-muted" />
-            <div className="h-3 flex-1 animate-pulse rounded bg-muted" />
+            <span className="skel h-3 w-5" />
+            <span className="skel h-3 w-16" />
+            <span className="skel h-3 flex-1" />
           </li>
         ))}
       </ul>
@@ -96,7 +96,10 @@ export function SelectedList({
 
   if (typeof problems === "object" && !Array.isArray(problems)) {
     return (
-      <div className="mx-3 mb-3 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
+      <div
+        role="alert"
+        className="mx-4 rounded-lg bg-err-soft px-3 py-2 text-[12.5px] text-err"
+      >
         {problems.error}
       </div>
     );
@@ -128,14 +131,14 @@ export function SelectedList({
 
   if (orderedIds.length === 0) {
     return (
-      <p className="px-3 pb-3 text-xs text-muted-foreground">
+      <p className="subtle px-4 text-[12.5px]">
         Tanlangan masala yo&apos;q.
       </p>
     );
   }
 
   return (
-    <ul className="flex flex-col gap-1 px-3 pb-3">
+    <ul className="flex flex-col gap-1.5 px-4">
       {orderedIds.map((id, idx) => {
         const problem = byId.get(id);
         if (!problem) return null;
@@ -143,27 +146,28 @@ export function SelectedList({
         return (
           <li
             key={id}
-            className="group/row flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-1.5 py-1 text-xs"
+            className="group/row flex items-center gap-2 rounded-lg border border-line bg-bg py-1 pr-1 pl-2.5 text-[12.5px]"
           >
-            <span className="w-9 shrink-0 text-right font-mono text-[10px] text-muted-foreground">
+            <span className="mono subtle w-auto min-w-5 shrink-0 text-right text-[11px]">
               {formatNumber(idx, numberStyle)}
             </span>
-            <span className="shrink-0 rounded bg-muted px-1 py-px font-mono text-[10px] text-muted-foreground">
+            <span className="mono acc shrink-0 text-[11.5px]">
               {problem.code}
             </span>
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-foreground/80",
-                !preview && "italic text-muted-foreground",
+                "min-w-0 flex-1 truncate text-ink2",
+                !preview && "italic text-ink3",
               )}
               title={preview}
             >
               {preview || "(bo'sh)"}
             </span>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className="flex shrink-0 items-center">
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="size-10 sm:size-6"
                 onClick={() => moveUp(idx)}
                 disabled={idx === 0}
                 aria-label="Yuqoriga"
@@ -173,6 +177,7 @@ export function SelectedList({
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="size-10 sm:size-6"
                 onClick={() => moveDown(idx)}
                 disabled={idx === orderedIds.length - 1}
                 aria-label="Pastga"
@@ -182,8 +187,9 @@ export function SelectedList({
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="size-10 sm:size-6"
                 onClick={() => onRemove(id)}
-                aria-label="O'chirish"
+                aria-label="Ro'yxatdan olib tashlash"
               >
                 <X className="size-3" aria-hidden />
               </Button>

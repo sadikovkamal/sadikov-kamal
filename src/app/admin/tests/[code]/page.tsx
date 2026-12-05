@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getTestByCode } from "@/lib/tests/queries";
 import { MarkdownPreview } from "@/components/markdown-preview";
+import { Code } from "@/components/grafit";
+import { PageHeader } from "../../_components/page-header";
 import { TestForm } from "../test-form";
 import { loadTestTaxonomy } from "../_taxonomy";
 import { TryPanel } from "./try-panel";
@@ -33,22 +33,22 @@ export default async function EditTestPage({
   if (!q) notFound();
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2 pb-5 border-b">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Link href="/admin/tests" className="hover:text-foreground transition-colors">
-            Testlar
-          </Link>
-          <ChevronRight className="size-3" aria-hidden />
-          <span className="font-mono tabular-nums text-foreground/80">{q.code}</span>
-        </nav>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-tight">Testni tahrirlash</h1>
-          {!readOnly && <DeleteTestButton code={q.code} />}
-        </div>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        crumbs={[{ label: "Testlar", href: "/admin/tests" }, { label: q.code }]}
+        title="Testni tahrirlash"
+        meta={
+          <>
+            <Code>{q.code}</Code>
+            <span className={q.kind === "closed" ? "chip" : "chip a"}>
+              {q.kind === "closed" ? "Yopiq · variantli" : "Ochiq · javob yoziladi"}
+            </span>
+          </>
+        }
+        actions={!readOnly ? <DeleteTestButton code={q.code} /> : undefined}
+      />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+      <div className="rise d1 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <TestForm
           code={q.code}
           readOnly={readOnly}
@@ -69,14 +69,19 @@ export default async function EditTestPage({
           ageCategoriesAvailable={ageCategoriesAvailable}
         />
 
-        <aside className="xl:sticky xl:top-6 xl:self-start rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm p-5 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">Sinab ko&apos;rish</h2>
-            <p className="text-xs text-muted-foreground mt-1">
+        <aside
+          aria-label="Sinab ko'rish"
+          className="card flex flex-col gap-4 p-4 sm:p-5 xl:sticky xl:top-6 xl:self-start"
+        >
+          <div className="flex flex-col gap-1">
+            <p className="cap">Sinab ko&apos;rish</p>
+            <p className="text-[12.5px] text-ink3">
               Saqlangan savolga o&apos;quvchi kabi javob bering.
             </p>
           </div>
-          <MarkdownPreview source={q.bodyMd} className="text-sm" />
+          <div className="rounded-lg border border-line bg-bg p-3">
+            <MarkdownPreview source={q.bodyMd} className="text-[14px]" />
+          </div>
           <TryPanel
             code={q.code}
             options={

@@ -1,7 +1,13 @@
 "use client";
 
 import { Controller, useFormContext } from "react-hook-form";
-import { Label } from "@/components/ui/label";
+import {
+  AlertCircle,
+  BookMarked,
+  FolderTree,
+  GraduationCap,
+  Lightbulb,
+} from "lucide-react";
 import { TopicTreePicker } from "@/components/problem-form-pickers/topic-tree-picker";
 import { AgeCategoryGridPicker } from "@/components/problem-form-pickers/age-category-grid-picker";
 import { MethodTreePicker } from "@/components/problem-form-pickers/method-tree-picker";
@@ -19,15 +25,13 @@ export interface MetadataFormProps {
 }
 
 /**
- * Three pickers, each visually paired with its admin section:
+ * Grafit definition-list layout: a 150px label column (icon + label +
+ * required star) beside each picker; stacks to one column on phones.
  *
- *   Mavzular     → /admin/topics-style nested tree (popover, multi-select)
- *   Manba        → /admin/sources-style card navigation (popover, single-select)
- *   Yosh toifasi → /admin/age-categories-style card grid (inline, multi-select)
- *
- * Inline cards for age categories because the set is small (~12) and
- * stable; popovers for the bigger / hierarchical ones so the form
- * stays compact when nothing's open.
+ *   Mavzular     → nested tree (popover, multi-select, chips inline)
+ *   Manba        → nested tree (popover, single-select)
+ *   Yosh toifasi → inline toggle grid (small, stable set)
+ *   Metodlar     → nested tree (popover, multi-select, optional)
  */
 export function MetadataForm({
   topicsAvailable,
@@ -39,11 +43,16 @@ export function MetadataForm({
   const errors = formState.errors;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-y-4">
       {/* Topics — placed first so the writer commits to classification
-          before drafting the body. Spans both columns. */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Mavzular</Label>
+          before drafting the body. */}
+      <Row
+        id="meta-topics"
+        icon={<FolderTree aria-hidden />}
+        label="Mavzular"
+        required
+        error={errors.topicIds?.message}
+      >
         <Controller
           control={control}
           name="topicIds"
@@ -55,12 +64,15 @@ export function MetadataForm({
             />
           )}
         />
-        <FieldError message={errors.topicIds?.message} />
-      </div>
+      </Row>
 
-      {/* Source */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Manba</Label>
+      <Row
+        id="meta-source"
+        icon={<BookMarked aria-hidden />}
+        label="Manba"
+        required
+        error={errors.sourceId?.message}
+      >
         <Controller
           control={control}
           name="sourceId"
@@ -72,12 +84,16 @@ export function MetadataForm({
             />
           )}
         />
-        <FieldError message={errors.sourceId?.message} />
-      </div>
+      </Row>
 
-      {/* Age category — inline card grid (matches /admin/age-categories). */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Yosh toifasi</Label>
+      {/* Age category — inline toggle grid (small, stable set). */}
+      <Row
+        id="meta-age"
+        icon={<GraduationCap aria-hidden />}
+        label="Yosh toifasi"
+        required
+        error={errors.ageCategoryIds?.message}
+      >
         <Controller
           control={control}
           name="ageCategoryIds"
@@ -89,17 +105,16 @@ export function MetadataForm({
             />
           )}
         />
-        <FieldError message={errors.ageCategoryIds?.message} />
-      </div>
+      </Row>
 
       {/* Methods — optional, can be zero or more. */}
-      <div className="space-y-2 lg:col-span-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <Label>Metodlar</Label>
-          <span className="text-[11px] text-muted-foreground italic">
-            ixtiyoriy
-          </span>
-        </div>
+      <Row
+        id="meta-methods"
+        icon={<Lightbulb aria-hidden />}
+        label="Metodlar"
+        hint="ixtiyoriy"
+        error={errors.methodIds?.message}
+      >
         <Controller
           control={control}
           name="methodIds"
@@ -111,13 +126,61 @@ export function MetadataForm({
             />
           )}
         />
-        <FieldError message={errors.methodIds?.message} />
-      </div>
+      </Row>
     </div>
+  );
+}
+
+function Row({
+  id,
+  icon,
+  label,
+  required,
+  hint,
+  error,
+  children,
+}: {
+  id: string;
+  icon: React.ReactNode;
+  label: string;
+  required?: boolean;
+  hint?: string;
+  error?: unknown;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div
+        id={id}
+        className="muted flex items-center gap-2 text-[13.5px] sm:min-h-9 sm:self-start [&_svg]:size-[15px] [&_svg]:shrink-0 [&_svg]:text-ink3"
+      >
+        {icon}
+        <span>{label}</span>
+        {required && (
+          <span className="text-err" aria-hidden>
+            *
+          </span>
+        )}
+        {hint && <span className="subtle text-[11.5px]">· {hint}</span>}
+      </div>
+      <div
+        role="group"
+        aria-labelledby={id}
+        className="-mt-3 flex min-w-0 flex-col gap-2 sm:mt-0"
+      >
+        {children}
+        <FieldError message={error} />
+      </div>
+    </>
   );
 }
 
 function FieldError({ message }: { message?: unknown }) {
   if (typeof message !== "string" || !message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p role="alert" className="flex items-center gap-1.5 text-[12.5px] text-err">
+      <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+      {message}
+    </p>
+  );
 }

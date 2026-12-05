@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getCourse } from "@/lib/courses/queries";
+import { formatDate } from "@/lib/utils";
+import { PageHeader } from "../../_components/page-header";
 import { CourseTabs, StatusActions, StatusBadge } from "../course-ui";
 
 export default async function CourseLayout({
@@ -18,24 +18,21 @@ export default async function CourseLayout({
   if (!course) notFound();
 
   return (
-    <div className="space-y-5">
-      <header className="space-y-3">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Link href="/admin/courses" className="hover:text-foreground transition-colors">
-            Kurslar
-          </Link>
-          <ChevronRight className="size-3" aria-hidden />
-          <span className="truncate text-foreground/80">{course.title}</span>
-        </nav>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight truncate">{course.title}</h1>
-            <StatusBadge status={course.status} />
-          </div>
-          {!readOnly && <StatusActions courseId={course.id} status={course.status} />}
-        </div>
+    <div className="flex flex-col gap-5 sm:gap-6">
+      <div className="flex flex-col gap-4 border-b border-line pb-4">
+        <PageHeader
+          crumbs={[{ label: "Kurslar", href: "/admin/courses" }, { label: course.title }]}
+          title={<span className="break-words">{course.title}</span>}
+          meta={
+            <>
+              <StatusBadge status={course.status} />
+              <span className="mono text-[12px] text-ink3">o&apos;zgargan {formatDate(course.updatedAt)}</span>
+            </>
+          }
+          actions={!readOnly && <StatusActions courseId={course.id} status={course.status} />}
+        />
         <CourseTabs courseId={course.id} />
-      </header>
+      </div>
       {children}
     </div>
   );

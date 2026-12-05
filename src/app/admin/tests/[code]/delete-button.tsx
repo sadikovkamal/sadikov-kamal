@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -27,23 +27,48 @@ export function DeleteTestButton({ code }: { code: string }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="destructive" size="sm">{"O'chirish"}</Button>} />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{"Bu testni o'chirasizmi?"}</DialogTitle>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (isPending) return;
+        setOpen(o);
+      }}
+    >
+      <DialogTrigger
+        render={
+          <button type="button" className="btn sm d max-sm:h-11">
+            <Trash2 aria-hidden />
+            O&apos;chirish
+          </button>
+        }
+      />
+      <DialogContent role="alertdialog" className="sm:max-w-md" showCloseButton={!isPending}>
+        <DialogHeader className="gap-3">
+          <span
+            className="flex size-10 items-center justify-center rounded-[10px] bg-err-soft text-err"
+            aria-hidden
+          >
+            <Trash2 className="size-[18px]" />
+          </span>
+          <DialogTitle>Bu testni o&apos;chirasizmi?</DialogTitle>
           <DialogDescription>
-            {"Bu amal qaytarib bo'lmaydi. Savol, variantlar va javoblar o'chiriladi."}
+            <span className="mono text-ink">{code}</span> — savol, variantlar va javoblar o&apos;chiriladi.
+            Bu amalni qaytarib bo&apos;lmaydi.
           </DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-[13px] text-err">
+            {error}
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+          <button type="button" className="btn" onClick={() => setOpen(false)} disabled={isPending}>
             Bekor qilish
-          </Button>
-          <Button variant="destructive" onClick={onDelete} disabled={isPending}>
-            {isPending ? "O'chirilmoqda…" : "O'chirish"}
-          </Button>
+          </button>
+          <button type="button" className="btn dd min-w-32" onClick={onDelete} disabled={isPending}>
+            {isPending && <span className="spin border-white/35 border-t-white" aria-hidden />}
+            {isPending ? "O'chirilmoqda" : "O'chirish"}
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

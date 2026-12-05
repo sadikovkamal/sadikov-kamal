@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { AlertTriangle, Download, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DEFAULT_PRINT_CONFIG,
   type PrintConfig,
@@ -76,6 +82,8 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
   const [partial, setPartial] = useState<{ failedImages: number } | null>(null);
   const [missingNotice, setMissingNotice] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  // < md only: which pane is visible (config vs. preview).
+  const [mobilePane, setMobilePane] = useState<"config" | "preview">("config");
 
   // Track the previous `open` value so we can run reset/snapshot logic
   // exactly on the false → true and true → false transitions. A naive
@@ -255,30 +263,69 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         // Width / height drive the two-column layout below. `p-0` so
-        // the sticky header/footer can paint edge-to-edge; `gap-0`
-        // overrides DialogContent's default 1rem grid gap, otherwise a
-        // strip of background shows between the header and the body.
-        className="sm:max-w-[1100px] h-[85vh] p-0 overflow-hidden gap-0 flex flex-col"
+        // the header/footer can paint edge-to-edge; `gap-0` overrides
+        // DialogContent's default grid gap. Phones get the bottom-sheet
+        // (ui/Dialog) at near-full height.
+        className="flex h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:h-[85vh] sm:max-w-[1100px]"
         showCloseButton={false}
       >
-        {/* Sticky header */}
-        <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-heading text-base font-medium">
-              Chop etish
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {selectedCount} ta tanlangan
-            </span>
+        {/* Header */}
+        <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-[18px]">
+          <div className="min-w-0">
+            <DialogTitle className="pr-0 text-[17px]">
+              Word&apos;ga chop etish
+            </DialogTitle>
+            <DialogDescription className="mt-0.5 text-[13px] text-ink3">
+              <span className="mono tnum">{selectedCount}</span> ta masala
+              tanlangan
+            </DialogDescription>
+          </div>
+          <DialogClose
+            render={
+              <button
+                type="button"
+                className="btn g ic h-11 w-11 sm:h-[30px] sm:w-[30px]"
+                aria-label="Yopish"
+              />
+            }
+          >
+            <X aria-hidden />
+          </DialogClose>
+        </div>
+
+        {/* < md: one pane at a time, switched by a segmented control. */}
+        <div className="shrink-0 border-b border-line px-4 pb-3 md:hidden">
+          <div className="seg w-full" role="tablist" aria-label="Chop etish bo'limlari">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "config"}
+              onClick={() => setMobilePane("config")}
+              className="h-10! flex-1 justify-center"
+            >
+              Sozlamalar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === "preview"}
+              onClick={() => setMobilePane("preview")}
+              className="h-10! flex-1 justify-center"
+            >
+              Ko&apos;rinish
+            </button>
           </div>
         </div>
 
-        {/* Two-column body. Each pane scrolls independently — the left
-            via `overflow-y-auto` inside ConfigPanel, the right via the
-            preview's own scroll. `min-h-0` is essential so the flex
-            child collapses correctly inside `h-[85vh]`. */}
-        <div className="grid min-h-0 flex-1 grid-cols-[20rem_1fr]">
-          <aside className="min-h-0 overflow-hidden border-r">
+        {/* Body. Each pane scrolls independently. `min-h-0` is essential
+            so the flex child collapses correctly inside the fixed height. */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[18rem_minmax(0,1fr)] md:border-t md:border-line lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <aside
+            className={cn(
+              "min-h-0 overflow-hidden md:block md:border-r md:border-line",
+              mobilePane === "config" ? "block" : "hidden"
+            )}
+          >
             <ConfigPanel
               config={config}
               setConfig={setConfig}
@@ -288,7 +335,13 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
               onRemove={handleRemove}
             />
           </aside>
-          <section className="min-h-0 overflow-hidden">
+          <section
+            aria-label="Hujjat ko'rinishi"
+            className={cn(
+              "min-h-0 overflow-hidden md:block",
+              mobilePane === "preview" ? "block" : "hidden"
+            )}
+          >
             <PrintPreview
               config={config}
               problems={problems}
@@ -297,49 +350,61 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
           </section>
         </div>
 
-        {/* Sticky footer with status banners + actions. Banners stack
-            above the buttons so they remain visible even when the user
-            scrolls the panes above. */}
-        <div className="shrink-0 border-t bg-muted/30">
+        {/* Footer: status banners + actions. Banners stack above the
+            buttons so they remain visible while the panes scroll. */}
+        <div className="shrink-0 border-t border-line bg-bg">
           {missingNotice && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
-              <span className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="size-3" aria-hidden />
-                {missingNotice}
-              </span>
-            </div>
+            <p className="flex items-center gap-2 border-b border-line bg-warn-soft px-4 py-2 text-[12.5px] text-warn sm:px-5">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              {missingNotice}
+            </p>
           )}
           {partial && partial.failedImages > 0 && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
-              <span className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="size-3" aria-hidden />
-                {partial.failedImages} ta rasm yuklanmadi.
-              </span>
-            </div>
+            <p className="flex items-center gap-2 border-b border-line bg-warn-soft px-4 py-2 text-[12.5px] text-warn sm:px-5">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              {partial.failedImages} ta rasm yuklanmadi.
+            </p>
           )}
           {downloadError && (
-            <div className="border-b border-destructive/30 bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
+            <p
+              role="alert"
+              className="flex items-center gap-2 border-b border-line bg-err-soft px-4 py-2 text-[12.5px] text-err sm:px-5"
+            >
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
               {downloadError}
-            </div>
+            </p>
           )}
-          <div className="flex items-center justify-end gap-2 px-4 py-3">
-            <Button
-              variant="outline"
+          <div className="flex flex-col-reverse gap-2 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:pb-3">
+            <p className="muted hidden items-center gap-2 text-[12.5px] sm:mr-auto lg:flex">
+              <span className="mono acc">.docx</span>
+              Formulalar OMML ko&apos;rinishida — Word&apos;da tahrirlanadi.
+            </p>
+            <button
+              type="button"
+              className="btn h-11 sm:h-9"
               onClick={() => onOpenChange(false)}
               disabled={isGenerating}
             >
               Bekor qilish
-            </Button>
-            <Button onClick={handleDownload} disabled={downloadDisabled}>
+            </button>
+            <button
+              type="button"
+              className="btn p h-11 sm:h-9"
+              onClick={handleDownload}
+              disabled={downloadDisabled}
+            >
               {isGenerating ? (
                 <>
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  <span className="spin" aria-hidden />
                   Tayyorlanmoqda…
                 </>
               ) : (
-                "Yuklab olish .docx"
+                <>
+                  <Download aria-hidden />
+                  Yuklab olish .docx
+                </>
               )}
-            </Button>
+            </button>
           </div>
         </div>
       </DialogContent>

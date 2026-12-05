@@ -140,7 +140,7 @@ export function MathNodeView({
           contentEditable={false}
           role="button"
           tabIndex={0}
-          className="cursor-pointer rounded-sm outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+          className="cursor-pointer rounded-[4px] outline-none"
           onClick={() => enterEdit("visual")}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -148,13 +148,17 @@ export function MathNodeView({
               enterEdit("visual");
             }
           }}
-          aria-label={latex.trim() ? `Edit formula: ${latex}` : "Empty formula, click to edit"}
+          aria-label={
+            latex.trim()
+              ? `Formulani tahrirlash: ${latex}`
+              : "Bo'sh formula — tahrirlash uchun bosing"
+          }
         >
           {restMarkup ? (
             <span dangerouslySetInnerHTML={{ __html: restMarkup }} />
           ) : (
             // Empty formula → faint, clickable placeholder.
-            <span className="px-1 text-muted-foreground italic select-none">fx</span>
+            <span className="math px-1 text-ink3 select-none">fx</span>
           )}
         </span>
       </NodeViewWrapper>
@@ -175,7 +179,7 @@ export function MathNodeView({
     >
       <span
         contentEditable={false}
-        className="inline-flex flex-col gap-1 rounded-md border border-ring bg-background p-1 align-middle shadow-sm ring-2 ring-ring/40"
+        className="inline-flex max-w-full flex-col gap-1 rounded-[8px] border border-acc bg-bg p-1 align-middle shadow-[0_0_0_3px_var(--g-acc-soft)]"
       >
         {mode === "visual" ? (
           <MathField
@@ -201,8 +205,9 @@ export function MathNodeView({
             autoFocus
             value={draft}
             spellCheck={false}
-            className="min-w-40 rounded-sm border border-input bg-transparent px-2 py-1 font-mono text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            placeholder="raw LaTeX…"
+            className="mono min-w-40 rounded-[6px] border border-line2 bg-s1 px-2 py-1.5 text-base text-acc-ink outline-none focus-visible:border-acc md:text-[13px]"
+            placeholder="LaTeX kodi…"
+            aria-label="LaTeX kodi"
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => {
@@ -217,7 +222,7 @@ export function MathNodeView({
           />
         )}
 
-        <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pb-0.5 text-[11.5px] text-ink3">
           <button
             type="button"
             // Mouse-down (not click) so the field's focusout/commit doesn't
@@ -226,13 +231,23 @@ export function MathNodeView({
               e.preventDefault();
               setMode(mode === "visual" ? "raw" : "visual");
             }}
-            className="rounded-sm px-1 font-mono hover:text-foreground hover:underline"
+            className={
+              "mono inline-flex h-6 items-center rounded-[5px] border px-1.5 text-[11px] transition-colors " +
+              (mode === "raw"
+                ? "border-transparent bg-acc-soft text-acc-ink"
+                : "border-line2 bg-s2 text-ink2 hover:text-ink")
+            }
             aria-pressed={mode === "raw"}
-            title="Toggle raw LaTeX editing"
+            title="LaTeX kodini to'g'ridan-to'g'ri tahrirlash"
           >
             {"</> LaTeX"}
           </button>
-          <span className="opacity-60">Enter to commit · Esc to cancel</span>
+          <span className="hidden items-center gap-1 sm:inline-flex">
+            <span className="kbd h-[18px] min-w-[18px] text-[10px]">↵</span>
+            tayyor
+            <span className="kbd ml-1 h-[18px] text-[10px]">Esc</span>
+            bekor
+          </span>
         </div>
       </span>
     </NodeViewWrapper>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { PrintConfig, PrintProblem } from "@/lib/print/types";
@@ -42,17 +43,15 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <details open className="group/section">
-      <summary className="flex cursor-pointer select-none items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground">
-        <span>{title}</span>
-        <span
-          className="text-[10px] text-muted-foreground/70 transition-transform group-open/section:rotate-180"
+    <details open className="group/section border-b border-line last:border-b-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 select-none hover:bg-s2 sm:min-h-10 [&::-webkit-details-marker]:hidden">
+        <span className="cap">{title}</span>
+        <ChevronDown
+          className="size-3.5 text-ink3 transition-transform group-open/section:rotate-180"
           aria-hidden
-        >
-          ▾
-        </span>
+        />
       </summary>
-      <div className="pb-2">{children}</div>
+      <div className="pb-3">{children}</div>
     </details>
   );
 }
@@ -70,8 +69,8 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[8rem_1fr] items-center gap-2 px-3 py-1 text-xs">
-      <label htmlFor={htmlFor} className="text-muted-foreground">
+    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-1">
+      <label htmlFor={htmlFor} className="text-[12.5px] text-ink2">
         {label}
       </label>
       <div>{children}</div>
@@ -98,7 +97,7 @@ function NativeSelect({
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="h-8 w-full rounded-lg border border-input bg-transparent px-2 py-1 text-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="inp h-11 text-base sm:h-8 sm:text-[13px]"
     >
       {children}
     </select>
@@ -114,7 +113,7 @@ export function ConfigPanel({
   onRemove,
 }: ConfigPanelProps) {
   return (
-    <div className="flex h-full flex-col divide-y overflow-y-auto">
+    <div className="flex h-full flex-col overflow-y-auto overscroll-contain">
       {/* ----------------------------------------------------------------- */}
       {/* Section 1 — Hujjat                                                */}
       {/* ----------------------------------------------------------------- */}
@@ -125,6 +124,7 @@ export function ConfigPanel({
             value={config.title}
             maxLength={200}
             placeholder="Bo'sh qoldirish mumkin"
+            className="h-11 sm:h-8 sm:text-[13px]"
             onChange={(e) =>
               setConfig((c) => ({ ...c, title: e.target.value }))
             }
@@ -310,7 +310,7 @@ function FieldToggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer select-none items-center gap-2 px-3 py-1.5 text-xs hover:bg-muted/40">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 text-[13.5px] text-ink select-none hover:bg-s2 sm:min-h-8 sm:text-[13px]">
       <Checkbox
         checked={checked}
         onCheckedChange={(v) => onChange(v === true)}

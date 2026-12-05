@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { AUDIT_ACTIONS, listAudit, parseAuditCursor, type AuditRow } from "@/lib/admin/overview";
+import { ArrowRight, Filter, History, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmptyState, StatusChip, TableScroll, type Tone } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
 
 export const metadata: Metadata = {
@@ -11,7 +13,6 @@ export const metadata: Metadata = {
 };
 
 const PAGE = 50;
-const SELECT = "h-8 rounded-lg border border-input bg-transparent px-2 text-sm";
 const STATUS: Record<string, string> = {
   draft: "qoralama",
   published: "nashr",
@@ -46,11 +47,40 @@ function describe(r: AuditRow): string {
   }
 }
 
-const fmt = new Intl.DateTimeFormat("uz-UZ", {
+const PARTS = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Tashkent",
-  dateStyle: "short",
-  timeStyle: "short",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
 });
+
+/** "04.12.2026 · 12:41" in Tashkent time. */
+function fmtTime(d: Date): { date: string; time: string } {
+  const p = Object.fromEntries(PARTS.formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.day}.${p.month}.${p.year}`, time: `${p.hour}:${p.minute}` };
+}
+
+const TONE: Record<string, Tone> = {
+  "teacher.create": "acc",
+  "teacher.block": "err",
+  "teacher.unblock": "ok",
+  "course.archive": "warn",
+  "course.status": "info",
+  "submission.grade": "ok",
+  "submission.return": "warn",
+};
+
+function ActionChip({ action }: { action: string }) {
+  const label = AUDIT_ACTIONS[action as keyof typeof AUDIT_ACTIONS] ?? action;
+  return (
+    <StatusChip tone={TONE[action] ?? "neutral"} dot={false} className="max-w-full">
+      <span className="truncate">{label}</span>
+    </StatusChip>
+  );
+}
 
 /** Who changed what (roadmap 8.1.3). Read-only, newest first, keyset paging. */
 export default async function AuditPage({
@@ -78,12 +108,28 @@ export default async function AuditPage({
         })}`
       : null;
 
-  return (
-    <div className="space-y-5">
-      <PageHeader title="Audit jurnali" subtitle="O'qituvchilar, kurslar va baholar bo'yicha o'zgarishlar tarixi." />
+  const filtered = Boolean(validAction || before);
 
-      <form method="get" className="flex items-center gap-2">
-        <select name="action" defaultValue={validAction ?? ""} aria-label="Hodisa" className={SELECT}>
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        eyebrow="Boshqaruv"
+        title="Audit jurnali"
+        subtitle="Kim, qachon, nimani o'zgartirgani — o'qituvchilar, kurslar va baholar. Vaqt: Toshkent."
+      />
+
+      <form
+        method="get"
+        role="search"
+        aria-label="Jurnal filtri"
+        className="rise d1 flex flex-wrap items-center gap-2"
+      >
+        <select
+          name="action"
+          defaultValue={validAction ?? ""}
+          aria-label="Hodisa"
+          className="inp h-11 min-w-0 flex-1 text-base sm:h-9 sm:w-64 sm:flex-none md:text-sm"
+        >
           <option value="">Barcha hodisalar</option>
           {Object.entries(AUDIT_ACTIONS).map(([k, label]) => (
             <option key={k} value={k}>
@@ -91,55 +137,114 @@ export default async function AuditPage({
             </option>
           ))}
         </select>
-        <Button type="submit" size="sm" variant="outline">
+        <Button type="submit" variant="outline" className="h-11 sm:h-9">
+          <Filter data-icon="inline-start" />
           Filtrlash
         </Button>
-        {(validAction || before) && (
-          <Link href="/admin/audit" className="text-xs text-muted-foreground hover:text-foreground">
+        {filtered && (
+          <Button
+            variant="ghost"
+            className="h-11 sm:h-9"
+            nativeButton={false}
+            render={<Link href="/admin/audit" />}
+          >
+            <X data-icon="inline-start" />
             Tozalash
-          </Link>
+          </Button>
         )}
       </form>
 
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th className="text-left font-medium px-3 py-2 whitespace-nowrap">Vaqt</th>
-                <th className="text-left font-medium px-3 py-2">Kim</th>
-                <th className="text-left font-medium px-3 py-2">Hodisa</th>
-                <th className="text-left font-medium px-3 py-2">Tafsilot</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
-                    Hozircha yozuv yo&apos;q
-                  </td>
-                </tr>
-              )}
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-xs text-muted-foreground">
-                    {fmt.format(r.createdAt)}
-                  </td>
-                  <td className="px-3 py-2">{r.actorName ?? "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {AUDIT_ACTIONS[r.action as keyof typeof AUDIT_ACTIONS] ?? r.action}
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{describe(r)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {rows.length === 0 ? (
+        <div className="card rise d2">
+          <EmptyState
+            icon={<History />}
+            title={filtered ? "Bu filtr bo'yicha yozuv yo'q" : "Hozircha yozuv yo'q"}
+            actions={
+              filtered && (
+                <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/admin/audit" />}>
+                  Filtrlarni tozalash
+                </Button>
+              )
+            }
+          >
+            O&apos;qituvchi, kurs yoki baho o&apos;zgarganda yozuv shu yerda paydo bo&apos;ladi.
+          </EmptyState>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* ≥640: table */}
+          <div className="card rise d2 hidden overflow-hidden sm:block">
+            <TableScroll>
+              <table className="tbl min-w-[720px]">
+                <thead>
+                  <tr>
+                    <th scope="col" className="w-[150px]">Vaqt</th>
+                    <th scope="col">Kim</th>
+                    <th scope="col">Hodisa</th>
+                    <th scope="col">Tafsilot</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const t = fmtTime(r.createdAt);
+                    return (
+                      <tr key={r.id}>
+                        <td className="mono muted whitespace-nowrap text-[12.5px]">
+                          <time dateTime={r.createdAt.toISOString()}>
+                            {t.date} <span className="text-ink3">·</span> {t.time}
+                          </time>
+                        </td>
+                        <td className="whitespace-nowrap text-ink">{r.actorName ?? "—"}</td>
+                        <td>
+                          <span className="flex flex-col items-start gap-1">
+                            <ActionChip action={r.action} />
+                            <span className="mono text-[11px] text-ink3">{r.action}</span>
+                          </span>
+                        </td>
+                        <td className="text-ink2 break-words">{describe(r)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
+          </div>
+
+          {/* ≤640: stacked cards */}
+          <ul className="rise d2 flex flex-col gap-2 sm:hidden">
+            {rows.map((r) => {
+              const t = fmtTime(r.createdAt);
+              return (
+                <li key={r.id} className="card flex flex-col gap-2 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <ActionChip action={r.action} />
+                    <time dateTime={r.createdAt.toISOString()} className="mono subtle shrink-0 text-[11.5px]">
+                      {t.date} · {t.time}
+                    </time>
+                  </div>
+                  <p className="text-[13.5px] text-ink break-words">{describe(r)}</p>
+                  <p className="subtle text-[12px]">
+                    {r.actorName ?? "—"} · <span className="mono">{r.action}</span>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       {next && (
         <div className="flex justify-end">
-          <Button size="sm" variant="outline" nativeButton={false} render={<Link href={next}>Keyingi sahifa →</Link>} />
+          <Button
+            variant="outline"
+            className="h-11 w-full sm:h-[30px] sm:w-auto"
+            size="sm"
+            nativeButton={false}
+            render={<Link href={next} />}
+          >
+            Keyingi sahifa
+            <ArrowRight data-icon="inline-end" />
+          </Button>
         </div>
       )}
     </div>

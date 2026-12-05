@@ -6,7 +6,6 @@ import { db } from "@/db";
 import { ageCategories, sources, topics, methods } from "@/db/schema";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { listProblems } from "@/lib/problems/queries";
-import { Button } from "@/components/ui/button";
 import { parseSearchParams } from "./_url-state";
 import { ProblemsList } from "./problems-list";
 import { ProblemsFilterBar } from "./filters";
@@ -92,25 +91,26 @@ export default async function ProblemsListPage({
       .orderBy(methods.name),
   ]);
 
+  const totalLabel = total.toLocaleString("en-US").replace(/,/g, " ");
+
   return (
-    // Pin the whole page to the viewport so internal scroll lives inside
-    // the cards list, not the document. The height calc subtracts the
-    // admin layout's vertical padding (py-6 = 3rem, lg:py-8 = 4rem).
-    <div className="flex flex-col gap-5 h-[calc(100dvh-3rem)] lg:h-[calc(100dvh-4rem)] min-h-0">
+    <div className="flex flex-col gap-5 sm:gap-6">
       <PageHeader
+        eyebrow="Kontent"
         title="Masalalar"
-        subtitle={`Jami ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}
+        meta={
+          <span className="mono subtle text-[12px]">
+            Jami {totalLabel} ta masala
+          </span>
+        }
         actions={
-          <Button
-            size="sm"
-            nativeButton={false}
-            render={
-              <Link href="/admin/problems/new">
-                <Plus data-icon="inline-start" />
-                Yangi masala
-              </Link>
-            }
-          />
+          <Link
+            href="/admin/problems/new"
+            className="btn p h-11 w-full sm:h-9 sm:w-auto"
+          >
+            <Plus aria-hidden />
+            Yangi masala
+          </Link>
         }
       />
 
@@ -120,6 +120,7 @@ export default async function ProblemsListPage({
         topicsAvailable={topicsAvailable}
         methodsAvailable={methodsAvailable}
         sort={sort}
+        total={total}
       />
 
       <ProblemsList

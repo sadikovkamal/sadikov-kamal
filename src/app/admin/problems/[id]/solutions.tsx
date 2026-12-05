@@ -30,8 +30,9 @@ const ProblemBodyEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
-        Loading editor…
+      <div className="flex min-h-[240px] items-center justify-center gap-2.5 rounded-[12px] border border-line bg-bg text-[13px] text-ink3">
+        <span className="spin" aria-hidden />
+        Muharrir yuklanmoqda…
       </div>
     ),
   }
@@ -50,10 +51,14 @@ export function AddSolutionButton(props: EditorTarget) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <Plus data-icon="inline-start" />
+      <button
+        type="button"
+        className="btn sm h-11 sm:h-[30px]"
+        onClick={() => setOpen(true)}
+      >
+        <Plus aria-hidden />
         {"Yechim qo'shish"}
-      </Button>
+      </button>
       {open && (
         <SolutionEditorDialog
           {...props}
@@ -100,45 +105,52 @@ export function SolutionCardActions({
     run(() => reorderSolutionsAction(target.code, next));
   }
 
+  const iconBtn = "btn sm g ic h-11 w-11 sm:h-[30px] sm:w-[30px]";
   return (
-    <div className="flex items-center gap-1 shrink-0">
-      {error && <span className="text-xs text-destructive mr-1">{error}</span>}
-      <Button
-        variant="ghost"
-        size="icon-sm"
+    <div className="flex shrink-0 items-center gap-0.5">
+      {error && (
+        <span role="alert" className="mr-1 max-w-[180px] truncate text-[12px] text-err" title={error}>
+          {error}
+        </span>
+      )}
+      <button
+        type="button"
+        className={iconBtn}
         aria-label="Yuqoriga"
         disabled={isPending || index <= 0}
         onClick={() => move(-1)}
       >
-        <ArrowUp />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
+        <ArrowUp aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={iconBtn}
         aria-label="Pastga"
         disabled={isPending || index >= orderedIds.length - 1}
         onClick={() => move(1)}
       >
-        <ArrowDown />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
+        <ArrowDown aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="btn sm g h-11 min-w-11 px-2.5 sm:h-[30px] sm:min-w-0"
         aria-label="Tahrirlash"
         disabled={isPending}
         onClick={() => setEditing(true)}
       >
-        <Pencil />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
+        <Pencil aria-hidden />
+        <span className="hidden sm:inline">Tahrirlash</span>
+      </button>
+      <button
+        type="button"
+        className="btn sm g h-11 min-w-11 px-2.5 text-err hover:text-err sm:h-[30px] sm:min-w-0"
         aria-label="O'chirish"
         disabled={isPending}
         onClick={() => setDeleting(true)}
       >
-        <Trash2 />
-      </Button>
+        <Trash2 aria-hidden />
+        <span className="hidden sm:inline">O&apos;chirish</span>
+      </button>
 
       {editing && (
         <SolutionEditorDialog
@@ -151,31 +163,44 @@ export function SolutionCardActions({
       )}
 
       <Dialog open={deleting} onOpenChange={setDeleting}>
-        <DialogContent>
+        <DialogContent role="alertdialog" className="sm:max-w-md">
+          <span
+            className="flex size-10 items-center justify-center rounded-[10px] bg-err-soft text-err"
+            aria-hidden
+          >
+            <Trash2 className="size-5" />
+          </span>
           <DialogHeader>
-            <DialogTitle>{"Bu yechimni o'chirasizmi?"}</DialogTitle>
+            <DialogTitle>{`${index + 1}-yechimni o'chirasizmi?`}</DialogTitle>
             <DialogDescription>
               {"Bu amal qaytarib bo'lmaydi. Yechim matni va uning rasmlari o'chiriladi."}
             </DialogDescription>
           </DialogHeader>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-[13px] text-err">
+              {error}
+            </p>
+          )}
           <DialogFooter>
-            <Button
-              variant="outline"
+            <button
+              type="button"
+              className="btn"
               onClick={() => setDeleting(false)}
               disabled={isPending}
             >
               Bekor qilish
-            </Button>
-            <Button
-              variant="destructive"
+            </button>
+            <button
+              type="button"
+              className="btn dd"
               disabled={isPending}
               onClick={() =>
                 run(() => deleteSolutionAction(target.code, solutionId))
               }
             >
-              {isPending ? "O'chirilmoqda…" : "O'chirish"}
-            </Button>
+              {isPending && <span className="spin" aria-hidden />}
+              {isPending ? "O'chirilmoqda…" : "Ha, o'chirish"}
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -226,7 +251,7 @@ function SolutionEditorDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && !isPending && onClose()}>
-      <DialogContent className="sm:max-w-3xl max-h-[90dvh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -237,14 +262,17 @@ function SolutionEditorDialog({
           r2PublicUrl={r2PublicUrl}
           minHeight="240px"
         />
-        <DialogFooter className="items-center">
+        <DialogFooter className="sm:items-center">
           {error && (
-            <p className="text-sm text-destructive mr-auto">{error}</p>
+            <p role="alert" className="text-[13px] text-err sm:mr-auto">
+              {error}
+            </p>
           )}
           <Button variant="ghost" onClick={onClose} disabled={isPending}>
             Bekor qilish
           </Button>
           <Button onClick={onSave} disabled={isPending}>
+            {isPending && <span className="spin" aria-hidden />}
             {isPending ? "Saqlanmoqda…" : "Saqlash"}
           </Button>
         </DialogFooter>
