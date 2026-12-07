@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Search, Users } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
-import { inviteUrl, listActiveInvites, listStudents, type StudentRow } from "@/lib/students/queries";
+import {
+  inviteUrl,
+  listActiveInvites,
+  listStudentRequests,
+  listStudents,
+  type StudentRow,
+} from "@/lib/students/queries";
 import { formatDate } from "@/lib/utils";
 import { EmptyState, Notice, StatusChip, TableScroll, type Tone } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
@@ -10,6 +16,7 @@ import {
   AddStudentButton,
   CreateInviteButton,
   InviteRowActions,
+  RequestRowActions,
   StudentRowActions,
 } from "./student-dialogs";
 
@@ -48,8 +55,9 @@ export default async function StudentsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { ownerId, readOnly } = await getOwnerScope();
-  const [students, invites, sp] = await Promise.all([
+  const [students, requests, invites, sp] = await Promise.all([
     listStudents(ownerId),
+    listStudentRequests(ownerId),
     listActiveInvites(ownerId),
     searchParams,
   ]);
@@ -77,6 +85,20 @@ export default async function StudentsPage({
         String(s.telegramId).includes(needle) ||
         (s.tgUsername ?? "").toLowerCase().includes(needle))
   );
+
+  const PAGE_SIZE = 100;
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const pageRaw = Number.parseInt(one("page"), 10);
+  const page = Number.isFinite(pageRaw) ? Math.min(pages, Math.max(1, pageRaw)) : 1;
+  const visible = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (bot !== "all") p.set("bot", bot);
+    if (n > 1) p.set("page", String(n));
+    const s = p.toString();
+    return s ? `/admin/students?${s}` : "/admin/students";
+  };
 
   const hrefFor = (key: "all" | BotState) => {
     const p = new URLSearchParams();
@@ -186,7 +208,7 @@ export default async function StudentsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((s) => {
+                  {visible.map((s) => {
                     const st = BOT[botState(s)];
                     return (
                       <tr key={s.id}>
@@ -230,7 +252,7 @@ export default async function StudentsPage({
 
           {/* ≤640: stacked cards */}
           <ul className="rise d2 flex flex-col gap-2 sm:hidden">
-            {shown.map((s) => {
+            {visible.map((s) => {
               const st = BOT[botState(s)];
               return (
                 <li key={s.id} className="card flex flex-col gap-3 p-3.5">
@@ -264,7 +286,60 @@ export default async function StudentsPage({
               );
             })}
           </ul>
+
+          {pages > 1 && (
+            <nav
+              aria-label="Sahifalar"
+              className="flex items-center justify-between gap-3 text-[12.5px] text-ink3"
+            >
+              <span className="mono">
+                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, shown.length)} /{" "}
+                {shown.length}
+              </span>
+              <span className="flex gap-2">
+                {page > 1 && (
+                  <Link href={pageHref(page - 1)} className="btn sm max-sm:h-11">
+                    Oldingi
+                  </Link>
+                )}
+                {page < pages && (
+                  <Link href={pageHref(page + 1)} className="btn sm max-sm:h-11">
+                    Keyingi
+                  </Link>
+                )}
+              </span>
+            </nav>
+          )}
         </>
+      )}
+
+      {requests.length > 0 && (
+        <section aria-labelledby="requests-h" className="card rise d3 flex flex-col">
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+            <h2 id="requests-h" className="cap">
+              Tasdiq kutilmoqda
+            </h2>
+            <span className="mono subtle text-[12px]">{requests.length} ta</span>
+          </div>
+          <p className="muted border-b border-line px-4 py-2.5 text-[12.5px]">
+            O&apos;quvchi Mini App&apos;da tasdiqlagach ro&apos;yxatga qo&apos;shiladi.
+          </p>
+          <ul className="divide-y divide-line">
+            {requests.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-medium text-ink">
+                    {r.fullName}
+                  </span>
+                  <span className="mono subtle text-[12px]">
+                    {r.telegramId} · {formatDate(r.createdAt)}
+                  </span>
+                </span>
+                {!readOnly && <RequestRowActions id={r.id} fullName={r.fullName} />}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section aria-labelledby="invites-h" className="card rise d3 flex flex-col">

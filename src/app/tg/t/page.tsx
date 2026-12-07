@@ -23,13 +23,14 @@ interface Queue {
     pointTitle: string;
     studentName: string;
   }[];
+  /** Rows under these filters (all pages). */
+  total: number;
+  page: number;
+  pageSize: number;
   courses: { id: string; title: string }[];
   steps: { id: string; label: string }[];
   students: { id: string; fullName: string }[];
 }
-
-/** The API returns at most this many rows. */
-const LIMIT = 100;
 
 const STATUS: Record<Queue["queue"][number]["status"], { tone: Tone; text: string }> = {
   submitted: { tone: "warn", text: "Baholanmagan" },
@@ -59,6 +60,7 @@ export default function TeacherQueuePage({
     if (value) next.set(key, value);
     else next.delete(key);
     if (key === "course") next.delete("step");
+    if (key !== "page") next.delete("page");
     router.replace(`/tg/t?${next}`);
   };
   const select = "inp h-11 min-w-0 text-[16px]";
@@ -67,7 +69,7 @@ export default function TeacherQueuePage({
 
   return (
     <Screen className="gap-3.5">
-      <ScreenTitle aside={<span className="mono subtle pb-1 text-[13px]">{q.queue.length >= LIMIT ? `${LIMIT}+` : q.queue.length} ta</span>}>
+      <ScreenTitle aside={<span className="mono subtle pb-1 text-[13px]">{q.total} ta</span>}>
         Topshiriqlar
       </ScreenTitle>
       <StaleBanner state={state} reload={reload} />
@@ -136,10 +138,28 @@ export default function TeacherQueuePage({
           ))}
         </ul>
       )}
-      {q.queue.length >= LIMIT && (
-        <p className="subtle pt-2 text-center text-[12px]">
-          Faqat dastlabki {LIMIT} tasi ko&apos;rsatilgan. Qolganini ko&apos;rish uchun filtrdan foydalaning.
-        </p>
+      {q.total > q.pageSize && (
+        <nav aria-label="Sahifalar" className="flex items-center justify-between gap-2 pt-3">
+          <button
+            type="button"
+            className="btn h-11"
+            disabled={q.page <= 1 || state.refreshing}
+            onClick={() => setFilter("page", q.page > 2 ? String(q.page - 1) : "")}
+          >
+            Oldingi
+          </button>
+          <span className="mono subtle text-[12.5px]">
+            {(q.page - 1) * q.pageSize + 1}–{Math.min(q.page * q.pageSize, q.total)} / {q.total}
+          </span>
+          <button
+            type="button"
+            className="btn h-11"
+            disabled={q.page * q.pageSize >= q.total || state.refreshing}
+            onClick={() => setFilter("page", String(q.page + 1))}
+          >
+            Keyingi
+          </button>
+        </nav>
       )}
       </div>
     </Screen>

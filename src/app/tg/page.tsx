@@ -7,12 +7,15 @@ import { useTelegramBackButton } from "./telegram-provider";
 import { LoadScreen, Message, useTgJson } from "./tg-load";
 import { TeacherStudents } from "./teacher-students";
 import { StudentCourses } from "./student-courses";
+import { StudentRequests, type StudentRequest } from "./student-requests";
 import { Screen } from "./tg-ui";
 
 interface Me {
   firstName: string;
   teacher: boolean;
   student: boolean;
+  /** Teachers asking to add this account by ID; answered before anything else. */
+  requests?: StudentRequest[];
   /** Outcome of the invite link the app was opened with, if any. */
   invite?: "ok" | "invalid" | "expired" | "revoked" | "used_up";
 }
@@ -121,6 +124,10 @@ export default function TelegramHome() {
 
   if (!role && !me) return <LoadScreen state={state} reload={reload} />;
   const inviteError = me?.invite && INVITE_ERRORS[me.invite];
+
+  if (me?.requests && me.requests.length > 0) {
+    return <StudentRequests requests={me.requests} onDone={reload} />;
+  }
 
   if (me && !me.teacher && !me.student) {
     return (

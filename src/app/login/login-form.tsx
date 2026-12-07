@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginAction } from "./actions";
@@ -11,10 +11,13 @@ import {
   PasswordField,
   useErrorState,
 } from "./auth-fields";
+import { TurnstileWidget } from "./turnstile-widget";
 
 export function LoginForm({ next }: { next?: string }) {
   const { error, nonce, errorId, clear, fail } = useErrorState();
   const [isPending, startTransition] = useTransition();
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaRound, setCaptchaRound] = useState(0);
   const invalid = error ? true : undefined;
   const describedBy = error ? errorId : undefined;
 
@@ -26,7 +29,11 @@ export function LoginForm({ next }: { next?: string }) {
         const formData = new FormData(e.currentTarget);
         startTransition(async () => {
           const result = await loginAction(formData);
-          if (result?.error) fail(result.error);
+          if (result?.error) {
+            setCaptcha(result.captchaSiteKey ?? null);
+            setCaptchaRound((n) => n + 1);
+            fail(result.error);
+          }
         });
       }}
       className="flex flex-col gap-[18px]"
@@ -58,6 +65,7 @@ export function LoginForm({ next }: { next?: string }) {
         aria-invalid={invalid}
         aria-describedby={describedBy}
       />
+      {captcha && <TurnstileWidget siteKey={captcha} renderKey={captchaRound} />}
       <Button type="submit" size="lg" className="mt-1 w-full" disabled={isPending}>
         {isPending ? (
           <>

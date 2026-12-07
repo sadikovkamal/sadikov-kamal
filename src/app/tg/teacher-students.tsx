@@ -18,14 +18,20 @@ interface StudentRow {
   botBlockedAt: string | null;
 }
 
+interface RequestRow {
+  id: string;
+  telegramId: number;
+  fullName: string;
+}
+
 /** Teacher in the Mini App: the group list + add by Telegram ID. */
 export function TeacherStudents() {
   const { haptic } = useTelegram();
   const post = useTgPost();
-  const { state, reload } = useTgJson<{ students: StudentRow[] }>("/api/tg/students");
-  // Unmarked solutions (the queue's default filter; the API caps it at 100).
-  const pending = useTgJson<{ queue: unknown[] }>("/api/tg/teacher/submissions?");
-  const pendingCount = pending.state.kind === "ok" ? pending.state.data.queue.length : null;
+  const { state, reload } = useTgJson<{ students: StudentRow[]; requests?: RequestRow[] }>("/api/tg/students");
+  // Unmarked solutions (the queue's default filter).
+  const pending = useTgJson<{ total: number }>("/api/tg/teacher/submissions?");
+  const pendingCount = pending.state.kind === "ok" ? pending.state.data.total : null;
   const [added, setAdded] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [telegramId, setTelegramId] = useState("");
@@ -34,7 +40,7 @@ export function TeacherStudents() {
   const [search, setSearch] = useState("");
 
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
-  const { students } = state.data;
+  const { students, requests = [] } = state.data;
 
   async function onAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -50,7 +56,7 @@ export function TeacherStudents() {
       return;
     }
     haptic("success");
-    setAdded(`${fullName.trim()} qo'shildi.`);
+    setAdded(`${fullName.trim()}ga so'rov yuborildi — u ilovada tasdiqlagach ro'yxatga qo'shiladi.`);
     setFullName("");
     setTelegramId("");
     void reload();
@@ -85,7 +91,7 @@ export function TeacherStudents() {
             {pendingCount === null
               ? "Yuborilgan yechimlarni baholash"
               : pendingCount > 0
-                ? `${pendingCount >= 100 ? "100+" : pendingCount} ta baholanmagan`
+                ? `${pendingCount} ta baholanmagan`
                 : "Hammasi baholangan"}
           </span>
         </span>
@@ -138,9 +144,30 @@ export function TeacherStudents() {
           className="btn lg w-full"
         >
           {saving ? <span className="spin" aria-hidden /> : <UserPlus aria-hidden />}
-          {saving ? "Qo'shilmoqda…" : "O'quvchi qo'shish"}
+          {saving ? "Yuborilmoqda…" : "O'quvchi qo'shish"}
         </button>
       </form>
+
+      {requests.length > 0 && (
+        <section aria-labelledby="tg-requests" className="flex flex-col gap-2">
+          <h2 id="tg-requests" className="cap px-1">
+            Tasdiq kutilmoqda · {requests.length}
+          </h2>
+          <ul className="card overflow-hidden">
+            {requests.map((r) => (
+              <li
+                key={r.id}
+                className="flex min-h-[52px] items-center gap-3 border-b border-line px-3 py-2 last:border-b-0"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] text-ink">{r.fullName}</span>
+                  <span className="subtle mono block truncate text-[12px]">{r.telegramId}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {students.length === 0 ? (
         <EmptyState glyph="∅" title="Hali o'quvchi yo'q" className="py-8">

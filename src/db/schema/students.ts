@@ -7,6 +7,7 @@ import {
   integer,
   index,
   primaryKey,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { users } from "./users";
 import { courses } from "./courses";
@@ -73,3 +74,26 @@ export const invites = pgTable(
 
 export type Student = typeof students.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
+
+/**
+ * A teacher asked to add a Telegram account to their group by ID. Nothing
+ * is linked (and the teacher sees nothing of the account) until the
+ * student accepts in the Mini App; declining or cancelling deletes it.
+ */
+export const studentRequests = pgTable(
+  "student_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    teacherId: uuid("teacher_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    telegramId: bigint("telegram_id", { mode: "number" }).notNull(),
+    /** The name the teacher typed; becomes teacher_students.full_name. */
+    fullName: text("full_name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("student_requests_teacher_telegram_idx").on(t.teacherId, t.telegramId),
+    index("student_requests_telegram_id_idx").on(t.telegramId),
+  ]
+);

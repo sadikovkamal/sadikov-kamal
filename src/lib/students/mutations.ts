@@ -8,6 +8,7 @@ import {
   courseEnrollments,
   courses,
   invites,
+  studentRequests,
   students,
   teacherStudents,
   users,
@@ -87,6 +88,88 @@ export async function addStudent(
       .returning({ studentId: teacherStudents.studentId });
     if (!linked) throw new StudentConflictError("Bu o'quvchi allaqachon guruhingizda");
     return studentId;
+  });
+}
+
+/** Bot message asking the student to confirm a teacher's request. */
+export const requestText = (teacherName: string) =>
+  `${teacherName} sizni o'quvchilari ro'yxatiga qo'shmoqchi. ` +
+  `Rozi bo'lsangiz, ilovani ochib tasdiqlang.`;
+
+/**
+ * Teacher adds a Telegram ID: nothing is linked yet — the student gets a
+ * request to accept in the Mini App (so a mistyped or foreign ID never
+ * shows the teacher someone else's name and username). Asking again
+ * refreshes the typed name. Throws StudentConflictError when the account
+ * is already in the group.
+ */
+export async function requestStudent(
+  ownerId: string,
+  input: { telegramId: number; fullName: string }
+): Promise<void> {
+  const [member] = await db
+    .select({ id: students.id })
+    .from(students)
+    .innerJoin(teacherStudents, eq(teacherStudents.studentId, students.id))
+    .where(
+      and(
+        eq(students.telegramId, input.telegramId),
+        eq(teacherStudents.teacherId, ownerId),
+        isNull(teacherStudents.removedAt)
+      )
+    )
+    .limit(1);
+  if (member) throw new StudentConflictError("Bu o'quvchi allaqachon guruhingizda");
+  await db
+    .insert(studentRequests)
+    .values({ teacherId: ownerId, telegramId: input.telegramId, fullName: input.fullName })
+    .onConflictDoUpdate({
+      target: [studentRequests.teacherId, studentRequests.telegramId],
+      set: { fullName: input.fullName, createdAt: new Date() },
+    });
+}
+
+/** Teacher withdraws a request that wasn't answered yet. */
+export async function cancelStudentRequest(ownerId: string, requestId: string): Promise<void> {
+  const rows = await db
+    .delete(studentRequests)
+    .where(and(eq(studentRequests.id, requestId), eq(studentRequests.teacherId, ownerId)))
+    .returning({ id: studentRequests.id });
+  if (rows.length === 0) throw new Error("So'rov topilmadi");
+}
+
+/**
+ * Student answers a request (Mini App). Accept links them to the group
+ * under the teacher's typed name; either way the request is gone. Null
+ * when it isn't theirs or no longer exists (or the teacher is blocked).
+ */
+export async function answerStudentRequest(
+  requestId: string,
+  user: TelegramProfile,
+  accept: boolean
+): Promise<{ teacherName: string } | null> {
+  return db.transaction(async (tx) => {
+    const [req] = await tx
+      .delete(studentRequests)
+      .where(and(eq(studentRequests.id, requestId), eq(studentRequests.telegramId, user.id)))
+      .returning();
+    if (!req) return null;
+    const [teacher] = await tx
+      .select({ fullName: users.fullName })
+      .from(users)
+      .where(and(eq(users.id, req.teacherId), isNull(users.disabledAt)));
+    if (!teacher) return null;
+    if (accept) {
+      const studentId = await upsertStudent(tx, user.id, user);
+      await tx
+        .insert(teacherStudents)
+        .values({ teacherId: req.teacherId, studentId, fullName: req.fullName })
+        .onConflictDoUpdate({
+          target: [teacherStudents.teacherId, teacherStudents.studentId],
+          set: { fullName: req.fullName, removedAt: null, updatedAt: new Date() },
+        });
+    }
+    return { teacherName: teacher.fullName };
   });
 }
 

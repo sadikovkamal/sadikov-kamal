@@ -26,13 +26,14 @@ const csp = (scriptSrc: string, frameAncestors: string) =>
   [
     "default-src 'self'",
     // Dev only: webpack/React dev tooling evaluates code; prod stays strict.
-    `script-src ${scriptSrc}${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+    // challenges.cloudflare.com: Turnstile on the login page (after the limit).
+    `script-src ${scriptSrc} https://challenges.cloudflare.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${r2Hostname ? `https://${r2Hostname}` : "https:"}`,
     "font-src 'self'",
     "connect-src 'self' https://*.r2.cloudflarestorage.com",
     // Course video steps: privacy-enhanced YouTube embeds only.
-    "frame-src https://www.youtube-nocookie.com",
+    "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

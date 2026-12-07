@@ -7,7 +7,7 @@ import {
   welcomeText,
   type RedeemResult,
 } from "@/lib/students/mutations";
-import { findTelegramRoles } from "@/lib/students/queries";
+import { findTelegramRoles, listRequestsFor } from "@/lib/students/queries";
 
 /**
  * Mini App entry call: which roles does this Telegram account have?
@@ -31,12 +31,17 @@ export async function GET(request: Request) {
   }
   if (user.allows_write_to_pm) await markBotStarted(user.id);
 
-  const roles = await findTelegramRoles(user.id);
+  const [roles, requests] = await Promise.all([
+    findTelegramRoles(user.id),
+    listRequestsFor(user.id),
+  ]);
   return NextResponse.json(
     {
       firstName: user.first_name,
       teacher: roles.teacher !== null,
       student: roles.student !== null,
+      // Teachers who asked to add this account by ID (accept / decline).
+      requests,
       invite: invite && (invite.ok ? "ok" : invite.reason),
       // True only on the call that actually joined (not on reloads).
       inviteJoined: invite?.ok ? invite.joined : false,

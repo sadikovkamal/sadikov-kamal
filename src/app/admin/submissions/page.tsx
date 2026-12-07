@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Check } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import {
+  countQueue,
   listQueue,
   parseQueueFilters,
+  parseQueuePage,
+  QUEUE_PAGE_SIZE,
   queueFilterOptions,
   queueQuery,
   STATUS_LABEL,
@@ -56,13 +60,25 @@ export default async function SubmissionsPage({
   const { ownerId, readOnly } = await getOwnerScope();
   const sp = await searchParams;
   const f = parseQueueFilters((k) => (typeof sp[k] === "string" ? (sp[k] as string) : null));
-  const [rows, options, group, digest] = await Promise.all([
-    listQueue(ownerId, f),
+  const page = parseQueuePage(typeof sp.page === "string" ? sp.page : null);
+  const [rows, total, options, group, digest] = await Promise.all([
+    listQueue(ownerId, f, QUEUE_PAGE_SIZE, (page - 1) * QUEUE_PAGE_SIZE),
+    countQueue(ownerId, f),
     queueFilterOptions(ownerId, f.courseId),
     listStudents(ownerId),
     readOnly ? false : getNotifyDigest(ownerId),
   ]);
   const query = queueQuery(f);
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams(query);
+    if (n > 1) p.set("page", String(n));
+    const s = p.toString();
+    return `/admin/submissions${s ? `?${s}` : ""}`;
+  };
+  // Past the last page (rows graded or filters narrowed meanwhile).
+  if (page > 1 && rows.length === 0 && total > 0) {
+    redirect(pageHref(Math.ceil(total / QUEUE_PAGE_SIZE)));
+  }
   const open = (id: string) => `/admin/submissions/${id}${query ? `?${query}` : ""}`;
   const tabHref = (status: "pending" | "all") => {
     const q = queueQuery({ ...f, status });
@@ -94,8 +110,8 @@ export default async function SubmissionsPage({
         <nav aria-label="Holat" className="seg self-start">
           <Link href={tabHref("pending")} aria-current={f.status === "pending" ? "page" : undefined} className="max-sm:h-10!">
             Baholanmaganlar
-            {f.status === "pending" && rows.length > 0 && (
-              <span className="chip w h-[18px] px-1.5 text-[11px]">{rows.length}</span>
+            {f.status === "pending" && total > 0 && (
+              <span className="chip w h-[18px] px-1.5 text-[11px]">{total}</span>
             )}
           </Link>
           <Link href={tabHref("all")} aria-current={f.status === "all" ? "page" : undefined} className="max-sm:h-10!">
@@ -265,6 +281,37 @@ export default async function SubmissionsPage({
               </li>
             ))}
           </ul>
+
+          {total > QUEUE_PAGE_SIZE && (
+            <nav
+              aria-label="Sahifalar"
+              className="flex items-center justify-between gap-3 text-[12.5px] text-ink3"
+            >
+              <span className="mono">
+                {(page - 1) * QUEUE_PAGE_SIZE + 1}–{Math.min(page * QUEUE_PAGE_SIZE, total)} / {total}
+              </span>
+              <span className="flex gap-2">
+                {page > 1 ? (
+                  <Link href={pageHref(page - 1)} className="btn sm max-sm:h-11">
+                    Oldingi
+                  </Link>
+                ) : (
+                  <span className="btn sm max-sm:h-11 opacity-50" aria-disabled>
+                    Oldingi
+                  </span>
+                )}
+                {page * QUEUE_PAGE_SIZE < total ? (
+                  <Link href={pageHref(page + 1)} className="btn sm max-sm:h-11">
+                    Keyingi
+                  </Link>
+                ) : (
+                  <span className="btn sm max-sm:h-11 opacity-50" aria-disabled>
+                    Keyingi
+                  </span>
+                )}
+              </span>
+            </nav>
+          )}
         </>
       )}
     </div>

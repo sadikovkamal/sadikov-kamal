@@ -16,6 +16,7 @@ import {
   recordLoginAttempt,
   deleteLoginAttempts,
 } from "@/lib/auth";
+import { turnstileSiteKey, verifyTurnstile } from "@/lib/auth/turnstile";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -72,9 +73,13 @@ function clientIp(hdrs: Headers): string | null {
   return ip?.trim() || null;
 }
 
-export async function loginAction(
-  formData: FormData
-): Promise<{ error: string } | void> {
+export type LoginResult = {
+  error: string;
+  /** Set when the next try must pass Turnstile (render it with this key). */
+  captchaSiteKey?: string;
+};
+
+export async function loginAction(formData: FormData): Promise<LoginResult | void> {
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -103,7 +108,25 @@ export async function loginAction(
   const allowed = await Promise.all(
     limits.map((l) => isLoginAllowed(l.identifier, l.max))
   );
-  if (allowed.includes(false)) {
+  // Only the address-wide bucket is over (guessing from many places, not
+  // from this client): with Turnstile set up, a solved challenge lets the
+  // real owner in instead of being locked out by strangers.
+  const siteKey = turnstileSiteKey();
+  const onlyEmailBucket =
+    allowed.includes(false) &&
+    limits.every((l, i) => allowed[i] || l.identifier.startsWith("email:")) &&
+    limits.length > 1;
+  if (allowed.includes(false) && siteKey && onlyEmailBucket) {
+    const token = formData.get("cf-turnstile-response");
+    if (typeof token !== "string" || !token) {
+      await deleteLoginAttempts(attemptIds);
+      return { error: "Davom etish uchun xavfsizlik tekshiruvidan o'ting.", captchaSiteKey: siteKey };
+    }
+    if (!(await verifyTurnstile(token, ip))) {
+      await deleteLoginAttempts(attemptIds);
+      return { error: "Tekshiruv o'tmadi. Qayta urinib ko'ring.", captchaSiteKey: siteKey };
+    }
+  } else if (allowed.includes(false)) {
     // A refused attempt never ran, so it mustn't extend the lockout.
     await deleteLoginAttempts(attemptIds);
     return {
@@ -125,7 +148,11 @@ export async function loginAction(
 
   // A blocked account gets the same generic message as a wrong password.
   if (!user || !passwordOk || user.disabledAt) {
-    return { error: "Email yoki parol noto'g'ri" };
+    // Under attack each try needs a fresh challenge (tokens are single-use).
+    return {
+      error: "Email yoki parol noto'g'ri",
+      ...(siteKey && onlyEmailBucket ? { captchaSiteKey: siteKey } : {}),
+    };
   }
 
   // Successful logins don't count toward the limit.

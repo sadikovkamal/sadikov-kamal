@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { invites, students, teacherStudents, users } from "@/db/schema";
+import { invites, studentRequests, students, teacherStudents, users } from "@/db/schema";
 
 export interface StudentRow {
   id: string;
@@ -30,6 +30,30 @@ export async function listStudents(ownerId: string): Promise<StudentRow[]> {
     .innerJoin(students, eq(students.id, teacherStudents.studentId))
     .where(and(eq(teacherStudents.teacherId, ownerId), isNull(teacherStudents.removedAt)))
     .orderBy(asc(teacherStudents.fullName));
+}
+
+/** Requests the teacher sent that the student hasn't answered yet. */
+export async function listStudentRequests(ownerId: string) {
+  return db
+    .select({
+      id: studentRequests.id,
+      telegramId: studentRequests.telegramId,
+      fullName: studentRequests.fullName,
+      createdAt: studentRequests.createdAt,
+    })
+    .from(studentRequests)
+    .where(eq(studentRequests.teacherId, ownerId))
+    .orderBy(desc(studentRequests.createdAt));
+}
+
+/** Requests waiting for this Telegram account (active teachers only). */
+export async function listRequestsFor(telegramId: number) {
+  return db
+    .select({ id: studentRequests.id, teacherName: users.fullName })
+    .from(studentRequests)
+    .innerJoin(users, eq(users.id, studentRequests.teacherId))
+    .where(and(eq(studentRequests.telegramId, telegramId), isNull(users.disabledAt)))
+    .orderBy(desc(studentRequests.createdAt));
 }
 
 /** Invites that can still be used (group ones, or one course's). */

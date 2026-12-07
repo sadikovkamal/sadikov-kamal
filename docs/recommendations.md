@@ -13,13 +13,23 @@ To'liq auditdan keyin tayyorlandi. Audit rejasi va bajarilgan ishlar:
 2. **Parollar va `SESSION_SECRET`ni yangilang**, agar o'sha bucket ommaviy
    bo'lgan bo'lsa: nusxalarda email, parol xeshlari va Telegram ID'lar bor.
 3. **Deploydan keyin** `scripts/telegram-setup.ts`ni qayta ishga tushiring
-   (bot bloklangan/ochilganini kuzatish uchun) va `0030`, `0031`
+   (bot bloklangan/ochilganini kuzatish uchun) va `0030`–`0033`
    migratsiyalari qo'llanganini tekshiring.
 4. **Mini App'ni haqiqiy Telegram'da sinab ko'ring.** O'zgarishlar brauzerda
    soxta javoblar bilan tekshirildi; kamera, vibratsiya, MainButton va
    surish imo-ishoralari faqat qurilmada ko'rinadi.
 
-## B. Qaror talab qiladigan masalalar (ataylab o'zgartirilmadi)
+## B. Qaror talab qiladigan masalalar
+
+> **2026-12-07: barchasi taklif bo'yicha amalga oshirildi.** Yechim faqat
+> qadam yopilganda ochiladi; "bajarildi" — kurs sozlamasi (`completion_rule`,
+> yangi kurslarda "to'g'ri javob / baholangan yechim", migratsiya `0032`);
+> ID bo'yicha qo'shish o'quvchi tasdiqlaydigan so'rov (`student_requests`,
+> migratsiya `0033`); parol havolasi `#token=…`, 24 soat; login chegarasidan
+> keyin Turnstile (`TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, ikkalasi
+> bo'lmasa avvalgidek rad etadi); javobi bor testda turni o'zgartirish
+> taqiqlangan. D-8: topshiriqlar navbati va o'quvchilar ro'yxati sahifalangan.
+
 
 | Masala | Hozir | Taklif |
 |--------|-------|--------|

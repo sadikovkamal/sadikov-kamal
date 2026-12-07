@@ -20,15 +20,23 @@ import { db } from "../src/db";
 import { invites, students, teacherStudents, users } from "../src/db/schema";
 import {
   addStudent,
+  answerStudentRequest,
+  cancelStudentRequest,
   createInvite,
   markBotStarted,
   redeemInvite,
   removeStudent,
   renameStudent,
+  requestStudent,
   revokeInvite,
   StudentConflictError,
 } from "../src/lib/students/mutations";
-import { listActiveInvites, listStudents } from "../src/lib/students/queries";
+import {
+  listActiveInvites,
+  listRequestsFor,
+  listStudentRequests,
+  listStudents,
+} from "../src/lib/students/queries";
 import { requireTelegramUser } from "../src/lib/telegram/request";
 import { notify } from "../src/lib/telegram/notify";
 import { GET as meRoute } from "../src/app/api/tg/me/route";
@@ -221,6 +229,35 @@ async function main() {
     assert(meBoth.teacher && meBoth.student && meBoth.invite === undefined, "me: both roles");
     assert((await meRoute(req(initData(u(1), {}, "999:x")))).status === 401, "me: forged → 401");
     console.log("[6] /api/tg/me: invite via start_param, roles");
+
+    // Add by ID = a request the student accepts (nothing linked before).
+    await requestStudent(A, { telegramId: tg(50), fullName: "So'rov 1" });
+    await requestStudent(A, { telegramId: tg(50), fullName: "So'rov 2" });
+    const reqs = await listStudentRequests(A);
+    assert(reqs.filter((x) => x.telegramId === tg(50)).length === 1, "re-asking keeps one request");
+    assert(!(await listStudents(A)).some((x) => x.telegramId === tg(50)), "not in the group before consent");
+    const forMe = await listRequestsFor(tg(50));
+    assert(forMe.length === 1 && forMe[0]!.teacherName.length > 0, "student sees the request");
+    assert((await answerStudentRequest(forMe[0]!.id, u(51), true)) === null, "another account can't accept it");
+    tgIds.push(tg(50));
+    assert((await answerStudentRequest(forMe[0]!.id, u(50), true)) !== null, "accepted");
+    const accepted = (await listStudents(A)).find((x) => x.telegramId === tg(50));
+    assert(accepted?.fullName === "So'rov 2", "joined under the teacher's latest name");
+    assert((await listRequestsFor(tg(50))).length === 0, "request gone after answer");
+    await rejects(
+      () => requestStudent(A, { telegramId: tg(50), fullName: "x" }),
+      "already a member → conflict",
+      StudentConflictError
+    );
+    await requestStudent(A, { telegramId: tg(52), fullName: "Rad" });
+    const [r52] = await listRequestsFor(tg(52));
+    assert((await answerStudentRequest(r52!.id, u(52), false)) !== null, "declined");
+    assert(!(await listStudents(A)).some((x) => x.telegramId === tg(52)), "declined → not linked");
+    await requestStudent(A, { telegramId: tg(53), fullName: "Bekor" });
+    const [r53] = await listStudentRequests(A);
+    await cancelStudentRequest(A, r53!.id);
+    assert((await listRequestsFor(tg(53))).length === 0, "teacher cancelled");
+    console.log("[6b] add by ID asks the student first: accept / decline / cancel");
 
     // ---- notify ------------------------------------------------------------
     replies.push([403, { ok: false, description: "Forbidden: bot was blocked by the user" }]);

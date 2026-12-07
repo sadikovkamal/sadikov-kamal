@@ -256,6 +256,19 @@ async function regradeSubmissions(
     FROM (VALUES ${values}) AS v(id, ok), course_steps s
     WHERE sub.id = v.id AND s.id = sub.step_id
   `);
+  // An answer that became correct finishes its step (courses that count
+  // only passed steps as done would otherwise keep it open).
+  const nowCorrect = flipped.filter((f) => f.ok).map((f) => sql`${f.id}::uuid`);
+  if (nowCorrect.length > 0) {
+    await tx.execute(sql`
+      INSERT INTO step_progress (student_id, step_id, opened_at, completed_at)
+      SELECT sub.student_id, sub.step_id, now(), now()
+      FROM submissions sub
+      WHERE sub.id IN (${sql.join(nowCorrect, sql`, `)})
+      ON CONFLICT (student_id, step_id)
+      DO UPDATE SET completed_at = coalesce(step_progress.completed_at, excluded.completed_at)
+    `);
+  }
   return flipped.length;
 }
 
@@ -266,6 +279,27 @@ export async function updateTestTx(
 ): Promise<{ optionIds: string[] }> {
   const input = parseTestInput(raw);
   return db.transaction(async (tx) => {
+    // Answers given to an open question can't be re-read as option picks
+    // (and vice versa) — changing the kind would zero them all.
+    const [current] = await tx
+      .select({ kind: testQuestions.kind })
+      .from(testQuestions)
+      .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
+      .for("update");
+    if (!current) throw new TestRuleError("Test topilmadi");
+    if (current.kind !== input.kind) {
+      const answered = (await tx.execute(sql`
+        SELECT 1 FROM submissions sub
+        JOIN course_steps s ON s.id = sub.step_id
+        WHERE s.test_question_id = ${id} AND sub.kind = 'test'
+        LIMIT 1
+      `)) as unknown as unknown[];
+      if (answered.length > 0) {
+        throw new TestRuleError(
+          "Bu testga o'quvchilar javob bergan — turini (ochiq/yopiq) o'zgartirib bo'lmaydi. Yangi test yarating."
+        );
+      }
+    }
     const updated = await tx
       .update(testQuestions)
       .set({

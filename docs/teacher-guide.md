@@ -11,7 +11,7 @@ orqali qiladi.
 
 1. Admin sizni **O'qituvchilar** ro'yxatiga qo'shadi va parol o'rnatish
    havolasini yuboradi. Agar akkauntingizda Telegram ID bo'lsa, havolani bot
-   ham yuboradi. Havola 48 soat amal qiladi va faqat bir marta ishlaydi.
+   ham yuboradi. Havola 24 soat amal qiladi va faqat bir marta ishlaydi.
 2. Havolani ochib, parol o'rnating. Keyin `/login` sahifasida email va parol
    bilan kiring.
 3. Telefondan baholash uchun botni oching, **Ilovani ochish** tugmasini

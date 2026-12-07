@@ -19,6 +19,7 @@ export default async function CourseSettingsPage({ params }: { params: Promise<{
         descriptionMd: course.descriptionMd,
         sequentialUnlock: course.sequentialUnlock,
         solutionVisibility: course.solutionVisibility,
+        completionRule: course.completionRule,
         maxAttempts: course.maxAttempts === null ? "" : String(course.maxAttempts),
       }}
     />

@@ -14,6 +14,7 @@ interface Settings {
   descriptionMd: string;
   sequentialUnlock: boolean;
   solutionVisibility: "never" | "after_submit" | "after_graded" | "always";
+  completionRule: "attempt" | "passed";
   /** "" = unlimited */
   maxAttempts: string;
 }
@@ -23,6 +24,11 @@ const VISIBILITY = [
   ["after_submit", "Yechim yuborilgandan keyin"],
   ["after_graded", "Baholangandan keyin"],
   ["always", "Doim"],
+] as const;
+
+const COMPLETION = [
+  ["passed", "To'g'ri javob yoki baholangan yechim"],
+  ["attempt", "Har qanday javob yoki yuborilgan yechim"],
 ] as const;
 
 export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnly: boolean }) {
@@ -105,6 +111,26 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
                 </option>
               ))}
             </select>
+          </label>
+          <label className="lbl sm:col-span-2" htmlFor="c-done">
+            Qadam qachon bajarilgan hisoblanadi
+            <select
+              id="c-done"
+              aria-describedby="c-done-hint"
+              className="inp h-11 text-base sm:h-9 md:text-sm"
+              value={s.completionRule}
+              onChange={(e) => set({ completionRule: e.target.value as Settings["completionRule"] })}
+            >
+              {COMPLETION.map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <span id="c-done-hint" className="font-normal text-ink3">
+              Ketma-ket ochilishda keyingi qadam shundan keyin ochiladi. Test: noto&apos;g&apos;ri
+              javobda urinishlar tugaguncha yoki muddat o&apos;tguncha ochiq qoladi.
+            </span>
           </label>
           <label className="lbl" htmlFor="c-att">
             Urinishlar soni (bo&apos;sh = cheksiz)

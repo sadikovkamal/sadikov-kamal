@@ -341,7 +341,7 @@ function LinkDialog({
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <p className="muted text-[13.5px]">
-            Havolani o&apos;qituvchiga yuboring. U 48 soat amal qiladi va faqat bir marta ishlaydi.
+            Havolani o&apos;qituvchiga yuboring. U 24 soat amal qiladi va faqat bir marta ishlaydi.
             Bu oyna yopilgach havola qayta ko&apos;rsatilmaydi.
           </p>
           <div

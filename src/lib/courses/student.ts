@@ -66,6 +66,7 @@ function activeCourses(studentId: string, only?: { courseId: string } | { stepId
       descriptionMd: courses.descriptionMd,
       sequentialUnlock: courses.sequentialUnlock,
       solutionVisibility: courses.solutionVisibility,
+      completionRule: courses.completionRule,
       maxAttempts: courses.maxAttempts,
       teacherName: users.fullName,
     })
@@ -377,19 +378,22 @@ function attemptState(
 
 /**
  * Course setting `solution_visibility` → show the reference answer (test:
- * correct answer + explanation, problem: its solutions)? On a test,
- * after_submit / after_graded also wait until no attempt is left —
- * otherwise the next try would just copy the answer. Tests are graded on
- * submit, so for them both settings mean the same.
+ * correct answer + explanation, problem: its solutions)? after_submit /
+ * after_graded also wait until the step is closed (no attempt left, the
+ * deadline passed, or a correct answer) — otherwise the next try would
+ * just copy the answer (e.g. send a blank photo, read, resubmit). A
+ * solution still waiting for the teacher may come back for another try,
+ * so it reveals nothing either. Tests are graded on submit, so for them
+ * both settings mean the same.
  */
 function revealAllowed(
   visibility: ActiveCourse["solutionVisibility"],
-  kind: "test" | "problem",
   subs: ReadonlyArray<Pick<Attempt, "status">>,
   canSubmit: boolean
 ): boolean {
   if (visibility === "always") return true;
-  if (visibility === "never" || (kind === "test" && canSubmit)) return false;
+  if (visibility === "never" || canSubmit) return false;
+  if (subs.at(-1)?.status === "submitted") return false;
   return visibility === "after_submit"
     ? subs.length > 0
     : subs.some((s) => s.status === "graded");
@@ -459,7 +463,7 @@ export async function openStep(studentId: string, stepId: string) {
       loadQuestion(step.testQuestionId!),
     ]);
     const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
-    const reveal = revealAllowed(course.solutionVisibility, "test", subs, attempts.canSubmit);
+    const reveal = revealAllowed(course.solutionVisibility, subs, attempts.canSubmit);
     return {
       ...base,
       bodyMd: md(q.bodyMd),
@@ -494,7 +498,7 @@ export async function openStep(studentId: string, stepId: string) {
     course.solutionVisibility === "never" ? [] : solutionsOf([step.problemId!]),
   ]);
   const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
-  const reveal = revealAllowed(course.solutionVisibility, "problem", subs, attempts.canSubmit);
+  const reveal = revealAllowed(course.solutionVisibility, subs, attempts.canSubmit);
   return {
     ...base,
     bodyMd: md(p?.bodyMd ?? ""),
@@ -519,12 +523,16 @@ async function solutionsOf(problemIds: string[]) {
 /**
  * Insert the next attempt under a per-student × step lock, re-checking
  * the attempt rules inside it (parallel taps can't both get through),
- * and mark the step done. `extra` runs in the same transaction.
+ * and mark the step done when the course's completion rule says so:
+ * "attempt" — always; "passed" — a correct test answer, or a test with no
+ * try left (else a wrong answer would lock a sequential course for good).
+ * A problem under "passed" is finished by the teacher's grade instead.
+ * `extra` runs in the same transaction.
  */
 async function insertAttempt(
   studentId: string,
   step: OrderedStep,
-  maxAttempts: number | null,
+  course: Pick<ActiveCourse, "maxAttempts" | "completionRule">,
   values: Omit<typeof submissions.$inferInsert, "studentId" | "stepId" | "attemptNo">,
   extra?: (tx: Pick<typeof db, "insert">, submissionId: string) => Promise<unknown>
 ): Promise<string> {
@@ -533,13 +541,29 @@ async function insertAttempt(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${studentId}:${step.id}`}, 0))`
     );
     const subs = await attemptsOf(tx, studentId, step.id);
-    const state = attemptState(maxAttempts, step.dueAt, subs);
+    const state = attemptState(course.maxAttempts, step.dueAt, subs);
     if (!state.canSubmit) throw new StudentStepError(409, state.reason!);
     const [row] = await tx
       .insert(submissions)
       .values({ ...values, studentId, stepId: step.id, attemptNo: (subs.at(-1)?.attemptNo ?? 0) + 1 })
       .returning({ id: submissions.id });
     await extra?.(tx, row!.id);
+    const done =
+      course.completionRule === "attempt" ||
+      (values.kind === "test" &&
+        (values.isCorrect === true ||
+          !attemptState(course.maxAttempts, step.dueAt, [
+            ...subs,
+            { status: values.status ?? "submitted", isCorrect: values.isCorrect ?? null },
+          ]).canSubmit));
+    if (!done) {
+      // Still record the visit so "opened" stays true.
+      await tx
+        .insert(stepProgress)
+        .values({ studentId, stepId: step.id })
+        .onConflictDoNothing({ target: [stepProgress.studentId, stepProgress.stepId] });
+      return row!.id;
+    }
     await tx
       .insert(stepProgress)
       .values({ studentId, stepId: step.id, completedAt: new Date() })
@@ -570,7 +594,7 @@ export async function answerTest(
     throw new StudentStepError(400, "Javobni kiriting (200 belgigacha)");
   }
   const isCorrect = checkAnswer(toCheckable(q), { optionId, text });
-  await insertAttempt(studentId, step, course.maxAttempts, {
+  await insertAttempt(studentId, step, course, {
     kind: "test",
     optionId,
     answerText: q.kind === "open" ? text : null,
@@ -625,7 +649,7 @@ export async function submitProblem(
     await insertAttempt(
       studentId,
       step,
-      course.maxAttempts,
+      course,
       { id: submissionId, kind: "problem", status: "submitted" },
       (tx) =>
         tx.insert(submissionImages).values(
@@ -660,6 +684,7 @@ export async function listGrades(studentId: string) {
       kind: courseSteps.kind,
       maxPoints: courseSteps.maxPoints,
       problemId: courseSteps.problemId,
+      dueAt: courseSteps.dueAt,
       pointTitle: coursePoints.title,
       courseId: courseChapters.courseId,
     })
@@ -691,6 +716,8 @@ export async function listGrades(studentId: string) {
       status: submissions.status,
       score: submissions.score,
       comment: submissions.comment,
+      isCorrect: submissions.isCorrect,
+      gradedAt: submissions.gradedAt,
     })
     .from(submissions)
     .where(
@@ -711,7 +738,12 @@ export async function listGrades(studentId: string) {
       .map((s) => {
         const own = subsByStep.get(s.id) ?? [];
         const reveal =
-          s.kind === "problem" && revealAllowed(course.solutionVisibility, "problem", own, false);
+          s.kind === "problem" &&
+          revealAllowed(
+            course.solutionVisibility,
+            own,
+            attemptState(course.maxAttempts, s.dueAt, own).canSubmit
+          );
         return {
           stepId: s.id,
           kind: s.kind,

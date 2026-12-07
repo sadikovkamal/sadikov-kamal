@@ -18,6 +18,7 @@ import { useAction } from "@/components/use-action";
 import { useConfirm } from "@/components/confirm-dialog";
 import {
   addStudentAction,
+  cancelStudentRequestAction,
   createInviteAction,
   removeStudentAction,
   renameStudentAction,
@@ -166,7 +167,7 @@ function StudentDialog({
                   ? renameStudentAction(student.id, fullName)
                   : addStudentAction({ fullName, telegramId }),
               onClose,
-              student ? "Saqlandi" : "O'quvchi qo'shildi"
+              student ? "Saqlandi" : "So'rov yuborildi — o'quvchi tasdiqlashi kutilmoqda"
             );
           }}
         >
@@ -198,8 +199,9 @@ function StudentDialog({
               <div className="flex gap-2.5 rounded-lg border border-line px-3 py-2.5 text-[12.5px] text-ink2">
                 <Info className="mt-px size-4 shrink-0 text-info" aria-hidden />
                 <span>
-                  O&apos;quvchi botni ochmagan bo&apos;lsa, unga xabar yetib bormaydi. Unga taklif
-                  havolasini ham yuboring.
+                  O&apos;quvchiga tasdiqlash so&apos;rovi boradi: u ilovada rozi bo&apos;lgach
+                  ro&apos;yxatga qo&apos;shiladi. Botni ochmagan bo&apos;lsa, xabar yetib bormaydi —
+                  unga taklif havolasini yuboring.
                 </span>
               </div>
             </>
@@ -352,6 +354,37 @@ export function InviteRowActions({ id, url }: { id: string; url: string }) {
           {error}
         </span>
       )}
+    </div>
+  );
+}
+
+/** Withdraw an unanswered add-by-ID request. */
+export function RequestRowActions({ id, fullName }: { id: string; fullName: string }) {
+  const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
+  return (
+    <div className="flex items-center justify-end gap-2">
+      {error && (
+        <span role="alert" className="text-[12px] text-err">
+          {error}
+        </span>
+      )}
+      <Button
+        variant="ghost"
+        className="h-11 text-err hover:bg-err-soft hover:text-err sm:h-8"
+        disabled={isPending}
+        onClick={async () => {
+          const ok = await confirm({
+            title: `${fullName} uchun so'rov bekor qilinsinmi?`,
+            confirmLabel: "Ha, bekor qilish",
+            cancelLabel: "Yopish",
+          });
+          if (ok) run(() => cancelStudentRequestAction(id), null, "So'rov bekor qilindi");
+        }}
+      >
+        {isPending ? "Bekor qilinmoqda…" : "Bekor qilish"}
+      </Button>
+      {confirmDialog}
     </div>
   );
 }
