@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -86,13 +86,7 @@ export function SidebarShell({
           aria-label="Sadikov Kamal"
           className="inline-flex items-center gap-2"
         >
-          <Image
-            src="/brand/sk-logo.webp"
-            alt=""
-            width={24}
-            height={24}
-            aria-hidden
-          />
+          <BrandLogo variant="mark" className="h-7 w-auto" />
           <span className="font-display text-sm tracking-tight">
             Sadikov Kamal
           </span>
@@ -149,13 +143,7 @@ function SidebarBody({
             aria-label="Sadikov Kamal"
             className="inline-flex items-center justify-center"
           >
-            <Image
-              src="/brand/sk-logo.webp"
-              alt="Sadikov Kamal"
-              width={28}
-              height={28}
-              priority
-            />
+            <BrandLogo variant="mark" className="h-8 w-auto" title="Sadikov Kamal" />
           </Link>
         ) : (
           <Link
@@ -163,14 +151,7 @@ function SidebarBody({
             aria-label="Sadikov Kamal"
             className="inline-flex items-center gap-2"
           >
-            <Image
-              src="/brand/sk-logo.webp"
-              alt=""
-              width={28}
-              height={28}
-              priority
-              aria-hidden
-            />
+            <BrandLogo className="h-9 w-auto" />
             <span className="font-display text-sm tracking-tight">
               Sadikov Kamal
             </span>

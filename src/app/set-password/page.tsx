@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { findValidPasswordToken } from "@/lib/teachers/password-tokens";
 import { SetPasswordForm } from "./set-password-form";
 
@@ -25,14 +25,7 @@ export default async function SetPasswordPage({
       <div className="w-full max-w-sm space-y-8">
         <div className="text-center space-y-3">
           <Link href="/" className="inline-block" aria-label="Sadikov Kamal">
-            <Image
-              src="/brand/sk-logo.webp"
-              alt=""
-              width={48}
-              height={48}
-              priority
-              aria-hidden
-            />
+            <BrandLogo className="h-16 w-auto" />
           </Link>
           <div className="space-y-1">
             <h1 className="font-display text-3xl tracking-tight">
