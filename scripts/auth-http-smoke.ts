@@ -52,8 +52,8 @@ async function main() {
       if (r.status !== 200) {
         throw new Error(`/admin with cookie: expected 200, got ${r.status}\n${body.slice(0, 800)}`);
       }
-      // The dashboard heading is "Dashboard" (page title "Dashboard — Admin").
-      if (!body.includes("Dashboard — Admin")) {
+      // Dashboard page title is "Bosh sahifa — Admin".
+      if (!body.includes("Bosh sahifa — Admin")) {
         throw new Error(`/admin response missing dashboard heading\n--- BEGIN BODY (${body.length} chars) ---\n${body.slice(0, 1000)}\n--- END BODY ---`);
       }
       // Sidebar logout button (aria-label / title "Chiqish").
