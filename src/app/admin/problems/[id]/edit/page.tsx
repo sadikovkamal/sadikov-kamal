@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
@@ -10,6 +8,8 @@ import { getProblemByCode } from "@/lib/problems/queries";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { ProblemForm } from "@/components/problem-form";
+import { PageHeader } from "@/app/admin/_components/page-header";
+import { Code } from "@/components/grafit";
 
 export async function generateMetadata({
   params,
@@ -50,40 +50,24 @@ export default async function EditProblemPage({
   ]);
   if (!p) notFound();
 
-  const title = [p.code, p.source?.name].filter(Boolean).join(" · ");
-
   return (
-    <div className="space-y-6 max-w-5xl">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Yo'l"
-        className="flex items-center gap-1 text-[11px] text-muted-foreground"
-      >
-        <Link
-          href="/admin/problems"
-          className="hover:text-foreground transition-colors"
-        >
-          Masalalar
-        </Link>
-        <ChevronRight className="size-3" aria-hidden />
-        <Link
-          href={`/admin/problems/${p.code}`}
-          className="hover:text-foreground transition-colors truncate max-w-[280px]"
-        >
-          {title || "Masala"}
-        </Link>
-        <ChevronRight className="size-3" aria-hidden />
-        <span className="text-foreground/80">Tahrirlash</span>
-      </nav>
-
-      {/* Header */}
-      <header className="space-y-2 pb-5 border-b">
-        <div className="flex items-baseline justify-between gap-3 flex-wrap">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Masalani tahrirlash
-          </h1>
-        </div>
-      </header>
+    <div className="flex max-w-5xl flex-col gap-6 sm:gap-8">
+      <PageHeader
+        crumbs={[
+          { label: "Masalalar", href: "/admin/problems" },
+          { label: p.code, href: `/admin/problems/${p.code}` },
+          { label: "Tahrirlash" },
+        ]}
+        title="Masalani tahrirlash"
+        meta={
+          <>
+            <Code href={`/admin/problems/${p.code}`}>{p.code}</Code>
+            {p.source?.name && (
+              <span className="subtle truncate text-[12.5px]">{p.source.name}</span>
+            )}
+          </>
+        }
+      />
 
       <ProblemForm
         mode="edit"

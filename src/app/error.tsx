@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { RotateCw } from "lucide-react";
 
 /**
  * App-wide route boundary (landing, login, set-password). Like the admin
@@ -22,13 +23,31 @@ export default function RootError({
   const digest =
     error instanceof Error ? (error as Error & { digest?: string }).digest : undefined;
   return (
-    <main className="px-6 py-16 max-w-md mx-auto text-center space-y-4">
-      <h1 className="font-display text-3xl">Xatolik yuz berdi</h1>
-      <p className="text-muted-foreground">
+    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+      <span
+        className="disp flex size-[52px] items-center justify-center rounded-[12px] bg-err-soft text-[22px] text-err"
+        aria-hidden
+      >
+        !
+      </span>
+      <h1 className="disp text-[22px] sm:text-[26px]">Nimadir buzildi</h1>
+      <p className="muted max-w-[300px] text-[13.5px]">
         Sahifa yuklanmadi. Qayta urinib ko&apos;ring yoki keyinroq qayting.
       </p>
-      {digest && <p className="text-xs font-mono text-muted-foreground">ref: {digest}</p>}
-      <Button onClick={() => retry()}>Qayta urinish</Button>
+      <div className="mt-1 flex w-full max-w-[320px] flex-col-reverse gap-2 sm:w-auto sm:max-w-none sm:flex-row">
+        <Link href="/" className="btn max-sm:h-11">
+          Bosh sahifa
+        </Link>
+        <button type="button" className="btn p max-sm:h-11" onClick={() => retry()}>
+          <RotateCw aria-hidden />
+          Qayta urinish
+        </button>
+      </div>
+      {digest && (
+        <code className="mono subtle rounded-md border border-line px-2 py-1 text-[11px]">
+          ref: {digest}
+        </code>
+      )}
     </main>
   );
 }

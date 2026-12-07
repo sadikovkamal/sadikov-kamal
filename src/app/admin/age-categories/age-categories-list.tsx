@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { BookOpen, Pencil, Plus } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Pencil, Plus } from "lucide-react";
+import { EmptyState } from "@/components/grafit";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "../_components/page-header";
 import {
   AgeCategoryEditDialog,
   type AgeCategoryShape,
@@ -11,65 +13,100 @@ import {
 import type { AgeCategoryWithCount } from "@/lib/taxonomy/queries";
 
 /**
- * Age-category dashboard. Grid of stat-style cards — distinct from the
- * row-based tables on /admin/topics and /admin/sources so admins
- * immediately register this as a different kind of list (flat, finite,
- * audience-shaped rather than a deep taxonomy). Each card opens the
- * edit dialog; the trailing dashed card is the create CTA.
+ * Age categories (board 41 · Yosh toifalari): a flat, finite list — one
+ * row per category with its mono code and problem count. The row links
+ * to the per-category topics page; the pencil (always visible, touch
+ * friendly) opens the edit dialog.
  */
 export function AgeCategoriesList({
   categories,
 }: {
   categories: AgeCategoryWithCount[];
 }) {
-  const router = useRouter();
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
 
   const editing =
     editingId !== null && editingId !== "new"
       ? categories.find((c) => c.id === editingId)
       : undefined;
+  const max = Math.max(1, ...categories.map((c) => c.problemCount));
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-baseline justify-between">
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {categories.length} ta toifa
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        eyebrow="Taksonomiya"
+        title="Yosh toifasi"
+        subtitle="Masalalarni auditoriya bo'yicha guruhlash."
+        actions={
+          <button
+            type="button"
+            className="btn sm p max-sm:h-11 max-sm:flex-1"
+            onClick={() => setEditingId("new")}
+          >
+            <Plus aria-hidden />
+            Yangi toifa
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
-        {categories.map((c) => (
-          <CategoryCard
-            key={c.id}
-            code={c.code}
-            name={c.name}
-            problemCount={c.problemCount}
-            // Whole-card click navigates to the per-category topics
-            // page; the pen icon (a child button) stops propagation
-            // and opens the edit modal instead.
-            onOpen={() => router.push(`/admin/age-categories/${c.code}`)}
-            onEdit={() => setEditingId(c.id)}
-          />
-        ))}
-
-        {/* Trailing CTA card. Dashed border, plus icon, same footprint
-            as data cards so the grid breathes evenly. */}
-        <button
-          type="button"
-          onClick={() => setEditingId("new")}
-          className={cn(
-            "group relative rounded-xl border border-dashed border-foreground/15",
-            "bg-transparent hover:border-foreground/35 hover:bg-muted/40",
-            "transition-colors px-4 py-5 flex flex-col items-center justify-center",
-            "min-h-[120px] text-muted-foreground hover:text-foreground"
-          )}
-          aria-label="Yangi yosh toifasi qo'shish"
-        >
-          <Plus className="size-5 mb-1.5" aria-hidden strokeWidth={1.5} />
-          <span className="text-xs font-medium">Yangi toifa</span>
-        </button>
-      </div>
+      {categories.length === 0 ? (
+        <section className="card rise d1">
+          <EmptyState
+            glyph="∅"
+            title="Yosh toifalari yo'q"
+            actions={
+              <button type="button" className="btn sm" onClick={() => setEditingId("new")}>
+                <Plus aria-hidden />
+                Birinchi toifa
+              </button>
+            }
+          >
+            Masalan: 5–6-sinf, 8-sinf, Talaba. Masalalar va testlar shu toifalarga biriktiriladi.
+          </EmptyState>
+        </section>
+      ) : (
+        <section className="card rise d1 max-w-3xl overflow-hidden" aria-label="Yosh toifalari">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+            <h2 className="text-[15px] font-semibold text-ink">Toifalar</h2>
+            <span className="mono tnum text-[12px] text-ink3">{categories.length} ta toifa</span>
+          </div>
+          <ul className="flex flex-col gap-1.5 p-2 sm:p-3">
+            {categories.map((c) => (
+              <li
+                key={c.id}
+                className="group flex items-center gap-1 rounded-lg border border-line transition-colors hover:border-line2 hover:bg-s2"
+              >
+                <Link
+                  href={`/admin/age-categories/${c.code}`}
+                  aria-label={`${c.name} toifasidagi mavzularni ko'rish`}
+                  className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pl-3 text-ink no-underline! outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acc-ink sm:min-h-11"
+                >
+                  <span className="mono w-[72px] shrink-0 text-[11.5px] text-ink3">{c.code}</span>
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{c.name}</span>
+                  <span className="bar hidden w-24 sm:block" aria-hidden>
+                    <i style={{ width: `${Math.round((c.problemCount / max) * 100)}%` }} />
+                  </span>
+                  <span className="mono tnum w-12 shrink-0 text-right text-[12.5px] text-ink2">
+                    {c.problemCount}
+                  </span>
+                  <ChevronRight
+                    className="size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setEditingId(c.id)}
+                  aria-label={`${c.name} toifasini tahrirlash`}
+                  className={cn("btn sm g ic mr-1.5 shrink-0 max-sm:size-11", editingId === c.id && "bg-s3")}
+                >
+                  <Pencil aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {editingId !== null && (
         <AgeCategoryEditDialog
@@ -78,91 +115,6 @@ export function AgeCategoriesList({
           onClose={() => setEditingId(null)}
         />
       )}
-    </div>
-  );
-}
-
-function CategoryCard({
-  code,
-  name,
-  problemCount,
-  onOpen,
-  onEdit,
-}: {
-  code: string;
-  name: string;
-  problemCount: number;
-  onOpen: () => void;
-  onEdit: () => void;
-}) {
-  return (
-    // Card is the navigation click target for the mouse. The pen and
-    // the name are real buttons; they stopPropagation so a click
-    // doesn't double-trigger.
-    <div
-      onClick={onOpen}
-      className={cn(
-        "group relative rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm",
-        "hover:ring-foreground/25 hover:shadow-md transition-all cursor-pointer",
-        "focus-within:ring-foreground/25",
-        "px-4 py-4 min-h-[120px]",
-        "flex flex-col justify-between gap-3"
-      )}
-    >
-      {/* Top row: code chip + dedicated edit button */}
-      <div className="flex items-start justify-between">
-        <code className="font-mono text-[10px] tabular-nums text-muted-foreground leading-none">
-          {code}
-        </code>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit();
-          }}
-          aria-label={`${name} toifasini tahrirlash`}
-          // Always visible but dim until hover/focus, so touch users
-          // can see it without hovering and mouse users get a clear
-          // affordance the moment they enter the card.
-          className={cn(
-            "size-6 inline-flex items-center justify-center rounded-md",
-            "text-muted-foreground cursor-pointer",
-            "hover:bg-muted hover:text-foreground",
-            "group-hover:text-muted-foreground",
-            "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]",
-            "transition-colors"
-          )}
-        >
-          <Pencil className="size-3.5" aria-hidden />
-        </button>
-      </div>
-
-      {/* Name — focal */}
-      {/* The name is the real control for keyboard / screen readers;
-          the card's onClick only widens the mouse target. */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen();
-        }}
-        aria-label={`${name} toifasidagi mavzularni ko'rish`}
-        className="self-start text-left text-base font-semibold tracking-tight leading-tight cursor-pointer rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
-      >
-        {name}
-      </button>
-
-      {/* Bottom: problem count — always shown, even when zero, so the
-          card's bottom edge stays visually aligned across the grid. */}
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <BookOpen className="size-3 shrink-0" aria-hidden strokeWidth={1.75} />
-        <span>
-          Masalalar soni:{" "}
-          <span className="tabular-nums font-medium text-foreground/80">
-            {problemCount}
-          </span>
-        </span>
-      </div>
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Thumbnail that opens a full-screen viewer with zoom and rotate (CSS
@@ -15,9 +17,8 @@ export function ImageViewer({ src, alt, thumbClass = "size-24" }: { src: string 
   const [zoom, setZoom] = useState(1);
   const [turn, setTurn] = useState(0);
 
-  if (!src) return <span className={`block rounded-lg bg-muted ${thumbClass}`} aria-hidden />;
-  const btn =
-    "rounded-md bg-white/15 px-3 py-1.5 text-sm text-white hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  if (!src) return <span className={cn("block rounded-[8px] border border-line bg-s2", thumbClass)} aria-hidden />;
+  const btn = "btn g h-11 min-w-11 px-3 text-ink sm:h-9 sm:min-w-9";
   return (
     <DialogPrimitive.Root
       open={open}
@@ -30,24 +31,46 @@ export function ImageViewer({ src, alt, thumbClass = "size-24" }: { src: string 
         }
       }}
     >
-      <DialogPrimitive.Trigger className="shrink-0 rounded-lg" aria-label={`${alt} — kattalashtirish`}>
+      <DialogPrimitive.Trigger
+        className="shrink-0 rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
+        aria-label={`${alt} — kattalashtirish`}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated bytes */}
-        <img src={src} alt={alt} className={`rounded-lg object-cover ring-1 ring-foreground/10 ${thumbClass}`} />
+        <img
+          src={src}
+          alt={alt}
+          className={cn("rounded-[8px] border border-line object-cover transition-colors hover:border-line2", thumbClass)}
+        />
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Popup
           aria-label={alt}
           data-no-swipe
-          className="fixed inset-0 z-[60] flex flex-col bg-black/90 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none"
+          className="fixed inset-0 z-[60] flex flex-col bg-bg/95 outline-none backdrop-blur-sm"
         >
-          <div className="flex flex-wrap items-center justify-center gap-2 p-2">
-            <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Kichiklashtirish">−</button>
-            <span className="w-12 text-center text-sm tabular-nums text-white" aria-live="polite">{Math.round(zoom * 100)}%</span>
-            <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Kattalashtirish">+</button>
-            <button type="button" className={btn} onClick={() => setTurn((t) => (t + 90) % 360)}>Burish ↻</button>
-            <DialogPrimitive.Close className={btn}>Yopish</DialogPrimitive.Close>
+          <div className="safe-t flex justify-center p-2 sm:p-3">
+            <div role="toolbar" aria-label="Rasm boshqaruvi" className="pane popin flex items-center gap-1 p-1">
+              <button type="button" className={btn} onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label="Kichiklashtirish">
+                <ZoomOut aria-hidden />
+              </button>
+              <span className="mono tnum w-14 text-center text-[12.5px] text-ink2" aria-live="polite">
+                {Math.round(zoom * 100)}%
+              </span>
+              <button type="button" className={btn} onClick={() => setZoom((z) => Math.min(4, z + 0.5))} aria-label="Kattalashtirish">
+                <ZoomIn aria-hidden />
+              </button>
+              <span className="mx-1 h-5 w-px bg-line2" aria-hidden />
+              <button type="button" className={btn} onClick={() => setTurn((t) => (t + 90) % 360)} aria-label="Burish">
+                <RotateCw aria-hidden />
+                <span className="hidden sm:inline">Burish</span>
+              </button>
+              <DialogPrimitive.Close className={btn} aria-label="Yopish">
+                <X aria-hidden />
+                <span className="hidden sm:inline">Yopish</span>
+              </DialogPrimitive.Close>
+            </div>
           </div>
-          <div className="flex-1 overflow-auto" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+          <div className="safe-b flex-1 overflow-auto" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
             {/* eslint-disable-next-line @next/next/no-img-element -- private, auth-gated bytes */}
             <img
               src={src}

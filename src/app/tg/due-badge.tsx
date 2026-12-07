@@ -54,8 +54,8 @@ export function DueBadge({
       <span
         className={
           done
-            ? "text-xs text-muted-foreground"
-            : "inline-block rounded-md bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive"
+            ? "text-[12px] text-ink3"
+            : "inline-block rounded-md bg-err-soft px-1.5 py-0.5 text-[12px] font-medium text-err"
         }
       >
         Muddat tugagan{compact ? "" : ` · ${formatDue(dueAt)}`}
@@ -64,7 +64,7 @@ export function DueBadge({
   }
   const soon = left < DAY && !done;
   return (
-    <span className={`text-xs ${soon ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
+    <span className={`text-[12px] ${soon ? "font-medium text-warn" : "text-ink3"}`}>
       {compact ? "" : `Muddat: ${formatDue(dueAt)} · `}
       {remainingText(left)}
     </span>

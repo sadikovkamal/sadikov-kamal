@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronRight, Download, Sparkles } from "lucide-react";
+import { Download, FileArchive, PenLine } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { topics, ageCategories, methods } from "@/db/schema";
@@ -8,6 +7,7 @@ import { getOwnerScope } from "@/lib/auth/scope";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { ProblemForm } from "@/components/problem-form";
+import { PageHeader } from "@/app/admin/_components/page-header";
 import { ImportUploader } from "./import-uploader";
 
 export const metadata: Metadata = {
@@ -36,27 +36,48 @@ export default async function NewProblemPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <Header />
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        crumbs={[
+          { label: "Masalalar", href: "/admin/problems" },
+          { label: "Yangi masala" },
+        ]}
+        title="Yangi masala"
+        subtitle="Bitta masalani qo'lda yozing yoki ZIP arxivdan bir nechtasini import qiling."
+        actions={
+          <nav aria-label="Yaratish usuli" className="seg">
+            <a href="#masala" data-active="true">
+              <PenLine className="size-3.5" aria-hidden />
+              Bitta masala
+            </a>
+            <a href="#import">
+              <FileArchive className="size-3.5" aria-hidden />
+              ZIP arxivdan
+            </a>
+          </nav>
+        }
+      />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
-        <ProblemForm
-          mode="create"
-          defaultValues={{
-            bodyMd: "",
-            sourceId: "",
-            topicIds: [],
-            ageCategoryIds: [],
-            methodIds: [],
-            image: null,
-          }}
-          topicsAvailable={topicsAvailable}
-          sourcesAvailable={sourcesAvailable}
-          ageCategoriesAvailable={ageCategoriesAvailable}
-          methodsAvailable={methodsAvailable}
-          uploadPrefix="problems/draft"
-          r2PublicUrl={getR2PublicUrlOrEmpty()}
-        />
+      <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
+        <div id="masala" className="min-w-0 scroll-mt-20">
+          <ProblemForm
+            mode="create"
+            defaultValues={{
+              bodyMd: "",
+              sourceId: "",
+              topicIds: [],
+              ageCategoryIds: [],
+              methodIds: [],
+              image: null,
+            }}
+            topicsAvailable={topicsAvailable}
+            sourcesAvailable={sourcesAvailable}
+            ageCategoriesAvailable={ageCategoriesAvailable}
+            methodsAvailable={methodsAvailable}
+            uploadPrefix="problems/draft"
+            r2PublicUrl={getR2PublicUrlOrEmpty()}
+          />
+        </div>
 
         <ImportSidebar />
       </div>
@@ -64,104 +85,67 @@ export default async function NewProblemPage() {
   );
 }
 
-function Header() {
-  return (
-    <header className="space-y-2 pb-5 border-b">
-      <nav
-        aria-label="Yo'l"
-        className="flex items-center gap-1 text-[11px] text-muted-foreground"
-      >
-        <Link
-          href="/admin/problems"
-          className="hover:text-foreground transition-colors"
-        >
-          Masalalar
-        </Link>
-        <ChevronRight className="size-3" aria-hidden />
-        <span className="text-foreground/80">Yangi masala</span>
-      </nav>
-      <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <h1 className="text-2xl font-semibold tracking-tight">Yangi masala</h1>
-      </div>
-    </header>
-  );
-}
-
 /**
- * Right-side helper panel. The two information chunks (uploader, format
- * reference) belong to the same workflow — bulk import — so they live
- * in a single card with an internal divider rather than two separate
- * cards. Sticky on xl breakpoints so the spec stays visible while the
- * writer scrolls through the long form.
+ * Right-side import panel (below the form on phones/tablets). Uploader
+ * and archive format reference live in one card — they belong to the
+ * same bulk-import workflow. Sticky on xl so the spec stays visible while
+ * the writer scrolls the long form.
  */
 function ImportSidebar() {
   return (
-    <aside className="xl:sticky xl:top-6 xl:self-start">
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
-        {/* Top: eyebrow */}
-        <div className="px-5 pt-4 pb-3 flex items-center gap-2 border-b">
-          <Sparkles
-            className="size-3.5 text-[var(--accent-brand)]"
-            aria-hidden
-          />
-          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Tezkor import
-          </span>
-        </div>
-
-        {/* Body: uploader */}
-        <div className="px-5 py-4 space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold tracking-tight">
+    <aside
+      id="import"
+      aria-labelledby="import-title"
+      className="scroll-mt-20 xl:sticky xl:top-6 xl:self-start"
+    >
+      <div className="card overflow-hidden">
+        <div className="flex flex-col gap-4 p-4 sm:p-5">
+          <div className="flex flex-col gap-1.5">
+            <p className="cap">ZIP arxivdan import</p>
+            <h2 id="import-title" className="disp text-[18px] leading-6 text-ink">
               {"Bir nechta masalani birdaniga qo'shing"}
             </h2>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              {"ZIP arxivni yuklang, validatsiyadan o'tkazing, so'ng qo'shing."}
+            <p className="muted text-[13px] leading-5">
+              {"Arxivni yuklang, tekshiruvdan o'tkazing, so'ng tasdiqlang."}
             </p>
           </div>
           <ImportUploader />
         </div>
 
-        {/* Divider */}
-        <div className="border-t" />
-
-        {/* Format reference */}
-        <div className="px-5 py-4 space-y-3 bg-muted/20">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Arxiv tuzilishi
-            </span>
+        <div className="flex flex-col gap-3 border-t border-line bg-bg p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="cap">Arxiv tuzilishi</p>
             <a
               href="/api/import-template"
               download
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-brand-strong)] hover:underline underline-offset-4"
+              className="btn sm g -mr-2 max-sm:h-11 text-acc-ink"
             >
-              <Download className="size-3" aria-hidden />
-              Namuna
+              <Download aria-hidden />
+              Andoza
             </a>
           </div>
 
-          <pre className="rounded-md bg-card ring-1 ring-foreground/10 px-3 py-2.5 text-[11px] leading-relaxed font-mono text-muted-foreground overflow-x-auto">
+          <pre className="mono overflow-x-auto rounded-[8px] border border-line bg-s1 px-3 py-2.5 text-[12px] leading-relaxed text-ink2">
 {`my-batch.zip
 ├── problems.md     (yoki problems/*.md)
 └── images/
     └── rasm.png`}
           </pre>
 
-          <dl className="text-[11px] space-y-2">
+          <dl className="flex flex-col gap-2 text-[12.5px]">
             <SpecRow label="Frontmatter">
-              source (S######), age_categories (A######), topics (T######)
+              <span className="mono text-acc-ink">source</span> (S######),{" "}
+              <span className="mono text-acc-ink">age_categories</span> (A######),{" "}
+              <span className="mono text-acc-ink">topics</span> (T######)
             </SpecRow>
             <SpecRow label="Sarlavha">
-              <code className="font-mono">{`# Shart`}</code>
+              <code className="mono text-acc-ink">{`# Shart`}</code>
               {" majburiy"}
             </SpecRow>
             <SpecRow label="Rasm">
               har bir masalada eng ko&apos;pi bilan 1 ta
             </SpecRow>
-            <SpecRow label="Cheklovlar">
-              25 MB ZIP · 500 ta masala
-            </SpecRow>
+            <SpecRow label="Cheklov">25 MB ZIP · 500 ta masala</SpecRow>
           </dl>
         </div>
       </div>
@@ -177,11 +161,9 @@ function SpecRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[80px_1fr] gap-2">
-      <dt className="text-muted-foreground uppercase tracking-wider text-[10px] pt-0.5">
-        {label}
-      </dt>
-      <dd className="text-muted-foreground leading-relaxed">{children}</dd>
+    <div className="grid grid-cols-[92px_minmax(0,1fr)] gap-3">
+      <dt className="cap pt-[3px] text-[10.5px]">{label}</dt>
+      <dd className="muted leading-5">{children}</dd>
     </div>
   );
 }

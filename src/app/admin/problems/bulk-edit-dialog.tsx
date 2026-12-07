@@ -3,7 +3,7 @@
 import { actionErrorMessage } from "@/components/action-error";
 import { toast } from "@/components/toast";
 import { useState, useTransition } from "react";
-import { Hash, Library, Tags, Wrench } from "lucide-react";
+import { Hash, Library, Tags, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -129,6 +129,12 @@ export function BulkEditDialog({
     });
   }
 
+  const changedCount =
+    (sourceId !== undefined ? 1 : 0) +
+    (ageCategoryIds.length > 0 ? 1 : 0) +
+    (topicIds.length > 0 ? 1 : 0) +
+    (methodIds.length > 0 ? 1 : 0);
+
   return (
     <Dialog
       open={open}
@@ -140,21 +146,25 @@ export function BulkEditDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {problemIds.length} ta masalani o&apos;zgartirish
+            <span className="mono tnum">{problemIds.length}</span> ta masalani
+            tahrirlash
           </DialogTitle>
           <DialogDescription>
-            Faqat to&apos;ldirilgan maydonlar yangilanadi. Bo&apos;sh
-            qoldirilgan maydonlar tegmaydi.
+            Faqat o&apos;zgartirgan maydonlaringiz qo&apos;llanadi. Bo&apos;sh
+            qoldirilganlari tegmaydi.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <Field
             label="Manba"
+            changed={sourceId !== undefined}
             hint="Tanlangan barcha masalalar uchun manba almashtiriladi."
+            picked={pickedNames(sourcesAvailable, sourceId ? [sourceId] : [])}
+            onRemove={() => setSourceId(undefined)}
           >
             <FilterPopover
-              label="Tanlang"
+              label="Manba tanlang"
               icon={<Library className="size-3.5" aria-hidden />}
               count={sourceId ? 1 : 0}
               options={sourcesAvailable}
@@ -166,10 +176,15 @@ export function BulkEditDialog({
 
           <Field
             label="Yosh toifasi"
+            changed={ageCategoryIds.length > 0}
             hint="Mavjud yosh toifalari ushbu ro'yxat bilan almashtiriladi."
+            picked={pickedNames(ageCategoriesAvailable, ageCategoryIds)}
+            onRemove={(id) =>
+              setAgeCategoryIds((ids) => ids.filter((x) => x !== id))
+            }
           >
             <FilterPopover
-              label="Tanlang"
+              label="Yosh toifasi tanlang"
               icon={<Hash className="size-3.5" aria-hidden />}
               count={ageCategoryIds.length}
               options={ageCategoriesAvailable}
@@ -180,10 +195,13 @@ export function BulkEditDialog({
 
           <Field
             label="Mavzular"
+            changed={topicIds.length > 0}
             hint="Mavjud mavzular ushbu ro'yxat bilan almashtiriladi."
+            picked={pickedNames(topicsAvailable, topicIds)}
+            onRemove={(id) => setTopicIds((ids) => ids.filter((x) => x !== id))}
           >
             <FilterPopover
-              label="Tanlang"
+              label="Mavzu tanlang"
               icon={<Tags className="size-3.5" aria-hidden />}
               count={topicIds.length}
               options={topicsAvailable}
@@ -195,10 +213,15 @@ export function BulkEditDialog({
 
           <Field
             label="Metodlar"
+            changed={methodIds.length > 0}
             hint="Mavjud metodlar ushbu ro'yxat bilan almashtiriladi."
+            picked={pickedNames(methodsAvailable, methodIds)}
+            onRemove={(id) =>
+              setMethodIds((ids) => ids.filter((x) => x !== id))
+            }
           >
             <FilterPopover
-              label="Tanlang"
+              label="Metod tanlang"
               icon={<Wrench className="size-3.5" aria-hidden />}
               count={methodIds.length}
               options={methodsAvailable}
@@ -210,15 +233,25 @@ export function BulkEditDialog({
         </div>
 
         {error && (
-          <p role="alert" className="text-xs text-destructive leading-relaxed">{error}</p>
+          <p role="alert" className="text-[13px] leading-relaxed text-err">
+            {error}
+          </p>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
+          <span className="subtle hidden text-[12.5px] sm:mr-auto sm:block">
+            {changedCount > 0
+              ? `${changedCount} maydon o'zgaradi`
+              : "Hech narsa o'zgarmaydi"}
+          </span>
           <Button variant="outline" onClick={close} disabled={isPending}>
             Bekor qilish
           </Button>
           <Button onClick={onSubmit} disabled={!hasAnyChange || isPending}>
-            {isPending ? "Saqlanmoqda…" : "O'zgartirish"}
+            {isPending && <span className="spin" aria-hidden />}
+            {isPending
+              ? "Saqlanmoqda…"
+              : `${problemIds.length} tasiga qo'llash`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -226,27 +259,56 @@ export function BulkEditDialog({
   );
 }
 
+function pickedNames(
+  options: FilterOption[],
+  ids: string[]
+): Array<{ id: string; name: string }> {
+  if (ids.length === 0) return [];
+  const byId = new Map(options.map((o) => [o.id, o.name]));
+  return ids.map((id) => ({ id, name: byId.get(id) ?? id }));
+}
+
 function Field({
   label,
   hint,
+  changed,
+  picked,
+  onRemove,
   children,
 }: {
   label: string;
   hint: string;
+  changed: boolean;
+  picked: Array<{ id: string; name: string }>;
+  onRemove: (id: string) => void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{label}</span>
-        <span className="text-[11px] text-muted-foreground italic">
-          ixtiyoriy
-        </span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="lbl">{label}</span>
+        {changed ? (
+          <span className="chip a text-[11px]">o&apos;zgaradi</span>
+        ) : (
+          <span className="subtle text-[11.5px]">o&apos;zgarmaydi</span>
+        )}
       </div>
-      {children}
-      <p className="text-[11px] text-muted-foreground leading-relaxed">
-        {hint}
-      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {children}
+        {picked.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onRemove(p.id)}
+            aria-label={`${p.name} — olib tashlash`}
+            className="chip relative max-w-[220px] cursor-pointer gap-1 hover:text-ink after:absolute after:-inset-y-2.5 after:inset-x-0 sm:after:hidden"
+          >
+            <span className="truncate">{p.name}</span>
+            <X className="size-3 shrink-0 opacity-70" aria-hidden />
+          </button>
+        ))}
+      </div>
+      <p className="subtle text-[12px] leading-relaxed">{hint}</p>
     </div>
   );
 }

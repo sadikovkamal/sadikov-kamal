@@ -336,8 +336,12 @@ function PageFrame({
     <div className="flex flex-col items-center gap-1">
       <div
         ref={wrapperRef}
-        className="bg-white shadow-lg ring-1 ring-foreground/10 rounded-sm"
+        // The page is a picture of physical A4 paper, so it stays paper-
+        // white with near-black type in both themes (deliberately not a
+        // theme token). A 1px line, no shadow.
+        className="rounded-[2px] ring-1 ring-line2"
         style={{
+          background: "#fff",
           width: `${A4_WIDTH_PX}px`,
           minHeight: `${A4_HEIGHT_PX}px`,
           padding: `${marginPx}px`,
@@ -355,8 +359,8 @@ function PageFrame({
       >
         {children}
       </div>
-      <div className="text-[10px] tabular-nums text-muted-foreground">
-        Sahifa {pageNumber} / {totalPages}
+      <div className="mono subtle tnum text-[10.5px]">
+        {pageNumber} / {totalPages}
       </div>
     </div>
   );
@@ -478,7 +482,7 @@ export function PrintPreview({
   // Loading / error branches.
   if (problems === "loading") {
     return (
-      <div className="h-full overflow-y-auto overflow-x-hidden bg-muted/20 p-4 flex flex-col items-center gap-4">
+      <div className="h-full overflow-y-auto overflow-x-hidden bg-bg p-3 sm:p-5 flex flex-col items-center gap-4">
         <PageFrame
           marginPx={marginPx}
           config={deferredConfig}
@@ -487,15 +491,15 @@ export function PrintPreview({
         >
           <div className="flex flex-col gap-3">
             <div
-              className="h-4 w-2/3 rounded bg-muted-foreground/15 animate-pulse"
+              className="skel h-4 w-2/3"
               aria-hidden
             />
             <div
-              className="h-4 w-5/6 rounded bg-muted-foreground/15 animate-pulse"
+              className="skel h-4 w-5/6"
               aria-hidden
             />
             <div
-              className="h-4 w-1/2 rounded bg-muted-foreground/15 animate-pulse"
+              className="skel h-4 w-1/2"
               aria-hidden
             />
             <p className="sr-only">Masalalar yuklanmoqda…</p>
@@ -507,9 +511,9 @@ export function PrintPreview({
 
   if (!Array.isArray(problems)) {
     return (
-      <div className="h-full overflow-y-auto overflow-x-hidden bg-muted/20 p-4 flex flex-col items-center gap-4">
+      <div className="h-full overflow-y-auto overflow-x-hidden bg-bg p-3 sm:p-5 flex flex-col items-center gap-4">
         <div
-          className="w-full max-w-[794px] rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          className="w-full max-w-[794px] rounded-lg bg-err-soft px-4 py-3 text-[13.5px] text-err"
           role="alert"
         >
           {problems.error}
@@ -532,7 +536,7 @@ export function PrintPreview({
   // (no zoom, no styling beyond what affects height) so the layout
   // useLayoutEffect can pack them.
   return (
-    <div className="h-full overflow-y-auto overflow-x-hidden bg-muted/20 p-4 flex flex-col items-stretch gap-4">
+    <div className="h-full overflow-y-auto overflow-x-hidden bg-bg p-3 sm:p-5 flex flex-col items-stretch gap-4">
       {/* Hidden measurement column. position:absolute + visibility:hidden
           keeps it out of the visual flow and out of the accessibility
           tree, while still allowing offsetHeight reads. */}
@@ -655,16 +659,12 @@ export function PrintPreview({
       ) : null}
 
       {/* Page-count footer and (when appropriate) "show all" affordance. */}
-      <div className="flex flex-col items-center gap-1 text-xs text-muted-foreground py-2">
+      <div className="subtle flex flex-col items-center gap-1 py-2 text-[12.5px]">
         {pages.length > 0 ? (
           <span>
-            <span className="tabular-nums font-medium text-foreground">
-              {totalPages}
-            </span>{" "}
-            ta sahifa, jami{" "}
-            <span className="tabular-nums font-medium text-foreground">
-              {visible.length}
-            </span>{" "}
+            <span className="mono tnum text-ink">{totalPages}</span> ta
+            sahifa, jami{" "}
+            <span className="mono tnum text-ink">{visible.length}</span>{" "}
             ta masala
           </span>
         ) : null}
@@ -672,7 +672,7 @@ export function PrintPreview({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="underline hover:text-foreground"
+            className="btn sm g h-11 text-acc-ink sm:h-[30px]"
           >
             Yana {hiddenCount} ta masala — to&apos;liq ko&apos;rsatish
           </button>

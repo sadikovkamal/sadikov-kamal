@@ -3,17 +3,18 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Check, Eye, EyeOff, FileText, Library, PlayCircle, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { toDueInput } from "@/lib/courses/due";
 import { parseYouTubeId } from "@/lib/courses/youtube";
 import {
@@ -35,12 +36,24 @@ const ProblemBodyEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
-        Muharrir yuklanmoqda…
+      <div
+        role="status"
+        aria-label="Muharrir yuklanmoqda"
+        className="flex min-h-[240px] flex-col gap-3 rounded-[10px] border border-line bg-bg p-4"
+      >
+        <span className="skel h-8 w-2/3" />
+        <span className="skel h-3 w-full" />
+        <span className="skel h-3 w-11/12" />
+        <span className="skel h-3 w-4/5" />
+        <span className="subtle mt-auto text-[12.5px]">Muharrir yuklanmoqda…</span>
       </div>
     ),
   }
 );
+
+/** Phone touch target for inputs / buttons (44px, 16px text). */
+const TOUCH_INPUT = "max-sm:h-11";
+const TOUCH_BTN = "max-sm:h-11 max-sm:px-3.5";
 
 export function TextStepForm({
   stepId,
@@ -56,23 +69,35 @@ export function TextStepForm({
   const [value, setValue] = useState(bodyMd);
   const [saved, setSaved] = useState(bodyMd);
   const { error, isPending, run } = useAction();
-  useUnsavedGuard(value !== saved);
+  const dirty = value !== saved;
+  useUnsavedGuard(dirty);
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-3">
       <ProblemBodyEditor
         value={value}
         onChange={setValue}
         uploadPrefix={uploadPrefix}
         r2PublicUrl={r2PublicUrl}
       />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button
-          disabled={isPending || value === saved}
+          className={cn(TOUCH_BTN, "max-sm:flex-1")}
+          disabled={isPending || !dirty}
           onClick={() => run(() => updateStepAction({ stepId, bodyMd: value }), () => setSaved(value), "Saqlandi")}
         >
           {isPending ? "Saqlanmoqda…" : "Saqlash"}
         </Button>
-        {value !== saved && <span className="text-xs text-muted-foreground">Saqlanmagan o&apos;zgarishlar bor</span>}
+        {dirty ? (
+          <span className="chip w">
+            <span className="dot" aria-hidden />
+            Saqlanmagan o&apos;zgarishlar bor
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 text-[12.5px] text-ink3">
+            <Check className="size-3.5" aria-hidden />
+            Saqlangan
+          </span>
+        )}
       </div>
       <ErrorText error={error} />
     </div>
@@ -94,32 +119,43 @@ export function GradedStepForm({
   const { error, isPending, run } = useAction();
   return (
     <form
-      className="space-y-2"
+      className="flex flex-col gap-3 rounded-[10px] border border-line p-4"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => updateStepAction({ stepId, maxPoints: points, dueAt: due }), null, "Saqlandi");
       }}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="step-points">Maksimal ball</Label>
+      <p className="cap">Baholash</p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="lbl" htmlFor="step-points">
+          Maksimal ball
           <Input
             id="step-points"
             type="number"
+            inputMode="numeric"
             min={0}
             max={1000}
             value={points}
             onChange={(e) => setPoints(e.target.value)}
+            className={cn("mono", TOUCH_INPUT)}
           />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="step-due">Muddat (Toshkent vaqti)</Label>
-          <Input id="step-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        </div>
+        </label>
+        <label className="lbl" htmlFor="step-due">
+          Muddat (Toshkent vaqti)
+          <Input
+            id="step-due"
+            type="datetime-local"
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+            className={cn("mono", TOUCH_INPUT)}
+          />
+        </label>
       </div>
-      <Button type="submit" variant="outline" disabled={isPending}>
-        Saqlash
-      </Button>
+      <div>
+        <Button type="submit" variant="outline" className={cn(TOUCH_BTN, "max-sm:w-full")} disabled={isPending}>
+          {isPending ? "Saqlanmoqda…" : "Saqlash"}
+        </Button>
+      </div>
       <ErrorText error={error} />
     </form>
   );
@@ -131,16 +167,24 @@ export function VideoStepForm({ stepId, videoUrl }: { stepId: string; videoUrl: 
   const valid = parseYouTubeId(url) !== null;
   return (
     <form
-      className="space-y-2"
+      className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => updateStepAction({ stepId, videoUrl: url }), null, "Saqlandi");
       }}
     >
-      <Label htmlFor="step-video">YouTube havolasi</Label>
+      <label htmlFor="step-video" className="lbl">
+        YouTube havolasi
+      </label>
       <div className="flex gap-2">
-        <Input id="step-video" value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!valid} />
-        <Button type="submit" variant="outline" disabled={isPending || !valid || url === videoUrl}>
+        <Input
+          id="step-video"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          aria-invalid={!valid}
+          className={cn("mono", TOUCH_INPUT)}
+        />
+        <Button type="submit" variant="outline" className={TOUCH_BTN} disabled={isPending || !valid || url === videoUrl}>
           Saqlash
         </Button>
       </div>
@@ -163,19 +207,22 @@ export function StepFooter({
   const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   return (
-    <div className="space-y-1 border-t pt-3">
-      <div className="flex gap-2">
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
+          className={TOUCH_BTN}
           disabled={isPending}
           onClick={() => run(() => setStepHiddenAction({ stepId, hidden: !hidden }))}
         >
+          {hidden ? <Eye data-icon="inline-start" /> : <EyeOff data-icon="inline-start" />}
           {hidden ? "O'quvchilarga ko'rsatish" : "Yashirish"}
         </Button>
         <Button
-          variant="ghost"
+          variant="destructive"
           size="sm"
+          className={cn(TOUCH_BTN, "ml-auto")}
           disabled={isPending}
           onClick={async () => {
             const ok = await confirm({
@@ -190,6 +237,7 @@ export function StepFooter({
             );
           }}
         >
+          <Trash2 data-icon="inline-start" />
           {isPending ? "Bajarilmoqda…" : "O'chirish"}
         </Button>
       </div>
@@ -205,16 +253,25 @@ export function PointDueForm({ pointId }: { pointId: string }) {
   const { error, isPending, run } = useAction();
   return (
     <form
-      className="space-y-1"
+      className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => setPointDueDateAction({ pointId, dueAt: due }), null, "Muddat qo'llandi");
       }}
     >
-      <Label htmlFor="point-due">Barcha masala va test steplariga muddat (bo&apos;sh = muddatsiz)</Label>
+      <label htmlFor="point-due" className="lbl">
+        Barcha masala va test steplariga muddat
+        <span className="font-normal text-ink3">Bo&apos;sh qoldirilsa — muddatsiz</span>
+      </label>
       <div className="flex gap-2">
-        <Input id="point-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={isPending}>
+        <Input
+          id="point-due"
+          type="datetime-local"
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+          className={cn("mono sm:max-w-[260px]", TOUCH_INPUT)}
+        />
+        <Button type="submit" variant="outline" className={TOUCH_BTN} disabled={isPending}>
           Qo&apos;llash
         </Button>
       </div>
@@ -228,26 +285,41 @@ export function AddStepButtons({ pointId, taxonomy }: { pointId: string; taxonom
   const [video, setVideo] = useState<string | null>(null);
   const { error, isPending, run } = useAction();
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-line2 p-3">
+      <p className="cap">Step qo&apos;shish</p>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Button
           variant="outline"
           size="sm"
+          className={TOUCH_BTN}
           disabled={isPending}
           onClick={() => run(() => addStepsAction({ pointId, items: [{ kind: "text", bodyMd: "" }] }))}
         >
-          <Plus data-icon="inline-start" />
+          <FileText data-icon="inline-start" />
           Matn
         </Button>
-        <Button variant="outline" size="sm" disabled={isPending} onClick={() => setVideo("")}>
-          <Plus data-icon="inline-start" />
+        <Button
+          variant="outline"
+          size="sm"
+          className={TOUCH_BTN}
+          disabled={isPending}
+          aria-expanded={video !== null}
+          onClick={() => setVideo("")}
+        >
+          <PlayCircle data-icon="inline-start" />
           Video
         </Button>
-        <BankPickerButton pointId={pointId} afterStepId={null} taxonomy={taxonomy} label="Bankdan (masala / test)" />
+        <BankPickerButton
+          pointId={pointId}
+          afterStepId={null}
+          taxonomy={taxonomy}
+          label="Bankdan (masala / test)"
+          className="col-span-2"
+        />
       </div>
       {video !== null && (
         <form
-          className="flex gap-2"
+          className="popin flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             run(
@@ -261,9 +333,10 @@ export function AddStepButtons({ pointId, taxonomy }: { pointId: string; taxonom
             placeholder="https://www.youtube.com/watch?v=…"
             value={video}
             onChange={(e) => setVideo(e.target.value)}
+            className={cn("mono", TOUCH_INPUT)}
             autoFocus
           />
-          <Button type="submit" variant="outline" disabled={isPending || !parseYouTubeId(video)}>
+          <Button type="submit" variant="outline" className={TOUCH_BTN} disabled={isPending || !parseYouTubeId(video)}>
             Qo&apos;shish
           </Button>
         </form>
@@ -278,7 +351,7 @@ export interface Taxonomy {
   ageCategories: { code: string; name: string }[];
 }
 
-const SELECT_CLASS = "h-8 rounded-lg border border-input bg-transparent px-2 text-sm max-w-[200px]";
+const SELECT_CLASS = "inp h-11 min-w-0 text-base sm:h-9 sm:w-auto sm:max-w-[200px] md:text-sm";
 
 /**
  * 5.2.2: search problems and tests, multi-select; each selection becomes
@@ -289,11 +362,13 @@ export function BankPickerButton({
   afterStepId,
   taxonomy,
   label,
+  className,
 }: {
   pointId: string;
   afterStepId: string | null;
   taxonomy: Taxonomy;
   label?: string;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState({ q: "", kind: "all", topic: "", age: "" });
@@ -336,6 +411,7 @@ export function BankPickerButton({
       <Button
         variant={label ? "outline" : "ghost"}
         size={label ? "sm" : "icon-sm"}
+        className={cn(label ? TOUCH_BTN : "max-sm:size-11", className)}
         aria-label={label ?? "Shu matndan keyin bankdan qo'shish"}
         title={label ? undefined : "Shu matndan keyin bankdan qo'shish"}
         onClick={() => {
@@ -343,30 +419,40 @@ export function BankPickerButton({
           if (results === null) void search();
         }}
       >
-        <Plus data-icon={label ? "inline-start" : undefined} />
+        {label ? <Library data-icon="inline-start" /> : <Plus />}
         {label}
       </Button>
       {open && (
         <Dialog open onOpenChange={(o) => !o && close()}>
-          <DialogContent className="sm:max-w-3xl">
+          <DialogContent className="sm:max-w-[720px]">
             <DialogHeader>
               <DialogTitle>Bankdan qo&apos;shish</DialogTitle>
+              <DialogDescription>
+                Har bir tanlangan masala yoki test alohida step bo&apos;ladi.
+              </DialogDescription>
             </DialogHeader>
             <form
-              className="flex flex-wrap gap-2"
+              className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+              role="search"
               onSubmit={(e) => {
                 e.preventDefault();
                 void search();
               }}
             >
-              <Input
-                type="search"
-                aria-label="Qidirish"
-                placeholder="Qidirish…"
-                className="w-48"
-                value={filters.q}
-                onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-              />
+              <div className="relative col-span-2 sm:min-w-[200px] sm:flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink3"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  aria-label="Qidirish"
+                  placeholder="Qidirish…"
+                  className={cn("pl-9", TOUCH_INPUT)}
+                  value={filters.q}
+                  onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+                />
+              </div>
               <select
                 aria-label="Turi"
                 className={SELECT_CLASS}
@@ -403,42 +489,78 @@ export function BankPickerButton({
                   </option>
                 ))}
               </select>
-              <Button type="submit" size="sm" variant="outline" disabled={searching}>
+              <Button type="submit" variant="outline" className={TOUCH_BTN} disabled={searching}>
                 Izlash
               </Button>
             </form>
             <ErrorText error={searchError} />
-            <ul className="max-h-[50vh] overflow-y-auto divide-y rounded-lg ring-1 ring-foreground/10">
+            <ul
+              className="max-h-[50dvh] overflow-y-auto rounded-[10px] border border-line"
+              aria-busy={searching || undefined}
+              aria-label="Natijalar"
+            >
               {results === null || searching ? (
-                <li className="p-4 text-sm text-muted-foreground">Qidirilmoqda…</li>
-              ) : results.length === 0 ? (
-                <li className="p-4 text-sm text-muted-foreground">Hech narsa topilmadi.</li>
-              ) : (
-                results.map((item) => (
-                  <li key={key(item)}>
-                    <label className="flex items-start gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50">
-                      <input
-                        type="checkbox"
-                        checked={isPicked(item)}
-                        onChange={() => toggle(item)}
-                        className="mt-0.5 size-4 accent-primary"
-                      />
-                      <span className="shrink-0 text-xs text-muted-foreground w-16">
-                        {item.kind === "problem" ? "Masala" : "Test"}
-                      </span>
-                      <code className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{item.code}</code>
-                      {/* Escaped + KaTeX-rendered server-side (stripMarkdownToPreview). */}
-                      <span className="min-w-0 flex-1 line-clamp-2" dangerouslySetInnerHTML={{ __html: item.preview }} />
-                      {item.courseCount > 0 && (
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{item.courseCount} ta kursda</span>
-                      )}
-                    </label>
+                Array.from({ length: 4 }, (_, i) => (
+                  <li key={i} className="flex items-center gap-3 border-b border-line px-3 py-3 last:border-b-0">
+                    <span className="skel size-4" />
+                    <span className="skel h-3 w-16" />
+                    <span className="skel h-3 flex-1" />
                   </li>
                 ))
+              ) : results.length === 0 ? (
+                <li className="flex flex-col items-center gap-1 px-4 py-8 text-center">
+                  <span className="math text-[28px] leading-none text-ink3" aria-hidden>
+                    ∅
+                  </span>
+                  <span className="text-[13.5px] text-ink2">Hech narsa topilmadi.</span>
+                </li>
+              ) : (
+                results.map((item) => {
+                  const on = isPicked(item);
+                  return (
+                    <li key={key(item)} className="border-b border-line last:border-b-0">
+                      <label
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5 text-[13.5px] transition-colors hover:bg-s2",
+                          on && "bg-acc-soft hover:bg-acc-soft"
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggle(item)}
+                          className="mt-0.5 size-4 shrink-0"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+                          <span className="flex shrink-0 items-center gap-2 sm:w-[150px]">
+                            <span className={cn("chip h-5 px-1.5 text-[11px]", item.kind === "problem" ? "a" : "i")}>
+                              {item.kind === "problem" ? "Masala" : "Test"}
+                            </span>
+                            <code className={cn("mono text-[12px] tabular-nums", on ? "text-acc-ink" : "text-ink2")}>
+                              {item.code}
+                            </code>
+                          </span>
+                          {/* Escaped + KaTeX-rendered server-side (stripMarkdownToPreview). */}
+                          <span
+                            className="line-clamp-2 min-w-0 flex-1 text-ink"
+                            dangerouslySetInnerHTML={{ __html: item.preview }}
+                          />
+                        </span>
+                        {item.courseCount > 0 && (
+                          <span className="chip ok shrink-0 text-[11px]">{item.courseCount} ta kursda</span>
+                        )}
+                      </label>
+                    </li>
+                  );
+                })
               )}
             </ul>
             <ErrorText error={error} />
-            <DialogFooter>
+            <DialogFooter className="sm:items-center">
+              <span className="mr-auto hidden text-[12.5px] text-ink3 sm:inline">
+                {picked.length} tanlandi
+                {results && !searching ? ` · ${results.length} natija` : ""}
+              </span>
               <Button variant="outline" onClick={close} disabled={isPending}>
                 Bekor qilish
               </Button>
@@ -461,7 +583,7 @@ export function BankPickerButton({
                   )
                 }
               >
-                {picked.length > 0 ? `${picked.length} ta qo'shish` : "Qo'shish"}
+                {picked.length > 0 ? `${picked.length} tasini qo'shish` : "Qo'shish"}
               </Button>
             </DialogFooter>
           </DialogContent>

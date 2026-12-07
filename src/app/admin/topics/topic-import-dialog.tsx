@@ -2,15 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  FileSpreadsheet,
-  Loader2,
-  Upload,
-  X,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Download, FileSpreadsheet, Upload, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import {
   previewTopicsImportAction,
   executeTopicsImportAction,
@@ -27,9 +20,9 @@ import {
 } from "./_import-actions";
 
 /**
- * Three-stage modal: pick → validate → confirm → result. Mirrors the
- * problem ZIP importer at /admin/problems/new but specialized for the
- * topics XLSX schema (no images, no bundle archive).
+ * Three-step modal (board 61 · D): Fayl → Tekshiruv → Natija. Mirrors the
+ * problem ZIP importer but specialized for the topics XLSX schema. The
+ * step-2 primary button states the row count and doubles as the confirm.
  */
 export function TopicImportDialog({
   open,
@@ -44,7 +37,7 @@ export function TopicImportDialog({
   const [preview, setPreview] = useState<PreviewSuccess | null>(null);
   const [success, setSuccess] = useState<ExecuteSuccess | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [isPreviewing, startPreview] = useTransition();
   const [isImporting, startImport] = useTransition();
 
@@ -53,7 +46,6 @@ export function TopicImportDialog({
     setPreview(null);
     setSuccess(null);
     setError(null);
-    setConfirmOpen(false);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -88,11 +80,9 @@ export function TopicImportDialog({
       const res = await executeTopicsImportAction(fd);
       if ("error" in res) {
         setError(res.error);
-        setConfirmOpen(false);
-      } else {
+          } else {
         setPreview(null);
-        setConfirmOpen(false);
-        setSuccess(res);
+            setSuccess(res);
         router.refresh();
       }
     });
@@ -104,228 +94,247 @@ export function TopicImportDialog({
     validation.bundleErrors.length === 0 &&
     validation.errorCount === 0 &&
     validation.okCount > 0;
+  const busy = isPreviewing || isImporting;
+  const step = success ? 3 : validation ? 2 : 1;
+
+  function pickFile(f: File | null) {
+    setFile(f);
+    setPreview(null);
+    setSuccess(null);
+    setError(null);
+  }
 
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={(o) => {
-          if (!o && !isImporting && !isPreviewing) closeAll();
-          else onOpenChange(o);
-        }}
-      >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>XLSX dan mavzularni import qilish</DialogTitle>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o && !busy) closeAll();
+        else if (o) onOpenChange(o);
+      }}
+    >
+      <DialogContent className="sm:max-w-lg" showCloseButton={!busy} aria-busy={busy}>
+        <DialogHeader>
+          <div className="flex items-baseline justify-between gap-3 pr-8">
+            <DialogTitle className="pr-0">
+              {step === 3 ? "Tayyor" : step === 2 ? "Tekshiruv" : "Mavzularni XLSX dan import qilish"}
+            </DialogTitle>
+            <span className="mono shrink-0 text-[12px] text-ink3">{step}/3</span>
+          </div>
+          {step === 2 && file && (
+            <p className="mono truncate text-[12px] text-ink3">
+              {file.name} · {preview!.parsedSummary.rowCount} qator
+            </p>
+          )}
+          <div className="flex gap-1" role="img" aria-label={`${step}-bosqich, jami 3`}>
+            {[1, 2, 3].map((s) => (
+              <span key={s} className="bar flex-1">
+                {s <= step && <i className={cn(step === 3 && "bg-ok")} />}
+              </span>
+            ))}
+          </div>
+          {step === 1 && (
             <DialogDescription>
-              Ustunlar: <code>name</code>, <code>parent_id</code>,{" "}
-              <code>description</code>. Root mavzu uchun{" "}
-              <code>parent_id = 0</code>; aks holda mavjud{" "}
-              <code>T######</code> kodi.
+              Ustunlar: <Col>name</Col>, <Col>parent_id</Col>, <Col>description</Col>. Asosiy mavzu
+              uchun <Col>parent_id = 0</Col>; aks holda mavjud <Col>T######</Col> kodi.
             </DialogDescription>
-          </DialogHeader>
+          )}
+        </DialogHeader>
 
-          <div className="space-y-3">
-            <a
-              href="/api/topics-import-template"
-              className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-            >
-              <FileSpreadsheet className="size-3.5" aria-hidden />
-              Namuna XLSX yuklab olish
-            </a>
-
+        {success ? (
+          <div className="flex flex-col items-center gap-2 py-3 text-center">
+            <SuccessMark />
+            <p className="disp mt-2 text-[22px] text-ink">
+              {success.successCount} ta mavzu qo&apos;shildi
+            </p>
+            {success.createdCodes.length > 0 && (
+              <div className="mt-1 max-h-40 w-full overflow-auto rounded-lg border border-line bg-bg p-2.5">
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {success.createdCodes.map((c) => (
+                    <span key={c} className="chip mono text-[11px]">
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
             <input
               ref={inputRef}
               type="file"
-        aria-label="XLSX fayl"
-        tabIndex={-1}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
-              disabled={isPreviewing || isImporting}
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setPreview(null);
-                setSuccess(null);
-                setError(null);
-              }}
+              tabIndex={-1}
+              aria-hidden
+              disabled={busy}
+              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
             />
 
             {file ? (
-              <div className="flex items-center gap-2.5 rounded-lg ring-1 ring-foreground/10 bg-card px-3 py-2">
-                <div className="rounded-md bg-muted p-1.5 shrink-0">
-                  <FileSpreadsheet
-                    className="size-4 text-muted-foreground"
-                    aria-hidden
-                  />
-                </div>
-                <div className="flex-1 min-w-0 text-sm">
-                  <p className="font-medium truncate">{file.name}</p>
-                  <p className="text-muted-foreground text-xs tabular-nums">
-                    {(file.size / 1024).toFixed(1)} KB
-                  </p>
+              <div className="flex items-center gap-3 rounded-[10px] border border-line2 bg-bg px-3 py-2.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-acc-soft text-acc-ink">
+                  <FileSpreadsheet className="size-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-medium text-ink">{file.name}</p>
+                  <p className="mono text-[11.5px] text-ink3">{(file.size / 1024).toFixed(1)} KB</p>
                 </div>
                 <button
                   type="button"
                   aria-label="Faylni olib tashlash"
-                  disabled={isPreviewing || isImporting}
+                  disabled={busy}
                   onClick={() => {
-                    setFile(null);
-                    setPreview(null);
-                    setError(null);
+                    pickFile(null);
                     if (inputRef.current) inputRef.current.value = "";
                   }}
-                  className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  className="btn sm g ic max-sm:size-11"
                 >
-                  <X className="size-4" />
+                  <X aria-hidden />
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                disabled={isPreviewing || isImporting}
-                className="w-full flex flex-col items-center justify-center gap-1.5 rounded-lg ring-1 ring-dashed ring-foreground/15 bg-card/40 hover:bg-card hover:ring-foreground/25 transition-colors px-4 py-6 text-center disabled:opacity-50"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f && f.name.toLowerCase().endsWith(".xlsx")) pickFile(f);
+                }}
+                disabled={busy}
+                className={cn(
+                  "flex w-full flex-col items-center gap-2 rounded-[12px] border-[1.5px] border-dashed px-4 py-7 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink disabled:opacity-50",
+                  dragOver ? "border-acc bg-acc-soft" : "border-line2 bg-bg hover:border-ink3 hover:bg-s2"
+                )}
               >
-                <Upload className="size-4 text-muted-foreground" aria-hidden />
-                <span className="text-sm font-medium">Faylni tanlang</span>
-                <span className="text-xs text-muted-foreground">.xlsx</span>
+                <span
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-[10px] border border-line2 bg-s1 text-acc-ink",
+                    dragOver && "float"
+                  )}
+                  aria-hidden
+                >
+                  <Upload className="size-5" />
+                </span>
+                <span className="text-[14px] font-semibold text-ink">Faylni shu yerga tashlang</span>
+                <span className="text-[12.5px] text-ink3">
+                  yoki <span className="acc">tanlang</span> · .xlsx
+                </span>
               </button>
             )}
 
             {!validation && (
-              <Button
-                onClick={onPreview}
-                disabled={!file || isPreviewing || isImporting}
-                className="w-full"
+              <a
+                href="/api/topics-import-template"
+                className="inline-flex items-center gap-1.5 self-start text-[12.5px] text-acc-ink hover:underline"
               >
-                {isPreviewing ? (
-                  <>
-                    <Loader2
-                      data-icon="inline-start"
-                      className="animate-spin"
-                    />
-                    Tekshirilmoqda…
-                  </>
-                ) : (
-                  "Tekshirish"
-                )}
-              </Button>
+                <Download className="size-3.5" aria-hidden />
+                Namuna XLSX yuklab olish
+              </a>
             )}
 
             {validation && (
-              <ValidationDetails
-                validation={validation}
-                parsed={preview!.parsedSummary}
-              />
+              <ValidationDetails validation={validation} parsed={preview!.parsedSummary} />
             )}
 
             {error && (
-              <p role="alert" className="text-xs text-destructive leading-relaxed">
+              <p role="alert" className="text-[13px] leading-relaxed text-err">
                 {error}
               </p>
             )}
           </div>
+        )}
 
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={closeAll}
-              disabled={isImporting}
-            >
-              Yopish
-            </Button>
-            {isClean && (
-              <Button
-                onClick={() => setConfirmOpen(true)}
-                disabled={isImporting}
+        <DialogFooter>
+          {success ? (
+            <>
+              <button type="button" className="btn" onClick={() => reset()}>
+                Yana import
+              </button>
+              <button type="button" className="btn p" onClick={closeAll}>
+                Daraxtni ko&apos;rish
+              </button>
+            </>
+          ) : validation ? (
+            <>
+              <button
+                type="button"
+                className="btn g sm:mr-auto"
+                disabled={busy}
+                onClick={() => {
+                  setPreview(null);
+                  setError(null);
+                }}
               >
-                Importni boshlash
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirm */}
-      <Dialog
-        open={confirmOpen}
-        onOpenChange={(o) => {
-          if (!isImporting) setConfirmOpen(o);
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Tasdiqlash</DialogTitle>
-            <DialogDescription>
-              {validation?.okCount} ta mavzu bazaga qo&apos;shiladi. Davom
-              etamizmi?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setConfirmOpen(false)}
-              disabled={isImporting}
-            >
-              Bekor qilish
-            </Button>
-            <Button onClick={onExecute} disabled={isImporting}>
-              {isImporting ? (
-                <>
-                  <Loader2 data-icon="inline-start" className="animate-spin" />
-                  Qo&apos;shilmoqda…
-                </>
-              ) : (
-                "Ha, qo'shamiz"
+                Orqaga
+              </button>
+              <button type="button" className="btn" onClick={closeAll} disabled={busy}>
+                Yopish
+              </button>
+              {isClean && (
+                <button type="button" className="btn p min-w-40" onClick={onExecute} disabled={busy}>
+                  {isImporting && <span className="spin border-white/35 border-t-white" aria-hidden />}
+                  {isImporting ? "Qo'shilmoqda" : `${validation.okCount} tasini import qilish`}
+                </button>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Success */}
-      <Dialog
-        open={!!success}
-        onOpenChange={(o) => {
-          if (!o) closeAll();
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2
-                className="size-4 text-emerald-600"
-                aria-hidden
-              />
-              {success?.successCount} ta mavzu qo&apos;shildi
-            </DialogTitle>
-            <DialogDescription>
-              Yangi mavzu kodlari quyida.
-            </DialogDescription>
-          </DialogHeader>
-          {success && success.createdCodes.length > 0 && (
-            <div className="max-h-48 overflow-auto rounded-md ring-1 ring-foreground/10 bg-muted/30 px-3 py-2">
-              <div className="flex flex-wrap gap-1.5">
-                {success.createdCodes.map((c) => (
-                  <code
-                    key={c}
-                    className="inline-flex items-center rounded bg-card px-1.5 py-0.5 text-[10px] font-mono tabular-nums ring-1 ring-foreground/10"
-                  >
-                    {c}
-                  </code>
-                ))}
-              </div>
-            </div>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={closeAll} disabled={busy}>
+                Bekor qilish
+              </button>
+              <button
+                type="button"
+                className="btn p min-w-32"
+                onClick={onPreview}
+                disabled={!file || busy}
+              >
+                {isPreviewing && <span className="spin border-white/35 border-t-white" aria-hidden />}
+                {isPreviewing ? "Tekshirilmoqda" : "Tekshirish"}
+              </button>
+            </>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => reset()}>
-              Yana yuklash
-            </Button>
-            <Button onClick={closeAll}>Yopish</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Col({ children }: { children: React.ReactNode }) {
+  return <code className="mono rounded bg-s3 px-1 text-[12px] text-ink">{children}</code>;
+}
+
+function SuccessMark() {
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden className="popin text-ok">
+      <circle
+        cx="28"
+        cy="28"
+        r="26"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        className="draw"
+        style={{ "--len": 170 } as React.CSSProperties}
+      />
+      <path
+        d="M18 29l7 7 13-15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="draw"
+        style={{ "--len": 40 } as React.CSSProperties}
+      />
+    </svg>
   );
 }
 
@@ -336,45 +345,41 @@ function ValidationDetails({
   validation: NonNullable<PreviewSuccess["validation"]>;
   parsed: PreviewSuccess["parsedSummary"];
 }) {
-  const isClean =
-    validation.bundleErrors.length === 0 && validation.errorCount === 0;
+  const isClean = validation.bundleErrors.length === 0 && validation.errorCount === 0;
+  const errorRows = validation.rows.filter((r) => r.status === "error");
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5 text-[11px]">
-        <SummaryChip label="Jami" value={parsed.rowCount} />
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap gap-1.5">
+        <span className="chip">
+          Jami <span className="mono">{parsed.rowCount}</span>
+        </span>
         {validation.okCount > 0 && (
-          <SummaryChip
-            label="To'g'ri"
-            value={validation.okCount}
-            tone="success"
-          />
+          <span className="chip ok">
+            <span className="dot" aria-hidden />
+            {validation.okCount} to&apos;g&apos;ri
+          </span>
         )}
         {validation.errorCount > 0 && (
-          <SummaryChip
-            label="Xato"
-            value={validation.errorCount}
-            tone="error"
-          />
+          <span className="chip e">
+            <span className="dot" aria-hidden />
+            {validation.errorCount} xato
+          </span>
         )}
       </div>
 
-      {isClean ? (
-        <div className="rounded-md ring-1 ring-emerald-500/30 bg-emerald-500/5 p-3 text-xs flex items-center gap-2">
-          <CheckCircle2
-            className="size-4 text-emerald-600 shrink-0"
-            aria-hidden
-          />
-          <span>Fayl tayyor. {`"Importni boshlash"`} ni bosing.</span>
-        </div>
-      ) : null}
+      {isClean && (
+        <p
+          role="status"
+          className="rounded-lg border border-ok/30 bg-ok-soft px-3 py-2 text-[13px] text-ok"
+        >
+          Fayl tayyor — import qilish mumkin.
+        </p>
+      )}
 
       {validation.bundleErrors.length > 0 && (
-        <div className="rounded-md ring-1 ring-destructive/30 bg-destructive/5 p-3 text-xs space-y-1">
-          <p className="font-medium text-destructive flex items-center gap-1.5">
-            <AlertTriangle className="size-3.5" aria-hidden />
-            Fayl darajasidagi xatolar
-          </p>
-          <ul className="list-disc ml-4 text-destructive/90">
+        <div role="alert" className="rounded-lg border border-err/30 bg-err-soft px-3 py-2.5 text-[13px] text-err">
+          <p className="font-medium">Fayl darajasidagi xatolar</p>
+          <ul className="mt-1 ml-4 list-disc">
             {validation.bundleErrors.map((e, i) => (
               <li key={`bundle-${i}-${e}`}>{e}</li>
             ))}
@@ -382,53 +387,36 @@ function ValidationDetails({
         </div>
       )}
 
-      {validation.errorCount > 0 && (
-        <div className="space-y-1.5 max-h-64 overflow-auto">
-          {validation.rows
-            .filter((r) => r.status === "error")
-            .map((r) => (
-              <div
-                key={r.excelRow}
-                className="rounded-md ring-1 ring-destructive/30 bg-destructive/5 p-2 text-xs"
-              >
-                <p className="font-mono text-[10px] text-muted-foreground">
-                  qator {r.excelRow}
-                  {r.name ? ` — ${r.name}` : ""}
-                </p>
-                <ul className="mt-1 space-y-0.5 text-destructive/90">
-                  {r.errors.map((e, i) => (
-                    <li key={`err-${i}-${e}`}>• {e}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+      {errorRows.length > 0 && (
+        <div className="max-h-64 overflow-auto rounded-lg border border-line">
+          <table className="tbl text-[12.5px]">
+            <thead>
+              <tr>
+                <th className="w-14">#</th>
+                <th>Nomi</th>
+                <th>Xato</th>
+              </tr>
+            </thead>
+            <tbody>
+              {errorRows.map((r) => (
+                <tr key={r.excelRow} className="bg-err-soft hover:bg-err-soft!">
+                  <td className="mono align-top text-ink3">{r.excelRow}</td>
+                  <td className="align-top">
+                    {r.name ? r.name : <span className="text-ink3">(bo&apos;sh)</span>}
+                  </td>
+                  <td className="text-[12px] text-err">
+                    <ul>
+                      {r.errors.map((e, i) => (
+                        <li key={`err-${i}-${e}`}>{e}</li>
+                      ))}
+                    </ul>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
-  );
-}
-
-function SummaryChip({
-  label,
-  value,
-  tone = "neutral",
-}: {
-  label: string;
-  value: number;
-  tone?: "neutral" | "success" | "error";
-}) {
-  const styles =
-    tone === "success"
-      ? "ring-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
-      : tone === "error"
-        ? "ring-destructive/30 bg-destructive/5 text-destructive"
-        : "ring-foreground/10 bg-muted/40 text-muted-foreground";
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 ring-1 ${styles}`}
-    >
-      <span className="font-medium tabular-nums">{value}</span>
-      <span>{label}</span>
-    </span>
   );
 }

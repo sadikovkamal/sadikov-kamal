@@ -2,7 +2,7 @@
 
 import { actionErrorMessage } from "@/components/action-error";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,22 +34,52 @@ export function DeleteProblemButton({ code }: { code: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="destructive">{"O'chirish"}</Button>} />
-      <DialogContent>
+      <DialogTrigger
+        render={
+          <button type="button" className="btn d h-11 sm:h-9">
+            <Trash2 aria-hidden />
+            {"O'chirish"}
+          </button>
+        }
+      />
+      <DialogContent role="alertdialog" className="sm:max-w-md">
+        <span
+          className="flex size-10 items-center justify-center rounded-[10px] bg-err-soft text-err"
+          aria-hidden
+        >
+          <Trash2 className="size-5" />
+        </span>
         <DialogHeader>
-          <DialogTitle>{"Bu masalani o'chirasizmi?"}</DialogTitle>
+          <DialogTitle>
+            <span className="mono">{code}</span> masalasini o&apos;chirasizmi?
+          </DialogTitle>
           <DialogDescription>
             {"Bu amal qaytarib bo'lmaydi. Masala yozuvi, uning yechimlari va mavzu/sinf aloqalari o'chiriladi."}
           </DialogDescription>
         </DialogHeader>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p role="alert" className="text-[13px] text-err">
+            {error}
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+          >
             Bekor qilish
-          </Button>
-          <Button variant="destructive" onClick={onDelete} disabled={isPending}>
-            {isPending ? "O'chirilmoqda…" : "O'chirish"}
-          </Button>
+          </button>
+          <button
+            type="button"
+            className="btn dd"
+            onClick={onDelete}
+            disabled={isPending}
+          >
+            {isPending && <span className="spin" aria-hidden />}
+            {isPending ? "O'chirilmoqda…" : "Ha, o'chirish"}
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

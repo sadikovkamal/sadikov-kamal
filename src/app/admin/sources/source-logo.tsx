@@ -54,7 +54,8 @@ export function SourceLogo({
     return (
       <div
         className={cn(
-          "relative shrink-0 rounded-lg overflow-hidden ring-1 ring-foreground/10 bg-white",
+          "relative shrink-0 overflow-hidden rounded-lg border border-line bg-logo",
+          size === "lg" && "rounded-[14px]",
           // Tiny inner pad keeps SVG/PNG logos off the rounded corners
           // and matches how brand asset kits expect logos to be displayed.
           "p-1",
@@ -73,15 +74,14 @@ export function SourceLogo({
     );
   }
 
-  // Fallback: brand-tinted square with a Library glyph. The accent
-  // tint reads as "this is a source" without competing with real
+  // Fallback: accent-soft tile with a Library glyph (Grafit board 41/42).
+  // The tint reads as "this is a source" without competing with real
   // logos when both shapes appear in the same grid.
   return (
     <div
       className={cn(
-        "shrink-0 rounded-lg flex items-center justify-center",
-        "bg-[var(--accent-brand)]/8 text-[var(--accent-brand-strong)]",
-        "ring-1 ring-[var(--accent-brand)]/15",
+        "flex shrink-0 items-center justify-center rounded-lg bg-acc-soft text-acc-ink",
+        size === "lg" && "rounded-[14px]",
         sizeClass,
         className
       )}

@@ -59,7 +59,7 @@ export function Toaster() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end"
     >
       {/* Two regions: success is polite, errors interrupt. */}
       <div role="status" aria-live="polite" className="contents">
@@ -87,13 +87,13 @@ function ToastCard({ item }: { item: ToastItem }) {
       type="button"
       onClick={() => dismiss(item.id)}
       className={cn(
-        "pointer-events-auto flex max-w-sm items-start gap-2 rounded-lg bg-popover px-3 py-2.5 text-left text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 animate-in fade-in-0 slide-in-from-bottom-2"
+        "pointer-events-auto flex max-w-sm items-start gap-2 pane popin px-3 py-2.5 text-left text-[13.5px] text-ink"
       )}
     >
       <Icon
         className={cn(
           "mt-0.5 size-4 shrink-0",
-          item.kind === "error" ? "text-destructive" : "text-success"
+          item.kind === "error" ? "text-err" : "text-ok"
         )}
         aria-hidden
       />

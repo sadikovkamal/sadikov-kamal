@@ -30,39 +30,41 @@ export default async function AdminLayout({
   const cookieStore = await cookies();
   const initialCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
 
+  const roleLabel = [user.isTeacher && "O'qituvchi", user.isAdmin && "Admin"]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="min-h-dvh md:flex bg-background">
+    <div className="min-h-dvh bg-bg text-ink lg:flex">
       <SidebarShell
         initialCollapsed={initialCollapsed}
-        user={{ fullName: user.fullName, email: user.email, initials }}
+        user={{ fullName: user.fullName, email: user.email, initials, roleLabel }}
         logoutAction={logoutAction}
         roles={{ admin: user.isAdmin, teacher: user.isTeacher || !!viewed }}
       />
 
-      {/* Content area — fills remaining width, internal max-width per page.
-          No overflow here: a scroll container would stop the view-as
-          banner (and page-level sticky elements) from sticking. */}
-      <main className="flex-1 min-w-0">
+      {/* Content area — fills remaining width; max 1200–1440 per page. */}
+      <main className="min-w-0 flex-1 pb-[calc(56px+env(safe-area-inset-bottom))] sm:pb-0">
         {viewed && (
           <div
             role="status"
-            className="sticky top-12 md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b bg-amber-50 px-4 md:px-6 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+            className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-info-soft px-4 py-2 text-[13px] text-ink sm:px-6 lg:top-0"
           >
-            <span>
-              <strong className="font-medium">{viewed.fullName}</strong>{" "}
-              ma&apos;lumotlari — faqat ko&apos;rish rejimi
+            <span className="flex items-center gap-2">
+              <span className="dot text-info" aria-hidden />
+              <span>
+                <strong className="font-medium">{viewed.fullName}</strong>{" "}
+                <span className="muted">ma&apos;lumotlari — faqat ko&apos;rish rejimi</span>
+              </span>
             </span>
             <form action={stopViewAsAction}>
-              <button
-                type="submit"
-                className="rounded-md px-2 py-1 text-xs font-medium ring-1 ring-current/30 hover:bg-amber-100 dark:hover:bg-amber-900"
-              >
+              <button type="submit" className="btn sm">
                 Ko&apos;rish rejimidan chiqish
               </button>
             </form>
           </div>
         )}
-        <div className="mx-auto w-full max-w-screen-2xl px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
           {children}
         </div>
       </main>

@@ -34,8 +34,9 @@ export const TgMarkdown = memo(function TgMarkdown({
 }) {
   return (
     <div
-      // Prose colors follow the Telegram theme (TelegramProvider sets the tokens).
-      className={`prose max-w-none min-w-0 overflow-x-auto overflow-y-hidden [overflow-wrap:anywhere] [--tw-prose-body:var(--foreground)] [--tw-prose-headings:var(--foreground)] [--tw-prose-bold:var(--foreground)] [--tw-prose-links:var(--accent-brand)] [--tw-prose-quotes:var(--foreground)] [--tw-prose-code:var(--foreground)] [--tw-prose-counters:var(--muted-foreground)] [--tw-prose-bullets:var(--muted-foreground)] [--tw-prose-hr:var(--border)] [--tw-prose-th-borders:var(--border)] [--tw-prose-td-borders:var(--border)] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_table]:block [&_table]:max-w-full [&_table]:[overflow-wrap:normal] [&_table]:[word-break:normal] [&_table]:overflow-x-auto [&_img]:max-w-full [&_img]:rounded-md ${className}`}
+      // Prose colors come from the Grafit tokens (globals.css .prose), which
+      // follow Telegram's light/dark scheme via TelegramProvider.
+      className={`prose max-w-none min-w-0 overflow-x-auto overflow-y-hidden [overflow-wrap:anywhere] [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1 [&_.katex]:text-[1.05em] [&_img]:max-w-full [&_img]:rounded-[10px] [&_img]:border [&_img]:border-line [&_a]:text-acc-ink [&_table]:block [&_table]:max-w-full [&_table]:[overflow-wrap:normal] [&_table]:[word-break:normal] [&_table]:overflow-x-auto ${className}`}
     >
       <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE}>
         {source}

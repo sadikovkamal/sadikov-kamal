@@ -1,29 +1,43 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import {
+  Inter,
+  Inter_Tight,
+  JetBrains_Mono,
+  STIX_Two_Text,
+} from "next/font/google";
 import "./globals.css";
 
-// KaTeX + highlight.js CSS used to live here. They are render-blocking
-// (~30KB combined) and only matter on pages that render problem markdown,
-// so they're now imported in the route segments that need them
-// (src/app/admin/problems/layout.tsx). Login / landing don't pay the cost.
+// KaTeX + highlight.js CSS are imported only in the route segments that
+// render problem markdown (src/app/admin/problems/layout.tsx etc.), so the
+// landing and login pages don't pay for them.
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Grafit type system: Inter — UI, Inter Tight — headings,
+// JetBrains Mono — codes & labels, STIX Two — formulas.
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "cyrillic"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const interTight = Inter_Tight({
+  variable: "--font-inter-tight",
+  subsets: ["latin", "cyrillic"],
+  weight: ["500", "600", "700"],
+  display: "swap",
 });
 
-// Editorial serif for display headings. Picked Instrument Serif —
-// distinctive italic, mathematical-journal feel, far from generic.
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-display",
-  weight: "400",
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
+  subsets: ["latin", "cyrillic"],
+  weight: ["400", "500"],
+  display: "swap",
+});
+
+const stix = STIX_Two_Text({
+  variable: "--font-stix",
+  subsets: ["latin"],
   style: ["normal", "italic"],
-  subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -31,6 +45,22 @@ export const metadata: Metadata = {
   description:
     "Matematika o'qituvchisi. Prezident maktabi, Al-Xorazmiy nomidagi maktab va ixtisoslashtirilgan maktablarda dars berib, o'quvchilarni olimpiadalarga tayyorlaydi.",
 };
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0B0C10" },
+    { media: "(prefers-color-scheme: light)", color: "#F6F7F9" },
+  ],
+};
+
+// Runs before paint: applies the saved theme (dark is the default Grafit
+// theme) so there is no light/dark flash. Keep in sync with
+// src/components/theme.tsx. In the Telegram Mini App the launch hash
+// carries themeParams, so the bg colour decides dark/light instead.
+const THEME_SCRIPT = `(function(){try{var d=document.documentElement;var h=location.hash||'';var m=h.match(/tgWebAppThemeParams=([^&]+)/);if(m){var p=JSON.parse(decodeURIComponent(m[1]));var c=(p.bg_color||'').replace('#','');if(c.length===6){var r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);d.classList.toggle('dark',(0.299*r+0.587*g+0.114*b)<128);return}}var t=localStorage.getItem('theme');if(t==='light'){d.classList.remove('dark')}else{d.classList.add('dark')}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -40,9 +70,15 @@ export default function RootLayout({
   return (
     <html
       lang="uz"
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${inter.variable} ${interTight.variable} ${jetbrains.variable} ${stix.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-bg text-ink">
+        {children}
+      </body>
     </html>
   );
 }

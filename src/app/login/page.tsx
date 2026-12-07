@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getCurrentUser, homePathFor } from "@/lib/auth";
+import { Notice } from "@/components/grafit";
+import { AuthShell, AuthTitle } from "./auth-shell";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -21,35 +21,18 @@ export default async function LoginPage({
   const { next, password } = await searchParams;
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center space-y-3">
-          <Link href="/" className="inline-block" aria-label="Sadikov Kamal">
-            <Image
-              src="/brand/sk-logo.webp"
-              alt=""
-              width={48}
-              height={48}
-              priority
-              aria-hidden
-            />
-          </Link>
-          <div className="space-y-1">
-            <h1 className="font-display text-3xl tracking-tight">
-              Tizimga kirish
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              Sadikov Kamal administratsiya paneli
-            </p>
-          </div>
-        </div>
+    <AuthShell>
+      <div className="rise flex flex-col gap-6">
+        <AuthTitle title="Panelga kirish">
+          O&apos;qituvchi yoki administrator hisobi.
+        </AuthTitle>
         {password === "set" && (
-          <p className="text-sm text-center text-muted-foreground">
-            Parol o&apos;rnatildi. Endi yangi parol bilan kiring.
-          </p>
+          <Notice tone="ok" title="Parol o'rnatildi">
+            Endi yangi parol bilan kiring.
+          </Notice>
         )}
         <LoginForm next={next} />
       </div>
-    </main>
+    </AuthShell>
   );
 }

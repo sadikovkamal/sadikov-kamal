@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ageCategories, sources } from "@/db/schema";
@@ -10,7 +10,7 @@ import {
   listSourcesWithCounts,
   listTopicsForSource,
 } from "@/lib/taxonomy/queries";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/grafit";
 import { SourceLogo } from "../source-logo";
 import { SourceAgeCategoryFilter } from "./source-age-category-filter";
 import { SourceTopicsTree } from "./source-topics-tree";
@@ -112,102 +112,131 @@ export default async function SourceTopicsPage({
   // explorer card, useful as a sanity number at the top of the page.
   const totalProblems = byId.get(source.id)?.problemCount ?? 0;
 
-  const backHref = source.parentId
-    ? `/admin/sources?parent=${byId.get(source.parentId)?.code ?? ""}`
-    : "/admin/sources";
+  // Direct sub-sources (stages, years…) for the "Ichki manbalar" aside.
+  const children = allSources.filter((s) => s.parentId === source.id);
+  const hasGrandChildren = new Set(
+    allSources.filter((s) => s.parentId).map((s) => s.parentId as string)
+  );
 
   return (
-    <div className="space-y-5 max-w-5xl">
-      {/* Back + breadcrumb */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={
-            <Link href={backHref}>
-              <ArrowLeft data-icon="inline-start" />
-              Orqaga
+    <div className="flex max-w-6xl flex-col gap-5 sm:gap-6">
+      <nav aria-label="Yo'l" className="rise flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
+        <Link href="/admin/sources" className="text-ink2 hover:text-ink">
+          Manbalar
+        </Link>
+        {ancestors.map((a) => (
+          <span key={a.id} className="flex min-w-0 items-center gap-1">
+            <ChevronRight className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            <Link href={`/admin/sources?parent=${a.code}`} className="truncate text-ink2 hover:text-ink">
+              {a.name}
             </Link>
-          }
-        />
-        <nav
-          aria-label="Yo'l"
-          className="flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <Link
-            href="/admin/sources"
-            className="hover:text-foreground transition-colors"
-          >
-            Manbalar
-          </Link>
-          {ancestors.map((a) => (
-            <span key={a.id} className="flex items-center gap-1">
-              <ChevronRight className="size-3" aria-hidden />
-              <Link
-                href={`/admin/sources?parent=${a.code}`}
-                className="hover:text-foreground transition-colors"
-              >
-                {a.name}
-              </Link>
-            </span>
-          ))}
-          <span className="flex items-center gap-1">
-            <ChevronRight className="size-3" aria-hidden />
-            <span className="text-foreground/80 font-medium">
-              {source.name}
-            </span>
           </span>
-        </nav>
-      </div>
+        ))}
+        <span className="flex min-w-0 items-center gap-1">
+          <ChevronRight className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          <span className="truncate text-ink">{source.name}</span>
+        </span>
+      </nav>
 
-      {/* Header — source logo + name + counts, age-category filter on
-          the right. The filter narrows the tree below to topics that
-          appear under (this source × selected age categories). */}
-      <header className="flex items-start gap-4 pb-4 border-b">
-        <SourceLogo
-          name={source.name}
-          publicUrl={logoPublicUrl}
-          size="lg"
+      {/* Header card — logo, name, counts. */}
+      <section className="card rise d1 relative flex flex-wrap items-center gap-4 overflow-hidden p-4 sm:gap-5 sm:p-6">
+        <div
+          className="gridpaper pointer-events-none absolute inset-0 opacity-35 [mask-image:linear-gradient(90deg,transparent_40%,black)]"
+          aria-hidden
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-semibold tracking-tight truncate">
-              {source.name}
-            </h1>
-            <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
-              {source.code}
-            </code>
-          </div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {totalProblems} ta masala · {topicsForSource.length} ta mavzu
+        <SourceLogo name={source.name} publicUrl={logoPublicUrl} size="lg" className="relative" />
+        <div className="relative flex min-w-[min(240px,100%)] flex-1 flex-col gap-1">
+          <p className="cap">
+            Manba · <span className="mono">{source.code}</span>
           </p>
+          <h1 className="disp text-[24px] leading-[1.15] break-words text-ink sm:text-[28px]">
+            {source.name}
+          </h1>
+          {source.description && (
+            <p className="line-clamp-2 text-[13.5px] text-ink2">{source.description}</p>
+          )}
         </div>
-        <div className="shrink-0 self-center">
-          <SourceAgeCategoryFilter
-            ageCategoriesAvailable={allAgeCategories}
-            selectedAgeCategoryCodes={selectedAgeCategoryCodes}
-          />
-        </div>
-      </header>
+        <dl className="relative flex w-full overflow-hidden rounded-[10px] border border-line bg-s1 sm:w-auto">
+          <Stat value={totalProblems} label="masala" />
+          <Stat value={topicsForSource.length} label="mavzu" />
+          {children.length > 0 && <Stat value={children.length} label="bo'lim" />}
+        </dl>
+      </section>
 
-      {/* Topics tree */}
-      {topicsForSource.length === 0 ? (
-        <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-12 text-center space-y-2">
-          <p className="text-sm font-medium">
-            Bu manbada hali masalalar yo&apos;q
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {"Masala qo'shilgach, mavzular ro'yxati shu yerda ko'rinadi."}
-          </p>
-        </div>
-      ) : (
-        <SourceTopicsTree
-          topics={topicsForSource}
-          sourceCode={source.code}
+      <div className="rise d2">
+        <SourceAgeCategoryFilter
+          ageCategoriesAvailable={allAgeCategories}
           selectedAgeCategoryCodes={selectedAgeCategoryCodes}
         />
-      )}
+      </div>
+
+      <div className="rise d3 flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="min-w-0 flex-1">
+          {topicsForSource.length === 0 ? (
+            <section className="card">
+              <EmptyState
+                glyph="∅"
+                title={
+                  selectedAgeCategoryCodes.length > 0
+                    ? "Bu yosh toifasida masala yo'q"
+                    : "Bu manbada hali masalalar yo'q"
+                }
+                actions={
+                  selectedAgeCategoryCodes.length > 0 ? (
+                    <Link href={`/admin/sources/${source.code}`} className="btn sm">
+                      Filtrni tozalash
+                    </Link>
+                  ) : (
+                    <Link href="/admin/problems/new" className="btn sm">
+                      Masala qo&apos;shish
+                    </Link>
+                  )
+                }
+              >
+                Masala qo&apos;shilgach, mavzular taqsimoti shu yerda ko&apos;rinadi.
+              </EmptyState>
+            </section>
+          ) : (
+            <SourceTopicsTree
+              topics={topicsForSource}
+              sourceCode={source.code}
+              selectedAgeCategoryCodes={selectedAgeCategoryCodes}
+            />
+          )}
+        </div>
+
+        {children.length > 0 && (
+          <aside className="card py-2 lg:w-[300px] lg:shrink-0" aria-label="Ichki manbalar">
+            <p className="cap px-4 py-2">Ichki manbalar</p>
+            <ul>
+              {children.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={
+                      hasGrandChildren.has(c.id)
+                        ? `/admin/sources?parent=${c.code}`
+                        : `/admin/sources/${c.code}`
+                    }
+                    className="row-h flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-[13.5px] text-ink no-underline! sm:min-h-10"
+                  >
+                    <span className="truncate">{c.name}</span>
+                    <span className="mono tnum shrink-0 text-[12.5px] text-ink3">{c.problemCount}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex flex-1 flex-col-reverse border-r border-line px-4 py-2.5 last:border-r-0 sm:flex-none sm:px-[18px]">
+      <dt className="text-[12px] text-ink3">{label}</dt>
+      <dd className="disp tnum text-[22px] leading-tight text-ink sm:text-[24px]">{value}</dd>
     </div>
   );
 }

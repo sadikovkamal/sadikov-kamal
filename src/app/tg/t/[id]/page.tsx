@@ -2,10 +2,13 @@
 
 import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronRight, CircleAlert, RotateCcw } from "lucide-react";
+import { StatusChip, type Tone } from "@/components/grafit";
 import { formatDue } from "@/lib/courses/due";
 import { LoadScreen, invalidateTg, useTgJson, useTgPost } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { goBack, useBack } from "../../use-back";
+import { Screen } from "../../tg-ui";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { SubmissionImage } from "../../s/[id]/problem-panel";
 
@@ -29,7 +32,15 @@ interface View {
   nextId: string | null;
 }
 
-const STATUS = { submitted: "Baholanmagan", graded: "Baholangan", returned: "Qaytarilgan" } as const;
+const STATUS: Record<View["submission"]["status"], { tone: Tone; text: string }> = {
+  submitted: { tone: "warn", text: "Baholanmagan" },
+  graded: { tone: "ok", text: "Baholangan" },
+  returned: { tone: "err", text: "Qaytarilgan" },
+};
+
+const DETAILS = "group card overflow-hidden";
+const SUMMARY =
+  "flex min-h-12 cursor-pointer list-none items-center gap-2 px-3.5 text-[14px] font-medium text-ink [&::-webkit-details-marker]:hidden";
 
 /** Grade one solution on the phone: photos, problem, solutions, score + comment. */
 export default function TeacherGradePage({
@@ -98,92 +109,122 @@ function Grade({ view, query }: { view: View; query: string }) {
     else goBack(router, "/tg/t");
   }
 
-  const input = "mt-1 min-h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-base";
   return (
-    <main className="mx-auto w-full max-w-md flex-1 space-y-4 p-4">
-      <header className="space-y-1">
-        <h1 className="font-semibold">{s.studentName}</h1>
-        <p className="text-xs text-muted-foreground">
-          {s.courseTitle} · {s.pointTitle} · {s.attemptNo}-urinish · {formatDue(s.createdAt)}
-          {s.late && <span className="text-destructive"> · kechikkan</span>} · {STATUS[s.status]}
+    <Screen className="gap-3.5">
+      <header className="rise flex flex-col gap-1.5">
+        <p className="subtle truncate text-[12px]">
+          {s.courseTitle} · {s.pointTitle}
         </p>
+        <h1 className="disp text-[24px] leading-[1.2] text-ink">{s.studentName}</h1>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusChip tone={STATUS[s.status].tone}>{STATUS[s.status].text}</StatusChip>
+          <span className="chip o">
+            <span className="mono">{s.attemptNo}</span>-urinish
+          </span>
+          <span className="chip o mono">{formatDue(s.createdAt)}</span>
+          {s.late && <StatusChip tone="err">Kechikkan</StatusChip>}
+        </div>
       </header>
 
-      <div className="flex flex-wrap gap-2">
-        {s.images.map((imageId, i) => (
-          <SubmissionImage
-            key={imageId}
-            id={imageId}
-            alt={`${s.studentName} yechimi, rasm ${i + 1}/${s.images.length}`}
-            thumbClass="size-28"
-          />
-        ))}
-      </div>
+      {s.images.length > 0 && (
+        <div className="rise d1 grid grid-cols-3 gap-2 [&>button]:block [&>button]:w-full">
+          {s.images.map((imageId, i) => (
+            <SubmissionImage
+              key={imageId}
+              id={imageId}
+              alt={`${s.studentName} yechimi, rasm ${i + 1}/${s.images.length}`}
+              thumbClass="aspect-[3/4] h-auto w-full"
+            />
+          ))}
+        </div>
+      )}
 
-      <details className="rounded-xl bg-card p-3" open>
-        <summary className="cursor-pointer py-2 text-sm font-medium">Masala sharti</summary>
-        <TgMarkdown source={s.problemBodyMd} className="text-sm" />
+      <details className={DETAILS} open>
+        <summary className={SUMMARY}>
+          <ChevronRight className="size-4 text-ink3 transition-transform group-open:rotate-90" aria-hidden />
+          Masala sharti
+        </summary>
+        <div className="border-t border-line px-3.5 py-3">
+          <TgMarkdown source={s.problemBodyMd} className="read [&>:first-child]:mt-0 [&>:last-child]:mb-0" />
+        </div>
       </details>
       {s.solutions.map((sol, i) => (
-        <details key={i} className="rounded-xl bg-card p-3">
-          <summary className="cursor-pointer py-2 text-sm font-medium">Yechim {s.solutions.length > 1 ? i + 1 : ""}</summary>
-          <TgMarkdown source={sol} className="text-sm" />
+        <details key={i} className={DETAILS}>
+          <summary className={SUMMARY}>
+            <ChevronRight className="size-4 text-ink3 transition-transform group-open:rotate-90" aria-hidden />
+            Yechim {s.solutions.length > 1 ? i + 1 : ""}
+          </summary>
+          <div className="border-t border-line px-3.5 py-3">
+            <TgMarkdown source={sol} className="read [&>:first-child]:mt-0 [&>:last-child]:mb-0" />
+          </div>
         </details>
       ))}
 
       <form
-        className="space-y-2 rounded-xl bg-card p-3"
+        className="card flex flex-col gap-3 p-3.5"
         onSubmit={(e) => {
           e.preventDefault();
           if (!score.trim()) return;
           void send("grade");
         }}
       >
-        <label className="block text-sm">
-          Ball (0–{s.maxPoints ?? 0})
+        <label className="lbl">
+          <span>
+            Ball <span className="mono subtle">(0–{s.maxPoints ?? 0})</span>
+          </span>
           <input
-            className={input}
+            className="inp mono h-12 text-[18px]"
             inputMode="decimal"
+            autoComplete="off"
             value={score}
             onChange={(e) => setScore(e.target.value)}
             disabled={busy}
+            aria-invalid={error ? true : undefined}
           />
         </label>
-        <label className="block text-sm">
-          Izoh <span className="text-muted-foreground">(qaytarishda majburiy)</span>
+        <label className="lbl">
+          <span>
+            Izoh <span className="subtle">(qaytarishda majburiy)</span>
+          </span>
           <textarea
             ref={commentRef}
-            className={`${input} ${needComment && !comment.trim() ? "border-destructive" : ""}`}
+            className={`inp text-[16px] ${needComment && !comment.trim() ? "border-err" : ""}`}
+            aria-invalid={needComment && !comment.trim() ? true : undefined}
             rows={3}
             maxLength={2000}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             disabled={busy}
-            aria-invalid={needComment && !comment.trim()}
+            placeholder="O'quvchiga izoh"
           />
         </label>
         {needComment && !comment.trim() && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="shake flex items-center gap-2 text-[13px] text-err">
+            <CircleAlert className="size-4 shrink-0" aria-hidden />
             Qaytarish sababini izohda yozing.
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="shake flex items-center gap-2 text-[13px] text-err">
+            <CircleAlert className="size-4 shrink-0" aria-hidden />
             {error}
           </p>
         )}
         <PrimaryAction label="Baholash" onClick={() => void send("grade")} disabled={!score.trim()} busy={busy} />
         <div className="flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void send("return")} className="min-h-11 flex-1 rounded-lg bg-secondary px-3 py-2 text-sm disabled:opacity-40">
-            Qaytarish (qayta yuborsin)
+          <button type="button" disabled={busy} onClick={() => void send("return")} className="btn lg flex-1">
+            <RotateCcw aria-hidden />
+            Qaytarish
           </button>
           {next && (
-            <button type="button" disabled={busy} onClick={() => router.replace(next)} className="flex-1 rounded-lg bg-secondary px-3 py-2 text-sm">
-              Keyingisi →
+            <button type="button" disabled={busy} onClick={() => router.replace(next)} className="btn g lg flex-1">
+              Keyingisi
+              <ChevronRight aria-hidden />
             </button>
           )}
         </div>
+        <p className="subtle text-[12px]">Qaytarish — o&apos;quvchi yechimni qayta yuboradi.</p>
       </form>
-    </main>
+    </Screen>
   );
 }

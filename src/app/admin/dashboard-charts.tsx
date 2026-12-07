@@ -1,101 +1,84 @@
 "use client";
 
-import {
-  Area,
-  AreaChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-// Design tokens (globals.css) — SVG presentation attributes accept var().
-const ACCENT = "var(--accent-brand)";
-const AXIS = "var(--muted-foreground)";
-const BORDER = "var(--border)";
-
-const MONTHS = [
-  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
-  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
-];
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 export interface ActivitySeries {
   day: string; // YYYY-MM-DD
   count: number;
 }
 
+const MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"];
+
+/** "2026-12-04" → "4-dek" (Uzbek short date, as on the Grafit boards). */
+function shortDay(iso: string): string {
+  const [, m, d] = iso.split("-");
+  const mi = Number(m) - 1;
+  return `${Number(d)}-${MONTHS[mi] ?? m}`;
+}
+
+const TICK = { fontSize: 11, fill: "var(--g-ink3)", fontFamily: "var(--font-mono)" };
+
 /**
- * Daily activity over a fixed window (typically 30 days). The X axis
- * shows abbreviated month-day labels at sparse intervals so the chart
- * stays readable on narrow widths.
+ * Daily additions over a fixed window (typically 30 days). Grafit bar
+ * chart: quiet s3 columns, the hovered day lights up indigo with a
+ * .pane tooltip. Thin 1px grid, mono ticks.
  */
 export function ActivityChart({ series }: { series: ActivitySeries[] }) {
   if (series.length === 0 || series.every((d) => d.count === 0)) {
     return (
-      <div className="flex items-center justify-center h-[140px] text-xs text-muted-foreground">
-        Bu davrda masala qo&apos;shilmagan
+      <div className="flex h-[180px] flex-col items-center justify-center gap-2 text-center">
+        <p className="math text-[28px] leading-none text-ink3" aria-hidden>
+          ∅
+        </p>
+        <p className="muted text-[13px]">Bu davrda masala qo&apos;shilmagan</p>
       </div>
     );
   }
-  const tickEvery = Math.ceil(series.length / 6);
+  const tickEvery = Math.ceil(series.length / 5);
   return (
-    <ResponsiveContainer width="100%" height={140}>
-      <AreaChart
-        data={series}
-        margin={{ left: 0, right: 4, top: 4, bottom: 0 }}
-      >
-        <defs>
-          <linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={ACCENT} stopOpacity={0.28} />
-            <stop offset="100%" stopColor={ACCENT} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <XAxis
-          dataKey="day"
-          tick={{ fontSize: 10, fill: AXIS }}
-          axisLine={false}
-          tickLine={false}
-          interval={tickEvery - 1}
-          tickFormatter={(d: string) => {
-            const [, m, day] = d.split("-");
-            return `${Number(day)}/${Number(m)}`;
-          }}
-        />
-        <YAxis
-          allowDecimals={false}
-          tick={{ fontSize: 10, fill: AXIS }}
-          axisLine={false}
-          tickLine={false}
-          width={24}
-        />
-        <Tooltip
-          cursor={{ stroke: BORDER, strokeDasharray: "3 3" }}
-          contentStyle={{
-            fontSize: "11px",
-            borderRadius: "8px",
-            border: `1px solid ${BORDER}`,
-            background: "var(--popover)",
-            color: "var(--popover-foreground)",
-            padding: "4px 8px",
-          }}
-          labelFormatter={(label) => {
-            // `label` is a Tashkent calendar day (YYYY-MM-DD) — format it
-            // by hand so it isn't shifted by the viewer's timezone.
-            const d = typeof label === "string" ? label : String(label ?? "");
-            const [, m, day] = d.split("-");
-            const month = MONTHS[Number(m) - 1];
-            return month ? `${Number(day)}-${month}` : d;
-          }}
-          formatter={(value) => [`${Number(value)} ta`, "Qo'shildi"]}
-        />
-        <Area
-          type="monotone"
-          dataKey="count"
-          stroke={ACCENT}
-          strokeWidth={1.75}
-          fill="url(#activityFill)"
-        />
-      </AreaChart>
-    </ResponsiveContainer>
+    <div
+      className="h-[180px] w-full"
+      role="img"
+      aria-label={`So'nggi ${series.length} kunda qo'shilgan masalalar grafigi`}
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={series} margin={{ left: -8, right: 0, top: 8, bottom: 0 }} barCategoryGap="18%">
+          <CartesianGrid vertical={false} stroke="var(--g-line)" strokeWidth={1} />
+          <XAxis
+            dataKey="day"
+            tick={TICK}
+            axisLine={{ stroke: "var(--g-line2)" }}
+            tickLine={false}
+            interval={tickEvery - 1}
+            tickFormatter={shortDay}
+            tickMargin={8}
+          />
+          <YAxis
+            allowDecimals={false}
+            tick={TICK}
+            axisLine={false}
+            tickLine={false}
+            width={32}
+          />
+          <Tooltip
+            cursor={false}
+            content={({ active, payload, label }) =>
+              active && payload?.length ? (
+                <div className="pane mono px-2 py-1.5 text-[11px] text-ink">
+                  {shortDay(String(label ?? ""))} · {Number(payload[0]?.value ?? 0)} ta
+                </div>
+              ) : null
+            }
+          />
+          <Bar
+            dataKey="count"
+            fill="var(--g-s3)"
+            radius={[3, 3, 0, 0]}
+            activeBar={{ fill: "var(--g-acc)" }}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
