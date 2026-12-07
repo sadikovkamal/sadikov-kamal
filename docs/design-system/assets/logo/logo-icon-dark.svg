@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo">
+  <rect width="512" height="512" rx="112" fill="#14151A"/>
+  <polygon points="115.43,404.17 396.57,404.17 420.00,363.59 185.71,363.59 256.00,241.85 232.57,201.27 138.86,363.59 92.00,363.59" fill="#F4F6FF" stroke="#F4F6FF" stroke-width="4.22" stroke-linejoin="round"/>
+  <polygon points="420.00,363.59 279.43,120.12 232.57,120.12 349.71,323.01 209.14,323.01 185.71,363.59 373.14,363.59 396.57,404.17" fill="#8FA4FF" stroke="#8FA4FF" stroke-width="4.22" stroke-linejoin="round"/>
+  <polygon points="232.57,120.12 92.00,363.59 115.43,404.17 232.57,201.27 302.86,323.01 349.71,323.01 256.00,160.70 279.43,120.12" fill="#4C63E8" stroke="#4C63E8" stroke-width="4.22" stroke-linejoin="round"/>
+</svg>
