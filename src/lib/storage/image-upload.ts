@@ -15,7 +15,7 @@
 /** Max bytes for a single manual image upload. */
 export const IMAGE_MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 /** Same cap in MB, for messages. */
-export const IMAGE_MAX_MB = 4;
+const IMAGE_MAX_MB = 4;
 
 /**
  * Returns an Uzbek error message if the file is too big to upload as a single

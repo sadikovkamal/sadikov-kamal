@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
@@ -14,6 +14,8 @@ export interface MarkdownEditorProps {
   /** Logical folder for uploads, e.g. "problems/draft" or "problems/{id}". */
   uploadPrefix: string;
   minHeight?: string;
+  /** When false, dropped images are not uploaded (the form owns the image). */
+  enableImageInsertion?: boolean;
 }
 
 export function MarkdownEditor({
@@ -21,57 +23,53 @@ export function MarkdownEditor({
   onChange,
   uploadPrefix,
   minHeight = "500px",
+  enableImageInsertion = true,
 }: MarkdownEditorProps) {
-  const handleDrop = useCallback(
-    async (event: DragEvent, view: EditorView): Promise<boolean> => {
-      const files = Array.from(event.dataTransfer?.files ?? []).filter((f) =>
-        f.type.startsWith("image/")
-      );
-      if (!files.length) return false;
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
-      // We're handling this drop — prevent the browser from navigating
-      // to the file when CodeMirror's default handler runs.
-      event.preventDefault();
-
-      for (const file of files) {
-        // Reject oversize images before the server action — surface the
-        // reason inline (mirrors the upload-error comment below).
-        const sizeErr = imageSizeError(file);
-        if (sizeErr) {
-          const msg = `\n<!-- ${sizeErr} -->\n`;
-          const pos = view.state.selection.main.head;
-          view.dispatch({
-            changes: { from: pos, insert: msg },
-            selection: { anchor: pos + msg.length },
-          });
-          continue;
+  // Uploads the dropped images and inserts their markdown at the cursor.
+  // Failures go to the status line below the editor — never into the
+  // document, where they would be saved as part of the problem text.
+  const uploadDropped = useCallback(
+    async (files: File[], view: EditorView) => {
+      setUploadError(null);
+      setUploading(true);
+      const errors: string[] = [];
+      try {
+        for (const file of files) {
+          const sizeErr = imageSizeError(file);
+          if (sizeErr) {
+            errors.push(sizeErr);
+            continue;
+          }
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("prefix", uploadPrefix);
+          try {
+            const result = await uploadImageAction(formData);
+            if ("success" in result && result.success && result.storageKey) {
+              // Persist the portable `r2:<key>` ref, not an absolute URL, so
+              // the body stays host-independent (lib/storage/image-ref.ts).
+              const insert = `\n![${file.name}](${toImageRef(result.storageKey)})\n`;
+              const pos = view.state.selection.main.head;
+              view.dispatch({
+                changes: { from: pos, insert },
+                selection: { anchor: pos + insert.length },
+              });
+            } else {
+              errors.push(
+                ("error" in result && result.error) || "Yuklab bo'lmadi"
+              );
+            }
+          } catch {
+            errors.push("Yuklab bo'lmadi");
+          }
         }
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("prefix", uploadPrefix);
-        const result = await uploadImageAction(formData);
-
-        if ("success" in result && result.success && result.storageKey) {
-          // Persist the portable `r2:<key>` ref, not an absolute URL, so the
-          // body stays host-independent (see lib/storage/image-ref.ts).
-          const insert = `\n![${file.name}](${toImageRef(result.storageKey)})\n`;
-          const pos = view.state.selection.main.head;
-          view.dispatch({
-            changes: { from: pos, insert },
-            selection: { anchor: pos + insert.length },
-          });
-        } else if ("error" in result && result.error) {
-          // Surface upload errors right at the cursor as a comment so the
-          // admin sees what went wrong without dropping out of the editor.
-          const errMsg = `\n<!-- upload failed: ${result.error} -->\n`;
-          const pos = view.state.selection.main.head;
-          view.dispatch({
-            changes: { from: pos, insert: errMsg },
-            selection: { anchor: pos + errMsg.length },
-          });
-        }
+      } finally {
+        setUploading(false);
+        if (errors.length) setUploadError(errors.join(" "));
       }
-      return true;
     },
     [uploadPrefix]
   );
@@ -88,16 +86,21 @@ export function MarkdownEditor({
       EditorView.lineWrapping,
       EditorView.domEventHandlers({
         drop: (event, view) => {
-          void handleDrop(event, view);
-          return true;
-        },
-        dragover: (event) => {
+          // Not ours unless image files are being dropped and this editor
+          // owns image insertion — text drag-moves stay with CodeMirror.
+          if (!enableImageInsertion) return false;
+          const files = Array.from(event.dataTransfer?.files ?? []).filter(
+            (f) => f.type.startsWith("image/")
+          );
+          if (!files.length) return false;
+          // Keep the browser from navigating to the dropped file.
           event.preventDefault();
-          return false;
+          void uploadDropped(files, view);
+          return true;
         },
       }),
     ],
-    [handleDrop]
+    [uploadDropped, enableImageInsertion]
   );
 
   const basicSetup = useMemo(
@@ -110,14 +113,29 @@ export function MarkdownEditor({
   );
 
   return (
-    <CodeMirror
-      value={value}
-      onChange={onChange}
-      extensions={extensions}
-      basicSetup={basicSetup}
-      height="auto"
-      minHeight={minHeight}
-      style={{ fontSize: "14px" }}
-    />
+    <>
+      <CodeMirror
+        value={value}
+        onChange={onChange}
+        extensions={extensions}
+        basicSetup={basicSetup}
+        height="auto"
+        minHeight={minHeight}
+        style={{ fontSize: "14px" }}
+        aria-label="Masala matni (manba)"
+      />
+      {(uploading || uploadError) && (
+        <p
+          role={uploadError ? "alert" : "status"}
+          className={
+            uploadError
+              ? "border-t px-4 py-2 text-xs text-destructive bg-destructive/5"
+              : "border-t px-4 py-2 text-xs text-muted-foreground"
+          }
+        >
+          {uploadError ?? "Rasm yuklanmoqda…"}
+        </p>
+      )}
+    </>
   );
 }

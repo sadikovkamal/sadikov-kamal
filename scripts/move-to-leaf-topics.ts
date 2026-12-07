@@ -79,7 +79,7 @@ async function main() {
       select count(*)::int as n from problem_topics pt
       where exists (select 1 from topics c where c.parent_id = pt.topic_id)`;
       console.log(
-        `moved ${moved}, merged ${merged}, already done ${skipped}; parent-topic links left: ${left.n}`,
+        `moved ${moved}, merged ${merged}, already done ${skipped}; parent-topic links left: ${left!.n}`,
       );
       if (!apply) throw new DryRun();
     });

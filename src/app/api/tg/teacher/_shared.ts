@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireTelegramUser } from "@/lib/telegram/request";
 import { GradingError } from "@/lib/courses/grading";
 
-export const noStore = { "Cache-Control": "no-store" };
+const noStore = { "Cache-Control": "no-store" };
 
 /**
  * Run a teacher Mini App handler: initData + active teacher first, then

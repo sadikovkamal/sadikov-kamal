@@ -25,7 +25,9 @@ import {
   createSource,
   updateSource,
   deleteSource,
+  TaxonomyRuleError,
 } from "../src/lib/taxonomy/mutations";
+import { rollupCounts } from "../src/lib/taxonomy/hierarchy";
 import { createProblemTx } from "../src/lib/problems/mutations";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -233,6 +235,37 @@ async function main() {
   }
   assert(deleteFailed, "deleteSource should have failed (FK restrict)");
   console.log(`[5] FK restrict on source delete works (must reassign problems first)`);
+
+  // Parent rules (while the problem still hangs on childId):
+  //  - no cycles: a node can't move under itself or its own descendant;
+  //  - leaf-only: a node holding problems can't become a parent.
+  const expectRule = async (label: string, run: () => Promise<unknown>) => {
+    try {
+      await run();
+    } catch (e) {
+      assert(e instanceof TaxonomyRuleError, `${label}: expected TaxonomyRuleError, got ${e}`);
+      return;
+    }
+    throw new Error(`assertion failed: ${label} should have been rejected`);
+  };
+  const topicFields = { name: `smoke-cycle-${Date.now()}`, description: null };
+  await expectRule("topic under itself", () =>
+    updateTopic(topicId, { ...topicFields, parentId: topicId }, admin.id)
+  );
+  await expectRule("topic under its own child", () =>
+    updateTopic(topicId, { ...topicFields, parentId: childId }, admin.id)
+  );
+  await expectRule("child under a topic that holds problems", () =>
+    createTopic({ ...topicFields, parentId: childId }, admin.id)
+  );
+  // An unchanged parent is never re-checked: renaming the child still works.
+  await updateTopic(childId, { ...topicFields, parentId: topicId }, admin.id);
+  const loop = rollupCounts([
+    { id: "a", parentId: "b", problemCount: 1 },
+    { id: "b", parentId: "a", problemCount: 2 },
+  ]);
+  assert(loop.size === 2, "rollupCounts must terminate on a parent cycle");
+  console.log(`[5f] parent rules: cycles and non-leaf parents rejected; rollup survives a cycle`);
 
   // Also test for topic — the problem references childId (the leaf),
   // so deleting childId should hit the FK restrict on problem_topics.

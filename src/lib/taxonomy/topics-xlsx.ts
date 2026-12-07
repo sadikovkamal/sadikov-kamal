@@ -1,13 +1,14 @@
 import "server-only";
 
 import ExcelJS from "exceljs";
+import { zipUnpacksWithin } from "@/lib/import/zip-guard";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { topics } from "@/db/schema";
 import { TOPIC_CODE_REGEX } from "./topic-codes";
 
 /** Per-row shape after raw parsing. parentCode is null for root rows. */
-export interface ParsedRow {
+interface ParsedRow {
   /** 1-based Excel row number (header is 1, first data row is 2). */
   excelRow: number;
   name: string;
@@ -21,7 +22,7 @@ export interface ParsedBundle {
 }
 
 /** Row after validation, with resolved parentId (UUID) when applicable. */
-export interface ValidatedRow {
+interface ValidatedRow {
   excelRow: number;
   name: string;
   parentCode: string | null;
@@ -41,8 +42,10 @@ export interface ValidationReport {
 export const MAX_ROWS = 500;
 /** XLSX is a ZIP that exceljs fully unpacks in memory — cap it up front. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
-export const MAX_NAME_LEN = 100;
-export const MAX_DESCRIPTION_LEN = 1000;
+/** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
+const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
+const MAX_NAME_LEN = 100;
+const MAX_DESCRIPTION_LEN = 1000;
 export const REQUIRED_HEADERS = ["name", "parent_id", "description"] as const;
 
 export async function parseTopicsXlsx(
@@ -56,6 +59,10 @@ export async function parseTopicsXlsx(
         `Fayl juda katta (maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB)`,
       ],
     };
+  }
+  // Zip-bomb guard: exceljs inflates every sheet fully in memory.
+  if (!(await zipUnpacksWithin(bytes, MAX_UNPACKED_BYTES))) {
+    return { rows: [], bundleErrors: ["XLSX fayl o'qib bo'lmadi yoki juda katta"] };
   }
   const workbook = new ExcelJS.Workbook();
   try {
@@ -168,6 +175,21 @@ export async function validateTopicsBundle(
   const parentIdByCode = new Map<string, string>(
     existingParents.map((p) => [p.code, p.id])
   );
+  // Leaf-only rule: a topic that already holds problems or tests can't
+  // get children (bulkCreateTopics refuses too — this reports it per row).
+  const busyParents = new Set<string>();
+  if (existingParents.length) {
+    const ids = sql.join(
+      existingParents.map((p) => sql`${p.id}::uuid`),
+      sql`, `
+    );
+    const used = (await db.execute(sql`
+      SELECT topic_id::text AS id FROM problem_topics WHERE topic_id IN (${ids})
+      UNION
+      SELECT topic_id::text AS id FROM test_question_topics WHERE topic_id IN (${ids})
+    `)) as unknown as Array<{ id: string }>;
+    for (const u of used) busyParents.add(u.id);
+  }
 
   // Build the set of (lower(name), parent_id) pairs we'd be inserting.
   // We need the resolved parent UUID (or null for root) to compare against DB.
@@ -197,6 +219,10 @@ export async function validateTopicsBundle(
       const resolved = parentIdByCode.get(row.parentCode);
       if (!resolved) {
         errors.push(`Bunday parent topilmadi: ${row.parentCode}`);
+      } else if (busyParents.has(resolved)) {
+        errors.push(
+          `${row.parentCode} mavzusiga masala yoki test biriktirilgan — unga ichki mavzu qo'shib bo'lmaydi`
+        );
       } else {
         parentId = resolved;
       }

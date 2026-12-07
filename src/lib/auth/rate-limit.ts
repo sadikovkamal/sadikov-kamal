@@ -6,11 +6,42 @@ import { db } from "@/db";
 import { loginAttempts } from "@/db/schema";
 
 export const MAX_LOGIN_ATTEMPTS = 5;
-export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 min
+const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 min
+/** Failures per IP across all emails (shared school/office NATs). */
+export const MAX_LOGIN_ATTEMPTS_PER_IP = 20;
+/**
+ * Failures per email across ALL IPs. Deliberately high: a low global
+ * per-email limit lets anyone lock a teacher out by typing wrong
+ * passwords for their address. This only backstops a distributed guess
+ * run; the tight limit is per (email, IP).
+ */
+export const MAX_LOGIN_ATTEMPTS_PER_EMAIL = 50;
+
+export interface LoginLimit {
+  identifier: string;
+  max: number;
+}
+
+/**
+ * The buckets one login attempt counts against:
+ *  - (email, IP): MAX_LOGIN_ATTEMPTS — the limit a real user can hit;
+ *  - IP: MAX_LOGIN_ATTEMPTS_PER_IP;
+ *  - email: MAX_LOGIN_ATTEMPTS_PER_EMAIL.
+ * With no known IP the email bucket falls back to the tight limit.
+ */
+export function loginLimits(email: string, ip: string | null): LoginLimit[] {
+  const e = email.toLowerCase();
+  if (!ip) return [{ identifier: `email:${e}`, max: MAX_LOGIN_ATTEMPTS }];
+  return [
+    { identifier: `pair:${e}|${ip}`, max: MAX_LOGIN_ATTEMPTS },
+    { identifier: `ip:${ip}`, max: MAX_LOGIN_ATTEMPTS_PER_IP },
+    { identifier: `email:${e}`, max: MAX_LOGIN_ATTEMPTS_PER_EMAIL },
+  ];
+}
 
 /**
  * Returns true if the identifier is within the limit, i.e. has at most
- * MAX_LOGIN_ATTEMPTS rows in the last LOGIN_WINDOW_MS. Call it AFTER
+ * `max` (default MAX_LOGIN_ATTEMPTS) rows in the last LOGIN_WINDOW_MS. Call it AFTER
  * recordLoginAttempt(): the count includes the current attempt, so
  * parallel requests can't all slip under the limit.
  *
@@ -18,7 +49,10 @@ export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 min
  * `email:foo@bar.com`, not the raw value, so the same string can be used
  * for either dimension without collisions.
  */
-export async function isLoginAllowed(identifier: string): Promise<boolean> {
+export async function isLoginAllowed(
+  identifier: string,
+  max: number = MAX_LOGIN_ATTEMPTS
+): Promise<boolean> {
   const cutoff = new Date(Date.now() - LOGIN_WINDOW_MS);
   const [row] = await db
     .select({ count: sql<number>`cast(count(*) as integer)` })
@@ -29,7 +63,7 @@ export async function isLoginAllowed(identifier: string): Promise<boolean> {
         gte(loginAttempts.attemptedAt, cutoff)
       )
     );
-  return (row?.count ?? 0) <= MAX_LOGIN_ATTEMPTS;
+  return (row?.count ?? 0) <= max;
 }
 
 /** Records an attempt; returns its row id so the caller can drop it later. */

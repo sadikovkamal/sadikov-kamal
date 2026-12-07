@@ -10,8 +10,10 @@ import {
   testQuestionTopics,
   testQuestionAgeCategories,
 } from "@/db/schema";
+import { audit } from "@/lib/audit";
 import { assertOwnLeaves } from "@/lib/problems/mutations";
 import { usedInCoursesMessage } from "@/lib/courses/usage";
+import { checkAnswer, type QuestionForCheck } from "./check-answer";
 import { parseTestInput, TestRuleError, type TestInputRaw } from "./validate";
 
 /** Global human-facing code: T + 7 digits (topic codes are T + 6, per owner). */
@@ -121,11 +123,77 @@ export async function createTestTx(raw: TestInputRaw, ownerId: string) {
  */
 export async function bulkCreateTestsTx(raws: TestInputRaw[], ownerId: string): Promise<string[]> {
   const inputs = raws.map((raw) => parseTestInput(raw));
+  if (inputs.length === 0) return [];
   return db.transaction(async (tx) => {
-    const codes: string[] = [];
-    for (const input of inputs) codes.push((await insertTest(tx, input, ownerId)).code);
+    // One taxonomy check, one code read and one insert per table — not per row.
+    await assertOwnLeaves(tx, ownerId, {
+      topicIds: [...new Set(inputs.flatMap((i) => i.topicIds))],
+      ageCategoryIds: [...new Set(inputs.flatMap((i) => i.ageCategoryIds))],
+    });
+    const first = await nextTestSeq(tx);
+    const codes = inputs.map((_, i) => formatTestCode(first + i));
+    const created = await tx
+      .insert(testQuestions)
+      .values(
+        inputs.map((input, i) => ({
+          code: codes[i]!,
+          ownerId,
+          kind: input.kind,
+          bodyMd: input.bodyMd,
+          explanationMd: input.explanationMd,
+        }))
+      )
+      .returning({ id: testQuestions.id, code: testQuestions.code });
+    const idByCode = new Map(created.map((r) => [r.code, r.id]));
+    const withId = inputs.map((input, i) => ({ input, questionId: idByCode.get(codes[i]!)! }));
+
+    const options = withId.flatMap(({ input, questionId }) =>
+      input.kind === "closed"
+        ? input.options.map((o, position) => ({
+            questionId,
+            bodyMd: o.bodyMd,
+            isCorrect: o.isCorrect,
+            position,
+          }))
+        : []
+    );
+    const answers = withId.flatMap(({ input, questionId }) =>
+      input.kind === "open"
+        ? input.answers.map((a, position) => ({
+            questionId,
+            answerText: a.text,
+            matchMode: a.matchMode,
+            tolerance: a.tolerance,
+            position,
+          }))
+        : []
+    );
+    const topics = withId.flatMap(({ input, questionId }) =>
+      input.topicIds.map((topicId) => ({ questionId, topicId }))
+    );
+    const ages = withId.flatMap(({ input, questionId }) =>
+      input.ageCategoryIds.map((ageCategoryId) => ({ questionId, ageCategoryId }))
+    );
+    if (options.length) await tx.insert(testOptions).values(options);
+    if (answers.length) await tx.insert(testOpenAnswers).values(answers);
+    if (topics.length) await tx.insert(testQuestionTopics).values(topics);
+    if (ages.length) await tx.insert(testQuestionAgeCategories).values(ages);
     return codes;
   });
+}
+
+const formatTestCode = (seq: number) => `T${String(seq).padStart(7, "0")}`;
+
+/**
+ * Next free code number, under the minting lock (released at commit).
+ * Numeric max: as text, "T10000000" would sort below "T9999999".
+ */
+async function nextTestSeq(tx: Tx): Promise<number> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('test_questions.code'))`);
+  const [row] = await tx
+    .select({ max: sql<number | null>`max(substr(${testQuestions.code}, 2)::int)` })
+    .from(testQuestions);
+  return Number(row?.max ?? 0) + 1;
 }
 
 async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, ownerId: string) {
@@ -133,14 +201,7 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
     topicIds: input.topicIds,
     ageCategoryIds: input.ageCategoryIds,
   });
-  // Serialize code minting with concurrent creators (released at commit;
-  // re-taking it in the same tx for bulk creates is a no-op).
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('test_questions.code'))`);
-  const [maxRow] = await tx
-    .select({ maxCode: sql<string | null>`max(${testQuestions.code})` })
-    .from(testQuestions);
-  const seq = maxRow?.maxCode ? Number(maxRow.maxCode.slice(1)) : 0;
-  const code = `T${String(seq + 1).padStart(7, "0")}`;
+  const code = formatTestCode(await nextTestSeq(tx));
 
   const [created] = await tx
     .insert(testQuestions)
@@ -155,6 +216,47 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
   if (!created) throw new Error("Test insert returned no rows");
   await writeChildren(tx, created.id, input);
   return { id: created.id, code };
+}
+
+/**
+ * Re-check every stored answer to the question against its new key and
+ * fix the verdicts that changed (score follows the step's max_points).
+ * Returns how many submissions flipped.
+ */
+async function regradeSubmissions(
+  tx: Tx,
+  questionId: string,
+  question: QuestionForCheck
+): Promise<number> {
+  const rows = (await tx.execute(sql`
+    SELECT sub.id, sub.option_id, sub.answer_text, sub.is_correct
+    FROM submissions sub
+    JOIN course_steps s ON s.id = sub.step_id
+    WHERE s.test_question_id = ${questionId} AND sub.kind = 'test'
+  `)) as unknown as Array<{
+    id: string;
+    option_id: string | null;
+    answer_text: string | null;
+    is_correct: boolean | null;
+  }>;
+  const flipped = rows.flatMap((r) => {
+    const ok = checkAnswer(question, { optionId: r.option_id, text: r.answer_text });
+    return ok === r.is_correct ? [] : [{ id: r.id, ok }];
+  });
+  if (flipped.length === 0) return 0;
+  const values = sql.join(
+    flipped.map((f) => sql`(${f.id}::uuid, ${f.ok}::boolean)`),
+    sql`, `
+  );
+  await tx.execute(sql`
+    UPDATE submissions sub
+    SET is_correct = v.ok,
+        score = CASE WHEN v.ok THEN coalesce(s.max_points, 0) ELSE 0 END,
+        updated_at = now()
+    FROM (VALUES ${values}) AS v(id, ok), course_steps s
+    WHERE sub.id = v.id AND s.id = sub.step_id
+  `);
+  return flipped.length;
 }
 
 export async function updateTestTx(
@@ -184,13 +286,40 @@ export async function updateTestTx(
     await tx
       .delete(testQuestionAgeCategories)
       .where(eq(testQuestionAgeCategories.questionId, id));
-    return { optionIds: await writeChildren(tx, id, input) };
+    const optionIds = await writeChildren(tx, id, input);
+    // The key may have changed: stored verdicts must follow it.
+    const regraded = await regradeSubmissions(
+      tx,
+      id,
+      input.kind === "closed"
+        ? {
+            kind: "closed",
+            options: input.options.map((o, i) => ({ id: optionIds[i]!, isCorrect: o.isCorrect })),
+          }
+        : { kind: "open", answers: input.answers }
+    );
+    if (regraded > 0) {
+      await audit(tx, {
+        actorId: ownerId,
+        action: "test.regrade",
+        targetType: "test_question",
+        targetId: id,
+        details: { submissions: regraded },
+      });
+    }
+    return { optionIds };
   });
 }
 
 /** Options, answers and links cascade. Refused while a course uses it. */
 export async function deleteTestTx(id: string, ownerId: string): Promise<void> {
   await db.transaction(async (tx) => {
+    // Ownership first: a foreign id must look like "not found", not leak usage.
+    const [own] = await tx
+      .select({ id: testQuestions.id })
+      .from(testQuestions)
+      .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)));
+    if (!own) throw new TestRuleError("Test topilmadi");
     const used = await usedInCoursesMessage(tx, "test", [id]);
     if (used) throw new TestRuleError(used);
     const deleted = await tx

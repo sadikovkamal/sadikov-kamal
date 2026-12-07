@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { courses, problems, teacherStudents, users } from "@/db/schema";
 
@@ -45,6 +45,8 @@ export async function listTeachers(): Promise<TeacherRow[]> {
     db
       .select({ ownerId: teacherStudents.teacherId, count: sql<number>`count(*)::int` })
       .from(teacherStudents)
+      // Current group only: removed students keep their row for history.
+      .where(isNull(teacherStudents.removedAt))
       .groupBy(teacherStudents.teacherId),
   ]);
   const byOwner = new Map(counts.map((c) => [c.ownerId, c.count]));

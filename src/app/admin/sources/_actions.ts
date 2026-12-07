@@ -7,6 +7,7 @@ import {
   createSource,
   updateSource,
   deleteSource,
+  TaxonomyRuleError,
 } from "@/lib/taxonomy/mutations";
 
 const sourceSchema = z.object({
@@ -32,7 +33,7 @@ export async function createSourceAction(raw: unknown): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   try {
     await createSource(parsed.data, ownerId);
@@ -49,10 +50,10 @@ export async function updateSourceAction(
   raw: unknown
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const parsed = sourceSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   if (parsed.data.parentId === id) {
     return { error: "Manba o'ziga parent bo'la olmaydi" };
@@ -69,7 +70,7 @@ export async function updateSourceAction(
 
 export async function deleteSourceAction(id: string): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   try {
     await deleteSource(id, ownerId);
   } catch (e) {
@@ -85,9 +86,9 @@ export async function deleteSourceAction(id: string): Promise<ActionResult> {
   return { success: true };
 }
 
-function friendly(_e: unknown, fallback: string): string {
-  // Every DB error funnels to the UX-facing fallback today; the helper
-  // exists so adding error-class-specific translations later (e.g.
-  // unique hits when we add per-org source uniqueness) is a single edit.
+function friendly(e: unknown, fallback: string): string {
+  // Rule violations carry a teacher-facing message; every other DB
+  // error funnels to the fallback.
+  if (e instanceof TaxonomyRuleError) return e.message;
   return fallback;
 }

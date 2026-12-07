@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -92,11 +93,22 @@ export default async function ProblemsListPage({
       .orderBy(methods.name),
   ]);
 
+  // A page past the end (rows deleted since, or a stale ?page=9) would show
+  // "nothing found" with no pagination to escape by — go to the last page.
+  if (page > 1 && rows.length === 0) {
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (lastPage > 1) usp.set("page", String(lastPage));
+    else usp.delete("page");
+    const qs = usp.toString();
+    redirect(qs ? `/admin/problems?${qs}` : "/admin/problems");
+  }
+
   return (
-    // Pin the whole page to the viewport so internal scroll lives inside
-    // the cards list, not the document. The height calc subtracts the
-    // admin layout's vertical padding (py-6 = 3rem, lg:py-8 = 4rem).
-    <div className="flex flex-col gap-5 h-[calc(100dvh-3rem)] lg:h-[calc(100dvh-4rem)] min-h-0">
+    // On large screens, pin the page to the viewport so internal scroll
+    // lives inside the cards list, not the document (the calc subtracts the
+    // admin layout's lg:py-8 = 4rem). Smaller screens scroll the document:
+    // the filter rows wrap there and would leave the list almost no room.
+    <div className="flex flex-col gap-5 lg:h-[calc(100dvh-4rem)] lg:min-h-0">
       <PageHeader
         title="Masalalar"
         subtitle={`Jami ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}

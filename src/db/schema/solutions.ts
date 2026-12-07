@@ -49,7 +49,10 @@ export const solutionImages = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("solution_images_solution_id_idx").on(t.solutionId)]
+  (t) => [
+    index("solution_images_solution_id_idx").on(t.solutionId),
+    index("solution_images_storage_key_idx").on(t.storageKey),
+  ]
 );
 
 export type ProblemSolution = typeof problemSolutions.$inferSelect;

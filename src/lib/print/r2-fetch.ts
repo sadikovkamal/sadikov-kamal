@@ -9,7 +9,7 @@ import { getObjectBytes } from "@/lib/storage/r2";
  * so callers (the docx generator) get a consistent shape regardless of
  * the underlying S3/network failure mode.
  */
-export async function fetchImageBytes(
+async function fetchImageBytes(
   storageKey: string
 ): Promise<Uint8Array> {
   const key = typeof storageKey === "string" ? storageKey.trim() : "";
@@ -24,7 +24,16 @@ export async function fetchImageBytes(
   }
 }
 
-const DEFAULT_CONCURRENCY = 10;
+// Workers allow 6 simultaneous outbound connections; one stays free for
+// the database.
+const DEFAULT_CONCURRENCY = 5;
+
+/**
+ * Default budget for one batch. The docx builder keeps every image in
+ * memory (and the packer copies them again), so the total must stay well
+ * inside a 128 MB Worker isolate.
+ */
+export const PRINT_IMAGE_BUDGET_BYTES = 40 * 1024 * 1024;
 
 export interface FetchImageBytesBatchResult {
   /** Map of storageKey -> bytes for successful fetches. */
@@ -47,8 +56,10 @@ export interface FetchImageBytesBatchResult {
  */
 export async function fetchImageBytesBatch(
   keys: string[],
-  opts?: { concurrency?: number }
+  opts?: { concurrency?: number; maxTotalBytes?: number }
 ): Promise<FetchImageBytesBatchResult> {
+  const budget = opts?.maxTotalBytes ?? PRINT_IMAGE_BUDGET_BYTES;
+  let total = 0;
   const results = new Map<string, Uint8Array>();
   const failures = new Map<string, string>();
 
@@ -82,8 +93,19 @@ export async function fetchImageBytesBatch(
       // Guard for `noUncheckedIndexedAccess` — the bounds check above
       // guarantees `key` is defined, but the type system can't see that.
       if (key === undefined) return;
+      // Over budget: the rest become placeholders (counted as failures)
+      // instead of taking the isolate down.
+      if (total >= budget) {
+        failures.set(key, "image budget exceeded");
+        continue;
+      }
       try {
         const bytes = await fetchImageBytes(key);
+        if (total + bytes.byteLength > budget) {
+          failures.set(key, "image budget exceeded");
+          continue;
+        }
+        total += bytes.byteLength;
         results.set(key, bytes);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

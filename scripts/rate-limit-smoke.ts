@@ -14,6 +14,8 @@ import {
   deleteLoginAttempts,
   purgeOldLoginAttempts,
   MAX_LOGIN_ATTEMPTS,
+  MAX_LOGIN_ATTEMPTS_PER_EMAIL,
+  loginLimits,
 } from "../src/lib/auth/rate-limit";
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -56,6 +58,33 @@ async function main() {
     await recordLoginAttempt(ID);
     assert(!(await isLoginAllowed(ID)), "blocked again");
 
+    // Login buckets: failures from one IP must not lock the same email
+    // out for another IP (the email-wide ceiling is far higher).
+    const victim = `${ID}@example.com`;
+    const attacker = loginLimits(victim.toUpperCase(), "203.0.113.1");
+    const owner = loginLimits(victim, "198.51.100.7");
+    const made: string[] = [];
+    for (let i = 0; i < MAX_LOGIN_ATTEMPTS + 1; i++) {
+      for (const l of attacker) made.push(await recordLoginAttempt(l.identifier));
+    }
+    const allowedFor = async (limits: typeof owner) =>
+      (await Promise.all(limits.map((l) => isLoginAllowed(l.identifier, l.max)))).every(Boolean);
+    assert(!(await allowedFor(attacker)), "attacker IP should be blocked for that email");
+    for (const l of owner) made.push(await recordLoginAttempt(l.identifier));
+    assert(await allowedFor(owner), "same email from another IP must stay allowed");
+    assert(
+      attacker[2]!.identifier === owner[2]!.identifier &&
+        owner[2]!.max === MAX_LOGIN_ATTEMPTS_PER_EMAIL,
+      "email bucket is shared (case-insensitive) with the high ceiling"
+    );
+    assert(
+      loginLimits(victim, null).length === 1 &&
+        loginLimits(victim, null)[0]!.max === MAX_LOGIN_ATTEMPTS,
+      "unknown IP falls back to the tight email limit"
+    );
+    await deleteLoginAttempts(made);
+    console.log("[4b] login limit is per (email, IP); other IPs stay allowed");
+
     // Verify rows are visible in the table.
     const present = await db
       .select()
@@ -68,7 +97,7 @@ async function main() {
     console.log(`[5] ${present.length} rows recorded for sentinel`);
 
     // Manually backdate one row to >24h ago, then run the purge cron.
-    const oldId = present[0].id;
+    const oldId = present[0]!.id;
     await db
       .update(loginAttempts)
       .set({ attemptedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) })

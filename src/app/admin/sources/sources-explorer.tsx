@@ -140,7 +140,7 @@ export function SourcesExplorer({
             }
           />
           <nav
-            aria-label="Breadcrumb"
+            aria-label="Yo'l"
             className="flex items-center gap-1 text-xs text-muted-foreground"
           >
             <Link
@@ -180,7 +180,7 @@ export function SourcesExplorer({
           {current && (
             <>
               {" "}
-              <span className="text-muted-foreground/60">
+              <span className="text-muted-foreground">
                 · {current.name} ichida
               </span>
             </>

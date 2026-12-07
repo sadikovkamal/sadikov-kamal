@@ -21,7 +21,7 @@ import {
   problemAgeCategories,
 } from "@/db/schema";
 import { getOwnerScope } from "@/lib/auth/scope";
-import { cn, formatCount } from "@/lib/utils";
+import { cn, formatCount, formatDate, tashkentDayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "./_components/page-header";
 
@@ -131,13 +131,13 @@ export default async function AdminDashboard() {
       .groupBy(problemAgeCategories.ageCategoryId),
     db
       .select({
-        day: sql<string>`to_char(date_trunc('day', ${problems.createdAt}), 'YYYY-MM-DD')`,
+        day: sql<string>`to_char((${problems.createdAt} AT TIME ZONE 'Asia/Tashkent'), 'YYYY-MM-DD')`,
         count: sql<number>`count(*)::int`,
       })
       .from(problems)
       .where(and(own, gte(problems.createdAt, thirtyDaysAgo)))
-      .groupBy(sql`date_trunc('day', ${problems.createdAt})`)
-      .orderBy(sql`date_trunc('day', ${problems.createdAt})`),
+      .groupBy(sql`to_char((${problems.createdAt} AT TIME ZONE 'Asia/Tashkent'), 'YYYY-MM-DD')`)
+      .orderBy(sql`to_char((${problems.createdAt} AT TIME ZONE 'Asia/Tashkent'), 'YYYY-MM-DD')`),
     db
       .select({
         id: problems.id,
@@ -522,13 +522,11 @@ function densifyDays(
 ): Array<{ day: string; count: number }> {
   const byDay = new Map(rows.map((r) => [r.day, r.count]));
   const out: Array<{ day: string; count: number }> = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Calendar days in Tashkent, matching the SQL buckets above.
+  const now = Date.now();
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const iso = d.toISOString().slice(0, 10);
-    out.push({ day: iso, count: byDay.get(iso) ?? 0 });
+    const key = tashkentDayKey(new Date(now - i * 86_400_000));
+    out.push({ day: key, count: byDay.get(key) ?? 0 });
   }
   return out;
 }
@@ -544,8 +542,5 @@ function formatRelative(date: Date): string {
   if (diffD === 1) return "kecha";
   if (diffD < 7) return `${diffD} kun oldin`;
   if (diffD < 30) return `${Math.round(diffD / 7)} hafta oldin`;
-  return date.toLocaleDateString("uz-UZ", {
-    day: "numeric",
-    month: "short",
-  });
+  return formatDate(date);
 }

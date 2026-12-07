@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Copy, Link2, Pencil, Plus } from "lucide-react";
 import {
   Dialog,
@@ -12,29 +12,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAction } from "@/components/use-action";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   addStudentAction,
   createInviteAction,
   removeStudentAction,
   renameStudentAction,
   revokeInviteAction,
-  type ActionResult,
 } from "./_actions";
-
-/** Run an action; keep the dialog open with the error, else call onDone. */
-function useAction() {
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-  function run(fn: () => Promise<ActionResult>, onDone?: () => void) {
-    setError(null);
-    startTransition(async () => {
-      const res = await fn();
-      if ("error" in res) setError(res.error);
-      else onDone?.();
-    });
-  }
-  return { error, isPending, run };
-}
 
 export function AddStudentButton() {
   const [open, setOpen] = useState(false);
@@ -52,9 +38,14 @@ export function AddStudentButton() {
 export function StudentRowActions({ student }: { student: { id: string; fullName: string } }) {
   const [editing, setEditing] = useState(false);
   const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   return (
     <div className="flex items-center justify-end gap-1">
-      {error && <span className="text-xs text-destructive mr-2">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-destructive mr-2">
+          {error}
+        </span>
+      )}
       <Button
         variant="ghost"
         size="sm"
@@ -68,15 +59,19 @@ export function StudentRowActions({ student }: { student: { id: string; fullName
         variant="ghost"
         size="sm"
         disabled={isPending}
-        onClick={() => {
-          if (!confirm(`${student.fullName} guruhdan chiqarilsinmi? Topshiriqlar tarixi saqlanadi.`)) {
-            return;
-          }
-          run(() => removeStudentAction(student.id));
+        onClick={async () => {
+          const ok = await confirm({
+            title: `${student.fullName} guruhdan chiqarilsinmi?`,
+            description: "Topshiriqlar tarixi saqlanadi.",
+            confirmLabel: "Chiqarish",
+          });
+          if (!ok) return;
+          run(() => removeStudentAction(student.id), null, "Guruhdan chiqarildi");
         }}
       >
-        Chiqarish
+        {isPending ? "Chiqarilmoqda…" : "Chiqarish"}
       </Button>
+      {confirmDialog}
       {editing && <StudentDialog student={student} onClose={() => setEditing(false)} />}
     </div>
   );
@@ -109,7 +104,8 @@ function StudentDialog({
                 student
                   ? renameStudentAction(student.id, fullName)
                   : addStudentAction({ fullName, telegramId }),
-              onClose
+              onClose,
+              student ? "Saqlandi" : "O'quvchi qo'shildi"
             );
           }}
         >
@@ -136,7 +132,7 @@ function StudentDialog({
               </p>
             </div>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
@@ -179,7 +175,11 @@ export function CreateInviteButton({ courseId }: { courseId?: string }) {
               className="grid grid-cols-2 gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                run(() => createInviteAction({ days, maxUses, courseId }), () => setOpen(false));
+                run(
+                  () => createInviteAction({ days, maxUses, courseId }),
+                  () => setOpen(false),
+                  "Havola yaratildi"
+                );
               }}
             >
               <div className="space-y-1">
@@ -204,7 +204,7 @@ export function CreateInviteButton({ courseId }: { courseId?: string }) {
                   onChange={(e) => setMaxUses(e.target.value)}
                 />
               </div>
-              {error && <p className="col-span-2 text-sm text-destructive">{error}</p>}
+              {error && <p role="alert" className="col-span-2 text-sm text-destructive">{error}</p>}
             </form>
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
@@ -224,6 +224,7 @@ export function CreateInviteButton({ courseId }: { courseId?: string }) {
 export function InviteRowActions({ id, url }: { id: string; url: string }) {
   const [copied, setCopied] = useState(false);
   const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   return (
     <div className="flex flex-1 items-center gap-2 min-w-64">
       <Input readOnly value={url} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
@@ -248,15 +249,24 @@ export function InviteRowActions({ id, url }: { id: string; url: string }) {
         variant="ghost"
         size="sm"
         disabled={isPending}
-        onClick={() => {
-          if (confirm("Havola bekor qilinsinmi? U endi ishlamaydi.")) {
-            run(() => revokeInviteAction(id));
-          }
+        onClick={async () => {
+          const ok = await confirm({
+            title: "Havola bekor qilinsinmi?",
+            description: "U endi ishlamaydi.",
+            confirmLabel: "Ha, bekor qilish",
+            cancelLabel: "Yopish",
+          });
+          if (ok) run(() => revokeInviteAction(id), null, "Havola bekor qilindi");
         }}
       >
-        Bekor qilish
+        {isPending ? "Bekor qilinmoqda…" : "Bekor qilish"}
       </Button>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {confirmDialog}
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

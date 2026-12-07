@@ -9,7 +9,7 @@ import type {
  * shipping a giant payload if someone hand-edits the URL.
  */
 export const PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
-export type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
+type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 const DEFAULT_PAGE_SIZE: PageSize = 25;
 
 function csv(value: string | null | undefined): string[] {

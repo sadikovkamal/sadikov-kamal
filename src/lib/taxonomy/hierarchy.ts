@@ -101,11 +101,17 @@ export function rollupCounts<T extends NodeRef & { problemCount: number }>(
     }
   }
   const rollup = new Map<string, number>();
+  // `visiting` guards against a parent cycle in the data: mutations
+  // reject them, but a cycle that slipped in must not recurse forever.
+  const visiting = new Set<string>();
   function compute(id: string): number {
     const cached = rollup.get(id);
     if (cached !== undefined) return cached;
+    if (visiting.has(id)) return 0;
+    visiting.add(id);
     let total = own.get(id) ?? 0;
     for (const child of childrenOf.get(id) ?? []) total += compute(child);
+    visiting.delete(id);
     rollup.set(id, total);
     return total;
   }

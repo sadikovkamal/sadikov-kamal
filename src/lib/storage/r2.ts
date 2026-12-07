@@ -235,14 +235,25 @@ export function getR2PublicUrlOrEmpty(): string {
 /**
  * Download an object's bytes via the S3 API (works for private buckets,
  * skips the public CDN hop). Throws if the object is missing.
+ *
+ * `maxBytes` bounds the download itself with a Range request: at most
+ * `maxBytes + 1` bytes are transferred, so the caller can tell "too big"
+ * (result longer than `maxBytes`) without buffering an oversized object.
  */
 export async function getObjectBytes(
-  storageKey: string
+  storageKey: string,
+  opts?: { maxBytes?: number }
 ): Promise<Uint8Array> {
   if (!storageKey) {
     throw new Error("getObjectBytes: storageKey must be a non-empty string");
   }
-  const res = await r2Fetch(storageKey, { method: "GET" });
+  const res = await r2Fetch(storageKey, {
+    method: "GET",
+    headers:
+      opts?.maxBytes !== undefined
+        ? { Range: `bytes=0-${opts.maxBytes}` }
+        : undefined,
+  });
   if (res.status === 404) {
     throw new Error(`getObjectBytes: ${storageKey} not found`);
   }

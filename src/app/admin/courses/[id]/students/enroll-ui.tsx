@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { enrollStudentsAction, unenrollStudentAction } from "../../_actions";
 import { ErrorText, useAction } from "../../course-ui";
+import { useConfirm } from "@/components/confirm-dialog";
 
 export function EnrollForm({
   courseId,
@@ -21,7 +22,11 @@ export function EnrollForm({
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => enrollStudentsAction({ courseId, studentIds: picked }), () => setPicked([]));
+        run(
+          () => enrollStudentsAction({ courseId, studentIds: picked }),
+          () => setPicked([]),
+          "O'quvchilar biriktirildi"
+        );
       }}
     >
       <ul className="max-h-72 overflow-y-auto divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
@@ -67,21 +72,36 @@ export function UnenrollButton({
   name: string;
 }) {
   const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   return (
     <>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
       <Button
         variant="ghost"
         size="sm"
         disabled={isPending}
-        onClick={() => {
-          if (confirm(`${name} kursdan chiqarilsinmi? Topshiriqlar tarixi saqlanadi.`)) {
-            run(() => unenrollStudentAction({ courseId, studentId }));
+        onClick={async () => {
+          const ok = await confirm({
+            title: `${name} kursdan chiqarilsinmi?`,
+            description: "Topshiriqlar tarixi saqlanadi.",
+            confirmLabel: "Chiqarish",
+          });
+          if (ok) {
+            run(
+              () => unenrollStudentAction({ courseId, studentId }),
+              null,
+              "Kursdan chiqarildi"
+            );
           }
         }}
       >
-        Chiqarish
+        {isPending ? "Chiqarilmoqda…" : "Chiqarish"}
       </Button>
+      {confirmDialog}
     </>
   );
 }

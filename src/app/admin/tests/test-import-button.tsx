@@ -108,6 +108,8 @@ export function TestImportButton() {
               <input
                 ref={inputRef}
                 type="file"
+        aria-label="XLSX fayl"
+        tabIndex={-1}
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 disabled={pending}
@@ -158,7 +160,7 @@ export function TestImportButton() {
                   </div>
                 </div>
               )}
-              {error && <p className="text-xs text-destructive">{error}</p>}
+              {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
             </div>
           )}
 

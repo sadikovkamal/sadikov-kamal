@@ -56,7 +56,7 @@ export default async function EditProblemPage({
     <div className="space-y-6 max-w-5xl">
       {/* Breadcrumb */}
       <nav
-        aria-label="Breadcrumb"
+        aria-label="Yo'l"
         className="flex items-center gap-1 text-[11px] text-muted-foreground"
       >
         <Link

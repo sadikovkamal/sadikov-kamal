@@ -35,7 +35,7 @@ export interface ActiveMathfieldStorage {
   field: MathfieldElement | null;
 }
 
-export const ActiveMathfield = Extension.create<
+const ActiveMathfield = Extension.create<
   Record<string, never>,
   ActiveMathfieldStorage
 >({

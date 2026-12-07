@@ -35,7 +35,11 @@ import {
  * stored entry is missing or malformed the Set stays empty.
  */
 
-const STORAGE_KEY = "provia:admin:problems:selection";
+/** Per-owner key, so another account on the same browser (or an admin
+ *  viewing a teacher) never inherits someone else's ticks. */
+const STORAGE_PREFIX = "sk:admin:problems:selection";
+/** Pre-rename, unscoped key — removed on mount. */
+const LEGACY_STORAGE_KEY = "provia:admin:problems:selection";
 
 /**
  * UUIDs are 36 chars: 8-4-4-4-12 hex. We accept anything that loosely
@@ -58,10 +62,14 @@ interface SelectionContextValue {
 const SelectionContext = createContext<SelectionContextValue | null>(null);
 
 export function SelectionProvider({
+  ownerId,
   children,
 }: {
+  /** Whose problems are listed (the scope's owner id). */
+  ownerId: string;
   children: React.ReactNode;
 }) {
+  const STORAGE_KEY = `${STORAGE_PREFIX}:${ownerId}`;
   // Initial render is SSR-safe: never touch localStorage during render.
   // Hydration happens in the mount-only effect below.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -77,6 +85,7 @@ export function SelectionProvider({
   // persistence effect below.
   useEffect(() => {
     try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed: unknown = JSON.parse(raw);
@@ -91,7 +100,7 @@ export function SelectionProvider({
       // Bad JSON, blocked storage access, etc. Leave the Set empty —
       // the next mutation will overwrite the corrupt entry.
     }
-  }, []);
+  }, [STORAGE_KEY]);
 
   // Persist on every change. Wrap `setItem` so a quota-exceeded error
   // never bubbles to React — the in-memory state is still authoritative,
@@ -108,7 +117,7 @@ export function SelectionProvider({
         e,
       );
     }
-  }, [selected]);
+  }, [selected, STORAGE_KEY]);
 
   const isSelected = useCallback(
     (id: string) => selected.has(id),

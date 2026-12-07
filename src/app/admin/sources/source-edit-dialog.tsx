@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { toast } from "@/components/toast";
+import { actionErrorMessage } from "@/components/action-error";
 import {
   Select,
   SelectContent,
@@ -74,6 +77,7 @@ export function SourceEditDialog({
   const [description, setDescription] = useState(source?.description ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const flat = useMemo(
     () => flattenSourceTree(buildSourceTree(allSources)),
@@ -108,6 +112,7 @@ export function SourceEditDialog({
   const selectedParent = parentOptions.find((n) => n.source.id === parentId);
 
   function onSave() {
+    if (isPending || name.trim().length === 0) return;
     setError(null);
     const payload = {
       name: name.trim(),
@@ -116,12 +121,19 @@ export function SourceEditDialog({
       description: description.trim() || null,
     };
     startTransition(async () => {
-      const res =
-        mode === "create"
-          ? await createSourceAction(payload)
-          : await updateSourceAction(source!.id, payload);
-      if ("error" in res) setError(res.error);
-      else onClose();
+      try {
+        const res =
+          mode === "create"
+            ? await createSourceAction(payload)
+            : await updateSourceAction(source!.id, payload);
+        if ("error" in res) setError(res.error);
+        else {
+          toast("Manba saqlandi");
+          onClose();
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
+      }
     });
   }
 
@@ -129,9 +141,16 @@ export function SourceEditDialog({
     if (!source) return;
     setError(null);
     startTransition(async () => {
-      const res = await deleteSourceAction(source.id);
-      if ("error" in res) setError(res.error);
-      else onClose();
+      try {
+        const res = await deleteSourceAction(source.id);
+        if ("error" in res) setError(res.error);
+        else {
+          toast("Manba o'chirildi");
+          onClose();
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
+      }
     });
   }
 
@@ -148,6 +167,13 @@ export function SourceEditDialog({
             )}
           </DialogTitle>
         </DialogHeader>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
         <div className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="source-name">Nomi</Label>
@@ -160,7 +186,7 @@ export function SourceEditDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="source-parent">Parent</Label>
+            <Label htmlFor="source-parent">Ota-element</Label>
             <Select
               value={parentId}
               onValueChange={(v) => setParentId(v ?? NO_PARENT)}
@@ -202,7 +228,7 @@ export function SourceEditDialog({
           {/* Logo — optional. Uploaded immediately on file pick; the
               form just stores the resulting storage_key. */}
           <div className="space-y-1">
-            <Label>Logo (ixtiyoriy)</Label>
+            <Label htmlFor="source-logo-file">Logo (ixtiyoriy)</Label>
             <LogoPicker
               name={name || source?.name || "?"}
               currentKey={logoStorageKey}
@@ -229,29 +255,52 @@ export function SourceEditDialog({
             />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && !confirmOpen && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
         <DialogFooter>
           {mode === "edit" && (
             <Button
+              type="button"
               variant="destructive"
-              onClick={onDelete}
+              onClick={() => {
+                setError(null);
+                setConfirmOpen(true);
+              }}
               disabled={isPending}
               className="mr-auto"
             >
               O&apos;chirish
             </Button>
           )}
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isPending}
+          >
             Bekor qilish
           </Button>
           <Button
-            onClick={onSave}
+            type="submit"
             disabled={isPending || name.trim().length === 0}
           >
-            {isPending ? "Saqlanmoqda…" : "Saqlash"}
+            {isPending && !confirmOpen ? "Saqlanmoqda…" : "Saqlash"}
           </Button>
         </DialogFooter>
+        </form>
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title="Manba o'chirilsinmi?"
+          description={`"${source?.name ?? ""}" butunlay o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi.`}
+          pending={isPending}
+          error={error}
+          onConfirm={onDelete}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -290,7 +339,7 @@ function LogoPicker({
         setError(res.error ?? "Yuklab bo'lmadi");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Yuklab bo'lmadi");
+      setError(actionErrorMessage(e, "Yuklab bo'lmadi"));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -304,7 +353,7 @@ function LogoPicker({
         <div className="relative size-12 rounded-lg overflow-hidden ring-1 ring-foreground/10 bg-card shrink-0">
           <Image
             src={currentUrl}
-            alt="Logo preview"
+            alt="Logo ko'rinishi"
             fill
             sizes="48px"
             className="object-cover"
@@ -316,7 +365,9 @@ function LogoPicker({
 
       <input
         ref={inputRef}
+        id="source-logo-file"
         type="file"
+        tabIndex={-1}
         accept={IMAGE_ACCEPT}
         className="sr-only"
         onChange={(e) => {
@@ -358,7 +409,11 @@ function LogoPicker({
         </Button>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

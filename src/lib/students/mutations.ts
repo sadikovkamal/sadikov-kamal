@@ -155,10 +155,19 @@ export async function markBotStarted(telegramId: number): Promise<void> {
     .where(eq(students.telegramId, telegramId));
 }
 
+/** The user blocked the bot (webhook my_chat_member → "kicked"). */
+export async function markBotBlocked(telegramId: number): Promise<void> {
+  const now = new Date();
+  await db
+    .update(students)
+    .set({ botBlockedAt: now, updatedAt: now })
+    .where(eq(students.telegramId, telegramId));
+}
+
 // ---- invites ---------------------------------------------------------------
 
 /** start_param allows [A-Za-z0-9_-]{1,64}; 16 random bytes → 22 chars. */
-export const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /** Group invite, or a course invite when `courseId` (the owner's) is given. */
 export async function createInvite(
@@ -195,7 +204,16 @@ export async function revokeInvite(ownerId: string, inviteId: string): Promise<v
 }
 
 export type RedeemResult =
-  | { ok: true; teacherId: string; teacherName: string; studentId: string; joined: boolean }
+  | {
+      ok: true;
+      teacherId: string;
+      teacherName: string;
+      studentId: string;
+      /** Something changed (new group member and/or new course enrollment). */
+      joined: boolean;
+      /** The student wasn't in the teacher's group before this call. */
+      newMember: boolean;
+    }
   | { ok: false; reason: "invalid" | "expired" | "revoked" | "used_up" };
 
 class InviteUnavailable extends Error {}
@@ -221,8 +239,8 @@ export async function redeemInvite(
     .limit(1);
   if (!row) return { ok: false, reason: "invalid" };
   const { invite, teacherName } = row;
-  const joinedAs = (studentId: string, joined: boolean) =>
-    ({ ok: true, teacherId: invite.teacherId, teacherName, studentId, joined }) as const;
+  const joinedAs = (studentId: string, joined: boolean, newMember = joined) =>
+    ({ ok: true, teacherId: invite.teacherId, teacherName, studentId, joined, newMember }) as const;
 
   const [existing] = await db
     .select({ studentId: students.id })
@@ -254,10 +272,46 @@ export async function redeemInvite(
           )
       ).length > 0);
   if (existing && done) return joinedAs(existing.studentId, false);
+  type Outcome = { studentId: string; joined: boolean; newMember: boolean };
 
   const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 100);
   try {
-    const studentId = await db.transaction(async (tx) => {
+    const out = await db.transaction(async (tx): Promise<Outcome> => {
+      // Parallel opens of the same link by one account (double tap, reload)
+      // queue here; the second one then sees the first one's rows and
+      // uses nothing.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`invite:${invite.teacherId}:${user.id}`}, 0))`
+      );
+      const [member] = await tx
+        .select({ studentId: students.id })
+        .from(students)
+        .innerJoin(teacherStudents, eq(teacherStudents.studentId, students.id))
+        .where(
+          and(
+            eq(students.telegramId, user.id),
+            eq(teacherStudents.teacherId, invite.teacherId),
+            isNull(teacherStudents.removedAt)
+          )
+        )
+        .limit(1);
+      if (member) {
+        const enrolled =
+          !invite.courseId ||
+          (
+            await tx
+              .select({ id: courseEnrollments.studentId })
+              .from(courseEnrollments)
+              .where(
+                and(
+                  eq(courseEnrollments.courseId, invite.courseId),
+                  eq(courseEnrollments.studentId, member.studentId),
+                  isNull(courseEnrollments.removedAt)
+                )
+              )
+          ).length > 0;
+        if (enrolled) return { studentId: member.studentId, joined: false, newMember: false };
+      }
       const [claimed] = await tx
         .update(invites)
         .set({ useCount: sql`${invites.useCount} + 1` })
@@ -281,9 +335,9 @@ export async function redeemInvite(
           set: { removedAt: null, updatedAt: new Date() },
         });
       if (invite.courseId) await upsertEnrollment(tx, invite.courseId, id);
-      return id;
+      return { studentId: id, joined: true, newMember: !member };
     });
-    return joinedAs(studentId, true);
+    return joinedAs(out.studentId, out.joined, out.newMember);
   } catch (e) {
     if (!(e instanceof InviteUnavailable)) throw e;
     // Re-read: tell the student why (state may have changed meanwhile).

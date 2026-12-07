@@ -4,7 +4,7 @@ import { use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDue } from "@/lib/courses/due";
-import { LoadScreen, useTgJson } from "../tg-load";
+import { LoadScreen, StaleBanner, useTgJson } from "../tg-load";
 import { useBack } from "../use-back";
 
 interface Queue {
@@ -25,6 +25,9 @@ interface Queue {
   students: { id: string; fullName: string }[];
 }
 
+/** The API returns at most this many rows. */
+const LIMIT = 100;
+
 const STATUS = { submitted: "Baholanmagan", graded: "Baholangan", returned: "Qaytarilgan" } as const;
 
 /** Teacher's grading queue in the Mini App; filters live in the URL. */
@@ -33,15 +36,17 @@ export default function TeacherQueuePage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  useBack();
+  useBack("/tg");
   const router = useRouter();
   const sp = use(searchParams);
   const query = new URLSearchParams(
     Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "")
   ).toString();
-  const { state, reload } = useTgJson<Queue>(`/api/tg/teacher/submissions?${query}`);
+  // keepPrevious: changing a filter dims the old list instead of blanking the screen.
+  const { state, reload } = useTgJson<Queue>(`/api/tg/teacher/submissions?${query}`, { keepPrevious: true });
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
   const q = state.data;
+  const all = sp.status === "all";
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(query);
@@ -50,11 +55,20 @@ export default function TeacherQueuePage({
     if (key === "course") next.delete("step");
     router.replace(`/tg/t?${next}`);
   };
-  const select = "w-full rounded-lg border bg-card px-2 py-2 text-sm";
+  // text-base: iOS zooms the page when a focused control is under 16 px.
+  const select = "min-h-11 w-full rounded-lg border border-input bg-card px-2 py-2 text-base";
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <h1 className="text-lg font-semibold">Topshiriqlar</h1>
+    <main className="mx-auto w-full max-w-md flex-1 space-y-4 p-4">
+      <h1 className="text-lg font-semibold">
+        Topshiriqlar
+        {q.queue.length > 0 && (
+          <span className="ml-2 text-sm font-normal text-muted-foreground">
+            {q.queue.length >= LIMIT ? `${LIMIT}+` : q.queue.length} ta
+          </span>
+        )}
+      </h1>
+      <StaleBanner state={state} reload={reload} />
       <div className="grid grid-cols-2 gap-2">
         <select aria-label="Kurs" className={select} value={sp.course ?? ""} onChange={(e) => setFilter("course", e.target.value)}>
           <option value="">Barcha kurslar</option>
@@ -73,13 +87,16 @@ export default function TeacherQueuePage({
           <option value="all">Hammasi</option>
         </select>
       </div>
+      <div aria-busy={state.refreshing} className={state.refreshing ? "opacity-60 transition-opacity" : "transition-opacity"}>
       {q.queue.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground">Baholanmagan yechim yo&apos;q.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {all ? "Bu filtr bo'yicha yechim yo'q." : "Baholanmagan yechim yo'q."}
+        </p>
       ) : (
-        <ul className="divide-y rounded-xl bg-card">
+        <ul className="divide-y divide-border rounded-xl bg-card">
           {q.queue.map((r) => (
             <li key={r.id}>
-              <Link href={`/tg/t/${r.id}${query ? `?${query}` : ""}`} className="block px-3 py-2">
+              <Link href={`/tg/t/${r.id}${query ? `?${query}` : ""}`} className="block px-3 py-3">
                 <span className="flex justify-between gap-2">
                   <span className="font-medium">{r.studentName}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
@@ -96,6 +113,12 @@ export default function TeacherQueuePage({
           ))}
         </ul>
       )}
+      {q.queue.length >= LIMIT && (
+        <p className="pt-2 text-center text-xs text-muted-foreground">
+          Faqat dastlabki {LIMIT} tasi ko&apos;rsatilgan. Qolganini ko&apos;rish uchun filtrdan foydalaning.
+        </p>
+      )}
+      </div>
     </main>
   );
 }

@@ -163,15 +163,8 @@ function renderRows({
       <tr
         key={node.topic.id}
         className={
-          "group cursor-pointer transition-colors " +
-          "hover:bg-muted/30 focus-visible:bg-muted/40 " +
-          "focus:outline-none focus-visible:ring-2 " +
-          "focus-visible:ring-[var(--accent-brand)]"
+          "group cursor-pointer transition-colors hover:bg-muted/30"
         }
-        role="button"
-        tabIndex={0}
-        aria-label={`${node.topic.name} — masalalarini ochish`}
-        aria-expanded={hasChildren ? !isCollapsed : undefined}
         onClick={(e) => {
           // Don't hijack chevron clicks — clicking the chevron only
           // toggles the subtree, doesn't navigate.
@@ -179,12 +172,6 @@ function renderRows({
             return;
           }
           activate();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            activate();
-          }
         }}
       >
         <td className="px-3 py-2 whitespace-nowrap">
@@ -203,6 +190,7 @@ function renderRows({
               <button
                 type="button"
                 data-chevron
+                aria-expanded={!isCollapsed}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggle(node.topic.id);
@@ -225,17 +213,26 @@ function renderRows({
               </span>
             )}
             {/* Inline chip — same shape as /admin/topics. */}
-            <span
+            {/* The name is the real control (keyboard + screen reader);
+                the row's onClick only widens the mouse target. */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                activate();
+              }}
               className={
-                "inline-flex items-center min-w-0 max-w-full " +
+                "inline-flex items-center min-w-0 max-w-full text-left " +
                 "rounded-md bg-muted/50 ring-1 ring-foreground/5 " +
-                "px-2 py-1 text-sm font-medium " +
+                "px-2 py-1 text-sm font-medium cursor-pointer " +
                 "group-hover:bg-muted group-hover:ring-foreground/10 " +
+                "focus:outline-none focus-visible:ring-2 " +
+                "focus-visible:ring-[var(--accent-brand)] " +
                 "transition-colors"
               }
             >
               <span className="truncate">{node.topic.name}</span>
-            </span>
+            </button>
           </div>
         </td>
         <td className="px-3 py-2 text-right tabular-nums text-xs text-muted-foreground">

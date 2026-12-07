@@ -9,7 +9,15 @@ import {
   YAxis,
 } from "recharts";
 
-const ACCENT = "oklch(0.52 0.18 264)";
+// Design tokens (globals.css) — SVG presentation attributes accept var().
+const ACCENT = "var(--accent-brand)";
+const AXIS = "var(--muted-foreground)";
+const BORDER = "var(--border)";
+
+const MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+];
 
 export interface ActivitySeries {
   day: string; // YYYY-MM-DD
@@ -44,7 +52,7 @@ export function ActivityChart({ series }: { series: ActivitySeries[] }) {
         </defs>
         <XAxis
           dataKey="day"
-          tick={{ fontSize: 10, fill: "oklch(0.556 0 0)" }}
+          tick={{ fontSize: 10, fill: AXIS }}
           axisLine={false}
           tickLine={false}
           interval={tickEvery - 1}
@@ -55,28 +63,28 @@ export function ActivityChart({ series }: { series: ActivitySeries[] }) {
         />
         <YAxis
           allowDecimals={false}
-          tick={{ fontSize: 10, fill: "oklch(0.556 0 0)" }}
+          tick={{ fontSize: 10, fill: AXIS }}
           axisLine={false}
           tickLine={false}
           width={24}
         />
         <Tooltip
-          cursor={{ stroke: "oklch(0.85 0 0)", strokeDasharray: "3 3" }}
+          cursor={{ stroke: BORDER, strokeDasharray: "3 3" }}
           contentStyle={{
             fontSize: "11px",
             borderRadius: "8px",
-            border: "1px solid oklch(0.92 0 0)",
+            border: `1px solid ${BORDER}`,
+            background: "var(--popover)",
+            color: "var(--popover-foreground)",
             padding: "4px 8px",
           }}
           labelFormatter={(label) => {
+            // `label` is a Tashkent calendar day (YYYY-MM-DD) — format it
+            // by hand so it isn't shifted by the viewer's timezone.
             const d = typeof label === "string" ? label : String(label ?? "");
-            const date = new Date(d);
-            return Number.isNaN(date.getTime())
-              ? d
-              : date.toLocaleDateString("uz-UZ", {
-                  day: "numeric",
-                  month: "long",
-                });
+            const [, m, day] = d.split("-");
+            const month = MONTHS[Number(m) - 1];
+            return month ? `${Number(day)}-${month}` : d;
           }}
           formatter={(value) => [`${Number(value)} ta`, "Qo'shildi"]}
         />

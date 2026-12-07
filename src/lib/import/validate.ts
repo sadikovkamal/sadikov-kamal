@@ -8,7 +8,7 @@ import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 import { validateBodyMath } from "./validate-math";
 import type { ParsedBundle, ParsedProblem } from "./parse";
 
-export interface ProblemValidation {
+interface ProblemValidation {
   index: number;
   sourcePath: string;
   status: "ok" | "error";

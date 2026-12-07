@@ -9,7 +9,7 @@ Three layers, smallest scope first:
 
 1. **Neon PITR** — point-in-time recovery within the last 7 days (Launch
    plan and up). Use the Neon console. Free tier does not include PITR.
-2. **R2 daily dumps** — `r2://<R2_BUCKET_NAME>/backups/backup-YYYY-MM-DD.sql.gz`,
+2. **R2 daily dumps** — `r2://<R2_BACKUP_BUCKET_NAME>/backups/backup-YYYY-MM-DD.sql.gz`,
    produced every day 02:00 UTC by the GitHub Actions workflow
    `.github/workflows/db-backup.yml` (gzipped `pg_dump`). The newest 30
    snapshots are kept; older files are pruned by the same workflow.
@@ -30,26 +30,28 @@ Three layers, smallest scope first:
 
 ## Backup security
 
-The workflow uploads to `backups/` in whatever bucket its `R2_BUCKET_NAME`
-secret names. If that is the image bucket with the public r2.dev URL
-enabled, every dump (the whole DB, including password hashes) may be
-downloadable at `<R2_PUBLIC_URL>/backups/backup-YYYY-MM-DD.sql.gz`. Check:
+The workflow writes only to the private bucket named by the
+`R2_BACKUP_BUCKET_NAME` secret, using `R2_BACKUP_ACCESS_KEY_ID` /
+`R2_BACKUP_SECRET_ACCESS_KEY`. It fails when any of the three is missing
+or when the backup bucket is the uploads bucket, so **no backup is taken
+until the secrets are set**.
+
+Older versions fell back to the image bucket, which has a public URL. If
+that ever happened, every dump (the whole DB, including password hashes)
+was downloadable at `<R2_PUBLIC_URL>/backups/backup-YYYY-MM-DD.sql.gz`.
+Check, and clean up:
 
 ```bash
 curl -I <R2_PUBLIC_URL>/backups/backup-<date>.sql.gz   # must NOT be 200
 ```
 
-Fix (pick one):
-
-- **Recommended:** create a separate private bucket (e.g.
-  `sadikov-kamal-backups`, no public URL) with its own Object Read & Write
-  token, and add GitHub secrets `R2_BACKUP_BUCKET_NAME`,
-  `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`. The workflow
-  switches to them automatically (until then it warns on every run). Then
-  copy the old `backups/` objects over and delete them from the image bucket.
-- Or disable r2.dev public access on the image bucket, serve images via a
-  custom domain, and add a WAF rule blocking `/backups/*` and `/imports/*`
-  on that domain.
+1. Create the private bucket (e.g. `sadikov-kamal-backups`, no public URL)
+   and its own Object Read & Write token; add the three GitHub secrets.
+2. Copy the old `backups/` objects over, then delete them from the image
+   bucket.
+3. If the `curl` above ever returned 200, treat the dumps as leaked: send
+   every teacher a new password link, and rotate `SESSION_SECRET` (this
+   signs everyone out).
 
 ## Pulling backups from R2 to your machine
 
@@ -70,7 +72,7 @@ rclone config
 Then any time:
 
 ```bash
-rclone sync cloudflare-r2:<R2_BUCKET_NAME>/backups D:\Backups\sadikov-kamal\
+rclone sync cloudflare-r2:<R2_BACKUP_BUCKET_NAME>/backups D:\Backups\sadikov-kamal\
 ```
 
 `sync` only downloads new files and skips ones you already have.

@@ -47,10 +47,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new StudentStepError(404, "Topilmadi");
 const md = (s: string) => resolveImageRefs(s, getR2PublicUrlOrEmpty());
 
-/** The course if `studentId` may study it now, else null. */
-async function activeCourse(studentId: string, courseId: string) {
-  if (!UUID.test(courseId)) return null;
-  const [c] = await db
+const COURSE_OF_STEP = (stepId: string) => sql`(
+  SELECT ch.course_id FROM course_steps s
+  JOIN course_points p ON p.id = s.point_id
+  JOIN course_stages st ON st.id = p.stage_id
+  JOIN course_chapters ch ON ch.id = st.chapter_id
+  WHERE s.id = ${stepId})`;
+
+/**
+ * The courses `studentId` may study now: active enrollment, published,
+ * teacher not blocked. Narrowed to one course, or to the course of a step.
+ */
+function activeCourses(studentId: string, only?: { courseId: string } | { stepId: string }) {
+  return db
     .select({
       id: courses.id,
       title: courses.title,
@@ -70,12 +79,28 @@ async function activeCourse(studentId: string, courseId: string) {
       )
     )
     .innerJoin(users, eq(users.id, courses.ownerId))
-    .where(and(eq(courses.id, courseId), eq(courses.status, "published"), isNull(users.disabledAt)))
-    .limit(1);
+    .where(
+      and(
+        !only
+          ? undefined
+          : "courseId" in only
+            ? eq(courses.id, only.courseId)
+            : eq(courses.id, COURSE_OF_STEP(only.stepId)),
+        eq(courses.status, "published"),
+        isNull(users.disabledAt)
+      )
+    )
+    .orderBy(asc(courses.title), asc(courses.id));
+}
+
+/** The course if `studentId` may study it now, else null. */
+async function activeCourse(studentId: string, courseId: string) {
+  if (!UUID.test(courseId)) return null;
+  const [c] = await activeCourses(studentId, { courseId });
   return c ?? null;
 }
 
-export type ActiveCourse = NonNullable<Awaited<ReturnType<typeof activeCourse>>>;
+export type ActiveCourse = Awaited<ReturnType<typeof activeCourses>>[number];
 
 /**
  * Visible steps in course order with the student's completion. Sequential
@@ -97,6 +122,7 @@ async function orderedSteps(studentId: string, course: ActiveCourse) {
       chapterId: courseChapters.id,
       chapterTitle: courseChapters.title,
       completed: sql<boolean>`${stepProgress.completedAt} IS NOT NULL`,
+      opened: sql<boolean>`${stepProgress.stepId} IS NOT NULL`,
     })
     .from(courseSteps)
     .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
@@ -123,6 +149,40 @@ async function orderedSteps(studentId: string, course: ActiveCourse) {
     if (!r.completed) blocked = true;
     return { ...r, locked };
   });
+}
+
+/**
+ * The student's attempts across a course, attempt-ordered, reduced per
+ * step to what the course tree shows: latest status, latest graded score.
+ */
+async function stepResults(studentId: string, courseId: string) {
+  const rows = await db
+    .select({
+      stepId: submissions.stepId,
+      status: submissions.status,
+      score: submissions.score,
+      isCorrect: submissions.isCorrect,
+    })
+    .from(submissions)
+    .innerJoin(courseSteps, eq(courseSteps.id, submissions.stepId))
+    .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
+    .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
+    .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+    .where(and(eq(submissions.studentId, studentId), eq(courseChapters.courseId, courseId)))
+    .orderBy(asc(submissions.attemptNo));
+  const byStep = new Map<
+    string,
+    { status: (typeof rows)[number]["status"]; score: number | null; isCorrect: boolean | null }
+  >();
+  for (const r of rows) {
+    const prev = byStep.get(r.stepId);
+    byStep.set(r.stepId, {
+      status: r.status,
+      score: r.status === "graded" ? r.score : (prev?.score ?? null),
+      isCorrect: r.isCorrect,
+    });
+  }
+  return byStep;
 }
 
 export type OrderedStep = Awaited<ReturnType<typeof orderedSteps>>[number];
@@ -167,8 +227,26 @@ export async function listMyCourses(studentId: string) {
 export async function getCourseView(studentId: string, courseId: string) {
   const course = await activeCourse(studentId, courseId);
   if (!course) return null;
-  const steps = await orderedSteps(studentId, course);
-  type Point = { id: string; title: string; locked: boolean; steps: { id: string; kind: string; completed: boolean; locked: boolean }[] };
+  const [steps, results] = await Promise.all([
+    orderedSteps(studentId, course),
+    stepResults(studentId, course.id),
+  ]);
+  type StepRow = {
+    id: string;
+    kind: string;
+    completed: boolean;
+    locked: boolean;
+    /** Graded steps only (test/problem); null for text/video. */
+    maxPoints: number | null;
+    dueAt: Date | null;
+    /** Latest attempt: "submitted" | "graded" | "returned"; null = none yet. */
+    status: string | null;
+    /** Latest graded score. */
+    score: number | null;
+    /** Tests: verdict of the latest attempt. */
+    isCorrect: boolean | null;
+  };
+  type Point = { id: string; title: string; locked: boolean; steps: StepRow[] };
   type Stage = { id: string; title: string; points: Point[] };
   const chapters: { id: string; title: string; stages: Stage[] }[] = [];
   for (const s of steps) {
@@ -178,9 +256,22 @@ export async function getCourseView(studentId: string, courseId: string) {
     if (st?.id !== s.stageId) ch.stages.push((st = { id: s.stageId, title: s.stageTitle, points: [] }));
     let p = st.points.at(-1);
     if (p?.id !== s.pointId) st.points.push((p = { id: s.pointId, title: s.pointTitle, locked: s.locked, steps: [] }));
-    p.steps.push({ id: s.id, kind: s.kind, completed: s.completed, locked: s.locked });
+    const r = results.get(s.id);
+    p.steps.push({
+      id: s.id,
+      kind: s.kind,
+      completed: s.completed,
+      locked: s.locked,
+      maxPoints: s.maxPoints,
+      dueAt: s.dueAt,
+      status: r?.status ?? null,
+      score: r?.score ?? null,
+      isCorrect: r?.isCorrect ?? null,
+    });
   }
   const done = steps.filter((s) => s.completed).length;
+  // First step the student can open and hasn't finished ("Davom etish").
+  const resume = steps.find((s) => !s.completed && !s.locked);
   return {
     course: {
       id: course.id,
@@ -190,6 +281,7 @@ export async function getCourseView(studentId: string, courseId: string) {
       sequentialUnlock: course.sequentialUnlock,
     },
     progress: { total: steps.length, completed: done, percent: percent(done, steps.length) },
+    resumeStepId: resume?.id ?? null,
     chapters,
   };
 }
@@ -198,16 +290,9 @@ export async function getCourseView(studentId: string, courseId: string) {
  * The step with its course and position, after every access check.
  * 404 = not the student's (or hidden), 403 = locked in sequential mode.
  */
-export async function resolveStep(studentId: string, stepId: string) {
+async function resolveStep(studentId: string, stepId: string) {
   if (!UUID.test(stepId)) throw notFound();
-  const [row] = await db
-    .select({ courseId: courseChapters.courseId })
-    .from(courseSteps)
-    .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
-    .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
-    .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
-    .where(eq(courseSteps.id, stepId));
-  const course = row && (await activeCourse(studentId, row.courseId));
+  const [course] = await activeCourses(studentId, { stepId });
   if (!course) throw notFound();
   const steps = await orderedSteps(studentId, course);
   const index = steps.findIndex((s) => s.id === stepId);
@@ -221,6 +306,8 @@ export async function resolveStep(studentId: string, stepId: string) {
 /** Mark the step opened; text and video count as done on open (roadmap §2). */
 async function recordOpen(studentId: string, step: OrderedStep) {
   const completesOnOpen = step.kind === "text" || step.kind === "video";
+  // Nothing left to record: skip the write on every re-open.
+  if (step.completed || (step.opened && !completesOnOpen)) return;
   await db
     .insert(stepProgress)
     .values({ studentId, stepId: step.id, completedAt: completesOnOpen ? new Date() : null })
@@ -246,6 +333,7 @@ async function attemptsOf(tx: Reader, studentId: string, stepId: string) {
       score: submissions.score,
       comment: submissions.comment,
       createdAt: submissions.createdAt,
+      gradedAt: submissions.gradedAt,
     })
     .from(submissions)
     .where(and(eq(submissions.studentId, studentId), eq(submissions.stepId, stepId)))
@@ -258,17 +346,24 @@ type Attempt = Awaited<ReturnType<typeof attemptsOf>>[number];
  * May the student submit (again)? Closed after due_at, while a solution
  * waits for the teacher, once a test answer is correct, and after
  * max_attempts counted attempts — a 'returned' one gives its attempt back.
+ * A solution the teacher returned after the deadline may still be sent
+ * once more (the student was told to resubmit).
  */
-export function attemptState(
+function attemptState(
   maxAttempts: number | null,
   dueAt: Date | null,
-  subs: ReadonlyArray<Pick<Attempt, "status" | "isCorrect">>,
+  subs: ReadonlyArray<Pick<Attempt, "status" | "isCorrect"> & { gradedAt?: Date | null }>,
   now = new Date()
 ) {
   const used = subs.filter((s) => s.status !== "returned").length;
   const latest = subs.at(-1);
+  const returnedLate =
+    !!dueAt &&
+    latest?.status === "returned" &&
+    !!latest.gradedAt &&
+    latest.gradedAt.getTime() > dueAt.getTime();
   const reason =
-    dueAt && dueAt.getTime() <= now.getTime()
+    dueAt && dueAt.getTime() <= now.getTime() && !returnedLate
       ? "Topshirish muddati tugagan"
       : latest?.status === "submitted"
         ? "Yechimingiz tekshirilmoqda"
@@ -287,7 +382,7 @@ export function attemptState(
  * otherwise the next try would just copy the answer. Tests are graded on
  * submit, so for them both settings mean the same.
  */
-export function revealAllowed(
+function revealAllowed(
   visibility: ActiveCourse["solutionVisibility"],
   kind: "test" | "problem",
   subs: ReadonlyArray<Pick<Attempt, "status">>,
@@ -358,12 +453,13 @@ export async function openStep(studentId: string, stepId: string) {
       : { ...base, videoId: s?.videoUrl ? parseYouTubeId(s.videoUrl) : null };
   }
 
-  const subs = await attemptsOf(db, studentId, step.id);
-  const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
-  const reveal = revealAllowed(course.solutionVisibility, step.kind, subs, attempts.canSubmit);
-
   if (step.kind === "test") {
-    const q = await loadQuestion(step.testQuestionId!);
+    const [subs, q] = await Promise.all([
+      attemptsOf(db, studentId, step.id),
+      loadQuestion(step.testQuestionId!),
+    ]);
+    const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
+    const reveal = revealAllowed(course.solutionVisibility, "test", subs, attempts.canSubmit);
     return {
       ...base,
       bodyMd: md(q.bodyMd),
@@ -385,17 +481,20 @@ export async function openStep(studentId: string, stepId: string) {
     };
   }
 
-  const [[p], images, solutions] = await Promise.all([
+  // One pipelined batch; solutions are read ahead and dropped unless revealed.
+  const [subs, [p], images, solutions] = await Promise.all([
+    attemptsOf(db, studentId, step.id),
     db.select({ bodyMd: problems.bodyMd }).from(problems).where(eq(problems.id, step.problemId!)),
-    subs.length
-      ? db
-          .select({ id: submissionImages.id, submissionId: submissionImages.submissionId })
-          .from(submissionImages)
-          .where(inArray(submissionImages.submissionId, subs.map((s) => s.id)))
-          .orderBy(asc(submissionImages.position))
-      : [],
-    reveal ? solutionsOf([step.problemId!]) : [],
+    db
+      .select({ id: submissionImages.id, submissionId: submissionImages.submissionId })
+      .from(submissionImages)
+      .innerJoin(submissions, eq(submissions.id, submissionImages.submissionId))
+      .where(and(eq(submissions.studentId, studentId), eq(submissions.stepId, step.id)))
+      .orderBy(asc(submissionImages.position)),
+    course.solutionVisibility === "never" ? [] : solutionsOf([step.problemId!]),
   ]);
+  const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
+  const reveal = revealAllowed(course.solutionVisibility, "problem", subs, attempts.canSubmit);
   return {
     ...base,
     bodyMd: md(p?.bodyMd ?? ""),
@@ -552,59 +651,99 @@ export async function submitProblem(
  * problem's solutions when the course's visibility setting allows.
  */
 export async function listGrades(studentId: string) {
-  const out = [];
-  for (const { id } of await listMyCourses(studentId)) {
-    const course = await activeCourse(studentId, id);
-    if (!course) continue;
-    const steps = (await orderedSteps(studentId, course)).filter(
-      (s) => s.kind === "test" || s.kind === "problem"
-    );
-    if (steps.length === 0) continue;
-    const subs = await db
-      .select({
-        stepId: submissions.stepId,
-        status: submissions.status,
-        score: submissions.score,
-        comment: submissions.comment,
-      })
-      .from(submissions)
-      .where(
-        and(
-          eq(submissions.studentId, studentId),
-          inArray(submissions.stepId, steps.map((s) => s.id))
-        )
+  // Four queries whatever the number of courses.
+  const mine = await activeCourses(studentId);
+  if (mine.length === 0) return { courses: [] };
+  const steps = await db
+    .select({
+      id: courseSteps.id,
+      kind: courseSteps.kind,
+      maxPoints: courseSteps.maxPoints,
+      problemId: courseSteps.problemId,
+      pointTitle: coursePoints.title,
+      courseId: courseChapters.courseId,
+    })
+    .from(courseSteps)
+    .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
+    .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
+    .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+    .where(
+      and(
+        inArray(courseChapters.courseId, mine.map((c) => c.id)),
+        isNull(courseSteps.hiddenAt),
+        inArray(courseSteps.kind, ["test", "problem"])
       )
-      .orderBy(asc(submissions.attemptNo));
-    const rows = steps.map((s) => {
-      const mine = subs.filter((x) => x.stepId === s.id);
-      const reveal = s.kind === "problem" && revealAllowed(course.solutionVisibility, "problem", mine, false);
-      return {
-        stepId: s.id,
-        kind: s.kind,
-        pointTitle: s.pointTitle,
-        maxPoints: s.maxPoints,
-        status: mine.at(-1)?.status ?? null,
-        score: mine.findLast((x) => x.status === "graded")?.score ?? null,
-        comment: mine.at(-1)?.comment ?? null,
-        problemId: reveal ? s.problemId : null,
-      };
-    });
-    const ids = rows.flatMap((r) => (r.problemId ? [r.problemId] : []));
-    const solutions = ids.length ? await solutionsOf(ids) : [];
-    out.push({
-      id: course.id,
-      title: course.title,
-      score: rows.reduce((sum, r) => sum + (r.score ?? 0), 0),
-      maxScore: rows.reduce((sum, r) => sum + (r.maxPoints ?? 0), 0),
-      steps: rows.map(({ problemId, ...r }) => ({
-        ...r,
-        solutions: problemId
-          ? solutions.filter((x) => x.problemId === problemId).map((x) => md(x.bodyMd))
-          : null,
-      })),
-    });
+    )
+    .orderBy(
+      asc(courseChapters.position),
+      asc(courseChapters.id),
+      asc(courseStages.position),
+      asc(courseStages.id),
+      asc(coursePoints.position),
+      asc(coursePoints.id),
+      asc(courseSteps.position),
+      asc(courseSteps.id)
+    );
+  if (steps.length === 0) return { courses: [] };
+  const subs = await db
+    .select({
+      stepId: submissions.stepId,
+      status: submissions.status,
+      score: submissions.score,
+      comment: submissions.comment,
+    })
+    .from(submissions)
+    .where(
+      and(eq(submissions.studentId, studentId), inArray(submissions.stepId, steps.map((s) => s.id)))
+    )
+    .orderBy(asc(submissions.attemptNo));
+  const subsByStep = new Map<string, typeof subs>();
+  for (const x of subs) {
+    const bucket = subsByStep.get(x.stepId);
+    if (bucket) bucket.push(x);
+    else subsByStep.set(x.stepId, [x]);
   }
-  return { courses: out };
+
+  const perCourse = mine.map((course) => ({
+    course,
+    rows: steps
+      .filter((s) => s.courseId === course.id)
+      .map((s) => {
+        const own = subsByStep.get(s.id) ?? [];
+        const reveal =
+          s.kind === "problem" && revealAllowed(course.solutionVisibility, "problem", own, false);
+        return {
+          stepId: s.id,
+          kind: s.kind,
+          pointTitle: s.pointTitle,
+          maxPoints: s.maxPoints,
+          status: own.at(-1)?.status ?? null,
+          score: own.findLast((x) => x.status === "graded")?.score ?? null,
+          comment: own.at(-1)?.comment ?? null,
+          problemId: reveal ? s.problemId : null,
+        };
+      }),
+  }));
+  const ids = [
+    ...new Set(perCourse.flatMap((c) => c.rows.flatMap((r) => (r.problemId ? [r.problemId] : [])))),
+  ];
+  const solutions = ids.length ? await solutionsOf(ids) : [];
+  return {
+    courses: perCourse
+      .filter((c) => c.rows.length > 0)
+      .map(({ course, rows }) => ({
+        id: course.id,
+        title: course.title,
+        score: rows.reduce((sum, r) => sum + (r.score ?? 0), 0),
+        maxScore: rows.reduce((sum, r) => sum + (r.maxPoints ?? 0), 0),
+        steps: rows.map(({ problemId, ...r }) => ({
+          ...r,
+          solutions: problemId
+            ? solutions.filter((x) => x.problemId === problemId).map((x) => md(x.bodyMd))
+            : null,
+        })),
+      })),
+  };
 }
 
 /**

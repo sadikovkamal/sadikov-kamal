@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DEFAULT_PRINT_CONFIG,
   type PrintConfig,
@@ -186,10 +188,9 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
     setDownloadError(null);
     startGeneration(async () => {
       try {
-        // POST to the route handler instead of a server action — Vercel
-        // caps server-action responses at ~4.5 MB, which a 25-problem
-        // worksheet with images blows through. The route handler has
-        // no such cap and can stream the binary back cleanly.
+        // POST to the route handler instead of a server action: a
+        // worksheet with images is a multi-MB binary, which a route
+        // handler can return cleanly as a download.
         const response = await fetch("/api/admin/problems/print-docx", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -258,15 +259,13 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
         // the sticky header/footer can paint edge-to-edge; `gap-0`
         // overrides DialogContent's default 1rem grid gap, otherwise a
         // strip of background shows between the header and the body.
-        className="sm:max-w-[1100px] h-[85vh] p-0 overflow-hidden gap-0 flex flex-col"
+        className="sm:max-w-[1100px] h-[85dvh] p-0 overflow-hidden gap-0 flex flex-col"
         showCloseButton={false}
       >
         {/* Sticky header */}
         <div className="flex h-12 shrink-0 items-center justify-between border-b px-4">
           <div className="flex items-baseline gap-2">
-            <h2 className="font-heading text-base font-medium">
-              Chop etish
-            </h2>
+            <DialogTitle>Chop etish</DialogTitle>
             <span className="text-xs text-muted-foreground">
               {selectedCount} ta tanlangan
             </span>
@@ -277,8 +276,8 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             via `overflow-y-auto` inside ConfigPanel, the right via the
             preview's own scroll. `min-h-0` is essential so the flex
             child collapses correctly inside `h-[85vh]`. */}
-        <div className="grid min-h-0 flex-1 grid-cols-[20rem_1fr]">
-          <aside className="min-h-0 overflow-hidden border-r">
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] md:grid-cols-[20rem_1fr] md:grid-rows-1">
+          <aside className="min-h-0 overflow-hidden border-b md:border-b-0 md:border-r">
             <ConfigPanel
               config={config}
               setConfig={setConfig}
@@ -302,7 +301,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             scrolls the panes above. */}
         <div className="shrink-0 border-t bg-muted/30">
           {missingNotice && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
+            <div role="status" className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
               <span className="inline-flex items-center gap-1.5">
                 <AlertTriangle className="size-3" aria-hidden />
                 {missingNotice}
@@ -310,7 +309,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             </div>
           )}
           {partial && partial.failedImages > 0 && (
-            <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
+            <div role="status" className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-900 dark:text-amber-200">
               <span className="inline-flex items-center gap-1.5">
                 <AlertTriangle className="size-3" aria-hidden />
                 {partial.failedImages} ta rasm yuklanmadi.
@@ -318,7 +317,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
             </div>
           )}
           {downloadError && (
-            <div className="border-b border-destructive/30 bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
+            <div role="alert" className="border-b border-destructive/30 bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
               {downloadError}
             </div>
           )}

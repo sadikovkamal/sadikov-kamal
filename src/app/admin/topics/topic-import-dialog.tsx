@@ -137,6 +137,8 @@ export function TopicImportDialog({
             <input
               ref={inputRef}
               type="file"
+        aria-label="XLSX fayl"
+        tabIndex={-1}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="sr-only"
               disabled={isPreviewing || isImporting}
@@ -218,7 +220,7 @@ export function TopicImportDialog({
             )}
 
             {error && (
-              <p className="text-xs text-destructive leading-relaxed">
+              <p role="alert" className="text-xs text-destructive leading-relaxed">
                 {error}
               </p>
             )}

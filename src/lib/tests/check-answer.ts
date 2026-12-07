@@ -35,7 +35,7 @@ export function checkAnswer(q: QuestionForCheck, a: StudentAnswer): boolean {
 }
 
 /** Trim, collapse inner whitespace, case-insensitive, Unicode-normalised. */
-export function normalizeText(s: string): string {
+function normalizeText(s: string): string {
   return s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 

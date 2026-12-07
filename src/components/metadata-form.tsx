@@ -42,13 +42,14 @@ export function MetadataForm({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Topics — placed first so the writer commits to classification
           before drafting the body. Spans both columns. */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Mavzular</Label>
+      <div className="space-y-2 lg:col-span-2" data-field="topicIds">
+        <Label htmlFor="problem-topics">Mavzular</Label>
         <Controller
           control={control}
           name="topicIds"
           render={({ field }) => (
             <TopicTreePicker
+              id="problem-topics"
               available={topicsAvailable}
               value={field.value ?? []}
               onChange={field.onChange}
@@ -59,13 +60,14 @@ export function MetadataForm({
       </div>
 
       {/* Source */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Manba</Label>
+      <div className="space-y-2 lg:col-span-2" data-field="sourceId">
+        <Label htmlFor="problem-source">Manba</Label>
         <Controller
           control={control}
           name="sourceId"
           render={({ field }) => (
             <SourcePicker
+              id="problem-source"
               available={sourcesAvailable}
               value={field.value ?? null}
               onChange={field.onChange}
@@ -76,13 +78,14 @@ export function MetadataForm({
       </div>
 
       {/* Age category — inline card grid (matches /admin/age-categories). */}
-      <div className="space-y-2 lg:col-span-2">
-        <Label>Yosh toifasi</Label>
+      <div className="space-y-2 lg:col-span-2" data-field="ageCategoryIds">
+        <Label id="problem-age-categories-label">Yosh toifasi</Label>
         <Controller
           control={control}
           name="ageCategoryIds"
           render={({ field }) => (
             <AgeCategoryGridPicker
+              labelledBy="problem-age-categories-label"
               available={ageCategoriesAvailable}
               value={field.value ?? []}
               onChange={field.onChange}
@@ -93,9 +96,9 @@ export function MetadataForm({
       </div>
 
       {/* Methods — optional, can be zero or more. */}
-      <div className="space-y-2 lg:col-span-2">
+      <div className="space-y-2 lg:col-span-2" data-field="methodIds">
         <div className="flex items-baseline justify-between gap-2">
-          <Label>Metodlar</Label>
+          <Label htmlFor="problem-methods">Metodlar</Label>
           <span className="text-[11px] text-muted-foreground italic">
             ixtiyoriy
           </span>
@@ -105,6 +108,7 @@ export function MetadataForm({
           name="methodIds"
           render={({ field }) => (
             <MethodTreePicker
+              id="problem-methods"
               available={methodsAvailable}
               value={field.value ?? []}
               onChange={field.onChange}
@@ -119,5 +123,9 @@ export function MetadataForm({
 
 function FieldError({ message }: { message?: unknown }) {
   if (typeof message !== "string" || !message) return null;
-  return <p className="text-destructive text-xs">{message}</p>;
+  return (
+    <p role="alert" className="text-destructive text-xs">
+      {message}
+    </p>
+  );
 }

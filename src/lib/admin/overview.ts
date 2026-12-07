@@ -81,10 +81,14 @@ export const AUDIT_ACTIONS = {
   "teacher.create": "O'qituvchi yaratildi",
   "teacher.block": "O'qituvchi bloklandi",
   "teacher.unblock": "O'qituvchi blokdan chiqarildi",
+  "teacher.update": "O'qituvchi ma'lumoti o'zgartirildi",
+  "teacher.reset_password": "Parol tiklash havolasi berildi",
+  "view_as.start": "Ko'rish rejimi ochildi",
   "course.archive": "Kurs arxivlandi",
   "course.status": "Kurs holati o'zgardi",
   "submission.grade": "Ball qo'yildi",
   "submission.return": "Yechim qaytarildi",
+  "test.regrade": "Test javoblari qayta baholandi",
 } as const;
 
 export interface AuditRow {

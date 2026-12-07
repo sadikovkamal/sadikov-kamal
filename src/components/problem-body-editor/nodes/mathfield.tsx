@@ -28,8 +28,8 @@ import "./mathfield.css";
 export interface MathFieldProps {
   latex: string;
   onChange: (latex: string) => void;
-  /** Enter → commit and close editing. */
-  onCommit?: () => void;
+  /** Enter → commit and close editing. Receives the field's current LaTeX. */
+  onCommit?: (latex: string) => void;
   /** Escape → revert and close editing. */
   onCancel?: () => void;
   /** Focus entered the field — register it as the active insert target. */
@@ -39,7 +39,7 @@ export interface MathFieldProps {
    * decides whether to commit (e.g. it should NOT commit when focus moved to a
    * formula-toolbar control that's about to insert into this same field).
    */
-  onBlurField?: (relatedTarget: EventTarget | null) => void;
+  onBlurField?: (relatedTarget: EventTarget | null, latex: string) => void;
   /** Inline vs. display styling. */
   display?: boolean;
   autoFocus?: boolean;
@@ -114,7 +114,7 @@ export function MathField({
       field.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          onCommitRef.current?.();
+          onCommitRef.current?.(field.getValue("latex"));
         } else if (event.key === "Escape") {
           event.preventDefault();
           onCancelRef.current?.();
@@ -130,7 +130,7 @@ export function MathField({
       // to commit. It must NOT commit when focus moved to a formula-toolbar
       // control that is about to insert into this same field.
       field.addEventListener("focusout", (event: FocusEvent) => {
-        onBlurFieldRef.current?.(event.relatedTarget);
+        onBlurFieldRef.current?.(event.relatedTarget, field.getValue("latex"));
       });
 
       hostRef.current.appendChild(field);

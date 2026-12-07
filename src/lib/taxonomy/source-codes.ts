@@ -8,32 +8,14 @@
  * `id` drives joins.
  */
 
-export const SOURCE_CODE_PREFIX = "S";
-export const SOURCE_CODE_PAD = 6;
-export const SOURCE_CODE_REGEX = /^S\d{6,}$/;
+import { makeCodeFamily } from "@/lib/codes";
 
-export function formatSourceCode(seq: number): string {
-  return `${SOURCE_CODE_PREFIX}${String(seq).padStart(SOURCE_CODE_PAD, "0")}`;
-}
+const sourceCodes = makeCodeFamily({ prefix: "S", pad: 6 });
 
-export function parseSourceCodeSeq(code: string): number {
-  if (!SOURCE_CODE_REGEX.test(code)) return Number.NaN;
-  return Number.parseInt(code.slice(SOURCE_CODE_PREFIX.length), 10);
-}
+export const SOURCE_CODE_REGEX = sourceCodes.regex;
 
-/**
- * Next sequential code given the existing set. UNIQUE constraint on
- * `code` turns a race between parallel creates into a clean error,
- * which the caller can retry — no pre-lock.
- */
-export function nextSourceCode(existingCodes: string[]): string {
-  let max = 0;
-  for (const code of existingCodes) {
-    const n = parseSourceCodeSeq(code);
-    if (Number.isFinite(n) && n > max) max = n;
-  }
-  return formatSourceCode(max + 1);
-}
+/** Next `S######` code after the highest in `existingCodes`. */
+export const nextSourceCode = sourceCodes.next;
 
 // --- Hierarchy ---------------------------------------------------------------
 

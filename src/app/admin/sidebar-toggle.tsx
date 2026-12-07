@@ -11,7 +11,7 @@ interface SidebarToggleProps {
 
 export function SidebarToggle({ collapsed, onToggle, className }: SidebarToggleProps) {
   const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
-  const label = collapsed ? "Sidebar'ni ochish" : "Sidebar'ni yig'ish";
+  const label = collapsed ? "Yon panelni ochish" : "Yon panelni yig'ish";
 
   return (
     <button

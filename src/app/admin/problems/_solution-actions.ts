@@ -18,7 +18,11 @@ import { PROBLEM_CODE_REGEX } from "@/lib/problems/codes";
 
 export type SolutionActionResult = { error: string } | void;
 
-const bodySchema = z.string().trim().min(1, "Yechim matni bo'sh bo'lmasligi kerak");
+const bodySchema = z
+  .string()
+  .trim()
+  .min(1, "Yechim matni bo'sh bo'lmasligi kerak")
+  .max(100_000, "Yechim matni juda uzun");
 const idSchema = z.string().uuid();
 
 async function problemIdByCode(code: string, ownerId: string) {

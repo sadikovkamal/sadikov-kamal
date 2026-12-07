@@ -132,7 +132,7 @@ export default async function SourceTopicsPage({
           }
         />
         <nav
-          aria-label="Breadcrumb"
+          aria-label="Yo'l"
           className="flex items-center gap-1 text-xs text-muted-foreground"
         >
           <Link

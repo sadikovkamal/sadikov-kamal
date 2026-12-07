@@ -91,6 +91,11 @@ export function ProblemBodyEditor({
   const [mode, setMode] = useState<EditorMode>("visual");
   // Inline error shown when a guarded source → visual switch is refused.
   const [switchError, setSwitchError] = useState<string | null>(null);
+  // Drag-and-drop upload feedback (the header buttons keep their own state).
+  const [dropState, setDropState] = useState<{
+    uploading: boolean;
+    error: string | null;
+  }>({ uploading: false, error: null });
   // Keep the latest serialized markdown the editor produced, so the external
   // reconciliation effect can tell a genuine outside change from an echo of our
   // own onChange.
@@ -127,6 +132,9 @@ export function ProblemBodyEditor({
         class:
           "pbe-content prose prose-slate max-w-none dark:prose-invert focus:outline-none px-4 py-3",
         style: `min-height:${minHeight}`,
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": "Masala matni",
       },
       // Drag-and-drop image upload: upload the dropped image(s) and insert an
       // `image` node at the drop position. Returning true tells ProseMirror we
@@ -151,7 +159,11 @@ export function ProblemBodyEditor({
         const ed = editorRef.current;
         if (!ed) return true;
         // Upload only the first image (at-most-one convention).
-        void uploadAndInsert(ed, file, uploadPrefixRef.current, pos);
+        setDropState({ uploading: true, error: null });
+        uploadAndInsert(ed, file, uploadPrefixRef.current, pos).then(
+          (error) => setDropState({ uploading: false, error }),
+          () => setDropState({ uploading: false, error: "Yuklab bo'lmadi" })
+        );
         return true;
       },
     },
@@ -173,24 +185,38 @@ export function ProblemBodyEditor({
   }, [editor]);
 
   // External-update reconciliation (the classic controlled-editor pitfall).
+  // Only while the visual editor is shown: in source mode the hidden document
+  // would otherwise be re-parsed and rebuilt on every keystroke. Flipping back
+  // to visual re-runs this effect (`mode` is a dependency) and syncs once.
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || mode !== "visual") return;
     // Echo of our own keystroke → ignore (would reset the cursor).
     if (value === lastEmittedRef.current) return;
-    // A real outside change only if it also differs from what's on screen.
-    // Compare in the same PORTABLE representation `value` uses.
-    const current = relativizeImageRefs(
-      docToMarkdown(editor.getJSON()),
-      r2PublicUrl
-    );
-    if (value === current) return;
+    let doc: ReturnType<typeof markdownToDoc>;
+    try {
+      // A real outside change only if it also differs from what's on screen.
+      // Compare in the same PORTABLE representation `value` uses.
+      const current = relativizeImageRefs(
+        docToMarkdown(editor.getJSON()),
+        r2PublicUrl
+      );
+      if (value === current) return;
+      doc = markdownToDoc(resolveImageRefs(value, r2PublicUrl));
+    } catch {
+      // Unparseable markdown must never take the whole form down with it —
+      // keep the current document; the source view still holds the text.
+      return;
+    }
     lastEmittedRef.current = value;
-    // TipTap v3: setContent takes (content, options). `emitUpdate:false` avoids
-    // emitting another update from this programmatic change (would loop).
-    editor.commands.setContent(markdownToDoc(resolveImageRefs(value, r2PublicUrl)), {
-      emitUpdate: false,
+    // Deferred out of the effect: rebuilding React node views makes TipTap
+    // call flushSync, which React forbids during a render/effect phase.
+    queueMicrotask(() => {
+      if (editor.isDestroyed) return;
+      // TipTap v3: setContent takes (content, options). `emitUpdate:false`
+      // avoids emitting another update from this programmatic change.
+      editor.commands.setContent(doc, { emitUpdate: false });
     });
-  }, [editor, value, r2PublicUrl]);
+  }, [editor, value, r2PublicUrl, mode]);
 
   // Mode switch with the guarded source → visual sync.
   const requestMode = useCallback(
@@ -284,6 +310,19 @@ export function ProblemBodyEditor({
         </p>
       )}
 
+      {(dropState.uploading || dropState.error) && (
+        <p
+          role={dropState.error ? "alert" : "status"}
+          className={
+            dropState.error
+              ? "px-4 py-2 text-xs text-destructive border-b bg-destructive/5"
+              : "px-4 py-2 text-xs text-muted-foreground border-b"
+          }
+        >
+          {dropState.error ?? "Rasm yuklanmoqda…"}
+        </p>
+      )}
+
       <div className="overflow-auto">
         {/* The visual editor stays mounted across modes (preserving undo
             history); we only swap which view is shown. Source mode edits the
@@ -307,6 +346,7 @@ export function ProblemBodyEditor({
             onChange={handleSourceChange}
             uploadPrefix={uploadPrefix}
             minHeight={minHeight}
+            enableImageInsertion={enableImageInsertion}
           />
         )}
       </div>
@@ -375,6 +415,8 @@ function SourceImageUploadButton({
         type="file"
         accept={IMAGE_ACCEPT}
         className="sr-only"
+        aria-label="Rasm fayli"
+        tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void onFile(f);
@@ -398,7 +440,11 @@ function SourceImageUploadButton({
           {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
         </span>
       </Button>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -503,6 +549,8 @@ function ImageUploadButton({
         type="file"
         accept={IMAGE_ACCEPT}
         className="sr-only"
+        aria-label="Rasm fayli"
+        tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void onFile(f);
@@ -526,7 +574,11 @@ function ImageUploadButton({
           {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
         </span>
       </Button>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

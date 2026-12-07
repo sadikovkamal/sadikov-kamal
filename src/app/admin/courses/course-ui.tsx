@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { useAction } from "@/components/use-action";
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -22,23 +24,9 @@ import {
   reorderAction,
   copyCourseAction,
   setCourseStatusAction,
-  type ActionResult,
 } from "./_actions";
 
-/** Run an action; keep the error visible, else call onDone. */
-export function useAction() {
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-  function run(fn: () => Promise<ActionResult>, onDone?: () => void) {
-    setError(null);
-    startTransition(async () => {
-      const res = await fn();
-      if ("error" in res) setError(res.error);
-      else onDone?.();
-    });
-  }
-  return { error, isPending, run };
-}
+export { useAction };
 
 export function ErrorText({ error }: { error: string | null }) {
   return error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null;
@@ -112,10 +100,20 @@ export function StatusActions({
   status: keyof typeof STATUS;
 }) {
   const { error, isPending, run } = useAction();
-  const set = (next: keyof typeof STATUS) => run(() => setCourseStatusAction({ courseId, status: next }));
+  const { confirm, confirmDialog } = useConfirm();
+  const set = (next: keyof typeof STATUS) =>
+    run(
+      () => setCourseStatusAction({ courseId, status: next }),
+      null,
+      `Kurs holati: ${STATUS[next].label}`
+    );
   return (
     <div className="flex items-center gap-2">
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
       {status !== "published" && (
         <Button size="sm" disabled={isPending} onClick={() => set("published")}>
           Nashr etish
@@ -140,13 +138,19 @@ export function StatusActions({
           size="sm"
           variant="ghost"
           disabled={isPending}
-          onClick={() => {
-            if (confirm("Kurs arxivlansinmi? O'quvchilar uni ko'rmay qoladi.")) set("archived");
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Kurs arxivlansinmi?",
+              description: "O'quvchilar uni ko'rmay qoladi.",
+              confirmLabel: "Arxivlash",
+            });
+            if (ok) set("archived");
           }}
         >
           Arxivlash
         </Button>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -169,6 +173,7 @@ export function NodeHeader({
 }) {
   const [value, setValue] = useState(title);
   const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   return (
     <div className="space-y-2">
@@ -176,7 +181,7 @@ export function NodeHeader({
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => renameNodeAction({ level, id, title: value }));
+          run(() => renameNodeAction({ level, id, title: value }), null, "Saqlandi");
         }}
       >
         <Input aria-label="Nomi" value={value} onChange={(e) => setValue(e.target.value)} />
@@ -187,14 +192,23 @@ export function NodeHeader({
           type="button"
           variant="ghost"
           disabled={isPending}
-          onClick={() => {
-            if (!confirm(`"${title}" va uning ichidagi hamma narsa o'chirilsinmi?`)) return;
-            run(() => deleteNodeAction({ level, id }), () => router.push(backHref));
+          onClick={async () => {
+            const ok = await confirm({
+              title: `"${title}" o'chirilsinmi?`,
+              description: "Uning ichidagi hamma narsa ham o'chiriladi.",
+            });
+            if (!ok) return;
+            run(
+              () => deleteNodeAction({ level, id }),
+              () => router.push(backHref),
+              "O'chirildi"
+            );
           }}
         >
-          O&apos;chirish
+          {isPending ? "Bajarilmoqda…" : "O'chirish"}
         </Button>
       </form>
+      {confirmDialog}
       <ErrorText error={error} />
     </div>
   );

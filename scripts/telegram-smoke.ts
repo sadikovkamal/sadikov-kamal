@@ -8,7 +8,7 @@
 
 import { createHmac } from "node:crypto";
 import { verifyInitData } from "../src/lib/telegram/init-data";
-import { checkWebhookSecret, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
+import { botAccessChange, checkWebhookSecret, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
 import { sendMessage } from "../src/lib/telegram/bot-api";
 
 const TOKEN = "123456:FAKE-test-token-not-real";
@@ -82,7 +82,7 @@ async function main() {
   const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/");
   assert(start?.chat_id === 42 && start.text.includes("Ali"), "start reply");
   assert(
-    start.reply_markup?.inline_keyboard[0][0].web_app.url === "https://example.test/tg",
+    start.reply_markup?.inline_keyboard[0]?.[0]?.web_app.url === "https://example.test/tg",
     "web_app button url"
   );
   const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test");
@@ -92,6 +92,13 @@ async function main() {
   assert(replyForUpdate(msg("hello"), "https://x.test") === null, "plain text ignored");
   assert(replyForUpdate(msg("/start", "group"), "https://x.test") === null, "group ignored");
   assert(replyForUpdate({}, "https://x.test") === null, "non-message update ignored");
+  const member = (status: string, type = "private") => ({
+    my_chat_member: { chat: { id: 42, type }, new_chat_member: { status } },
+  });
+  assert(botAccessChange(member("kicked"))?.blocked === true, "my_chat_member kicked → blocked");
+  assert(botAccessChange(member("member"))?.blocked === false, "my_chat_member member → unblocked");
+  assert(botAccessChange(member("kicked", "group")) === null, "group membership ignored");
+  assert(botAccessChange(msg("/start")) === null, "messages are not access changes");
   console.log("[ok] webhook replies");
 
   // Bot API client against a stubbed fetch.

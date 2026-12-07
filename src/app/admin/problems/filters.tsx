@@ -217,11 +217,13 @@ export function ProblemsFilterBar({
     [methodsAvailable]
   );
 
-  function push(next: URLSearchParams) {
+  // Filters and search add one history entry per committed change (Back
+  // undoes a filter); sort only re-orders the same result, so it replaces.
+  function push(next: URLSearchParams, how: "push" | "replace" = "push") {
     next.delete("page"); // any filter change resets to page 1
     startTransition(() => {
       const qs = next.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname);
+      router[how](qs ? `${pathname}?${qs}` : pathname);
     });
   }
 
@@ -236,7 +238,7 @@ export function ProblemsFilterBar({
     const next = new URLSearchParams(params.toString());
     next.set("sortField", field);
     next.set("sortDir", direction);
-    push(next);
+    push(next, "replace");
   }
 
   function clearAll() {
@@ -278,6 +280,7 @@ export function ProblemsFilterBar({
           options={sourceOptionsByCode}
           selected={sourceCodes}
           onChange={(codes) => setCsv("source", codes)}
+          commitOnClose
         />
         <FilterPopover
           label="Yosh toifasi"
@@ -286,6 +289,7 @@ export function ProblemsFilterBar({
           options={ageOptionsByCode}
           selected={ageCategoryCodes}
           onChange={(codes) => setCsv("ageCategory", codes)}
+          commitOnClose
         />
         <FilterPopover
           label="Mavzular"
@@ -294,6 +298,7 @@ export function ProblemsFilterBar({
           options={topicOptionsByCode}
           selected={topicCodes}
           onChange={(codes) => setCsv("topic", codes)}
+          commitOnClose
         />
         <FilterPopover
           label="Metodlar"
@@ -302,6 +307,7 @@ export function ProblemsFilterBar({
           options={methodOptionsByCode}
           selected={methodCodes}
           onChange={(codes) => setCsv("method", codes)}
+          commitOnClose
         />
         <select
           aria-label="Yechim bo'yicha filtr"
@@ -427,11 +433,28 @@ function SearchBox({
   onCommit: (v: string) => void;
 }) {
   const [value, setValue] = useState(initial);
+  // Re-seed the input when the URL's query changes from outside the box
+  // (chip removed, "Tozalash", Back/Forward) — but not when it merely
+  // catches up with what this box committed, so text typed while the
+  // navigation was pending (and the focus) survives.
+  const [seen, setSeen] = useState(initial);
+  const [committed, setCommitted] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    if (initial !== committed) {
+      setCommitted(initial);
+      setValue(initial);
+    }
+  }
+  const commit = (v: string) => {
+    setCommitted(v);
+    onCommit(v);
+  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onCommit(value.trim());
+        commit(value.trim());
       }}
       className="relative flex-1 min-w-[200px] max-w-sm"
     >
@@ -452,7 +475,7 @@ function SearchBox({
           type="button"
           onClick={() => {
             setValue("");
-            onCommit("");
+            commit("");
           }}
           className="absolute right-2 top-1/2 -translate-y-1/2 size-4 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground"
           aria-label="Tozalash"
@@ -477,9 +500,10 @@ export function FilterPopover({
   icon,
   count,
   options,
-  selected,
+  selected: committed,
   onChange,
   mode = "filter",
+  commitOnClose = false,
 }: {
   label: string;
   icon: React.ReactNode;
@@ -494,15 +518,38 @@ export function FilterPopover({
    * is a no-op, so admins can't bulk-assign problems to a parent.
    */
   mode?: "filter" | "leaf-only";
+  /**
+   * Collect ticks locally and report them once, when the popover closes.
+   * The filter bar uses this so each click isn't its own navigation (and
+   * history entry); the bulk-edit dialog keeps the immediate default.
+   */
+  commitOnClose?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Uncommitted selection while the popover is open (commitOnClose only).
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const current = draft ?? committed;
+  const change = (ids: string[]) => {
+    if (commitOnClose) setDraft(ids);
+    else onChange(ids);
+  };
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!commitOnClose) return;
+    if (next) {
+      setDraft(committed);
+      return;
+    }
+    if (draft && !sameSet(draft, committed)) onChange(draft);
+    setDraft(null);
+  };
   const [query, setQuery] = useState("");
   // Default collapsed — only root nodes visible until the admin clicks
   // a chevron. We pre-expand the ancestor chain of every already-
   // selected item so the popover opens with selections in view.
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const init = new Set<string>();
-    for (const id of selected) {
+    for (const id of committed) {
       for (const a of ancestorIds(options, id)) init.add(a);
     }
     return init;
@@ -538,13 +585,13 @@ export function FilterPopover({
       [id],
       options.map((o) => ({ id: o.id, parentId: o.parentId ?? null }))
     );
-    if (selected.includes(id)) {
+    if (current.includes(id)) {
       const drop = new Set(subtree);
-      onChange(selected.filter((x) => !drop.has(x)));
+      change(current.filter((x) => !drop.has(x)));
     } else {
-      const next = new Set(selected);
+      const next = new Set(current);
       for (const x of subtree) next.add(x);
-      onChange(Array.from(next));
+      change(Array.from(next));
     }
   }
 
@@ -564,9 +611,10 @@ export function FilterPopover({
     setExpanded(new Set());
   }
   const hasNesting = options.some((o) => o.parentId);
+  const shownCount = draft ? draft.length : count;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         render={
           <Button
@@ -575,7 +623,7 @@ export function FilterPopover({
             size="sm"
             className={cn(
               "gap-1.5",
-              count > 0 &&
+              shownCount > 0 &&
                 "ring-1 ring-[var(--accent-brand)]/30 bg-[var(--accent-brand-soft)]/40"
             )}
           >
@@ -583,9 +631,9 @@ export function FilterPopover({
               {icon}
               {label}
             </span>
-            {count > 0 && (
+            {shownCount > 0 && (
               <span className="inline-flex items-center justify-center min-w-4 h-4 rounded-full bg-[var(--accent-brand)] text-white text-[10px] font-medium tabular-nums px-1">
-                {count}
+                {shownCount}
               </span>
             )}
             <ChevronDown className="size-3 opacity-60" aria-hidden />
@@ -607,10 +655,11 @@ export function FilterPopover({
             />
             <input
               type="text"
+              aria-label={`${label}: qidirish`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Qidirish…"
-              className="w-full bg-transparent pl-8 pr-2 py-2 text-xs outline-none placeholder:text-muted-foreground/60"
+              className="w-full bg-transparent pl-8 pr-2 py-2 text-xs outline-none placeholder:text-muted-foreground"
               autoFocus
             />
           </div>
@@ -624,7 +673,7 @@ export function FilterPopover({
             >
               Hammasini ochish
             </button>
-            <span className="text-muted-foreground/40">·</span>
+            <span aria-hidden>·</span>
             <button
               type="button"
               onClick={collapseAll}
@@ -641,7 +690,7 @@ export function FilterPopover({
             </p>
           ) : (
             visible.map((o) => {
-              const isSelected = selected.includes(o.id);
+              const isSelected = current.includes(o.id);
               const isExpanded = expanded.has(o.id);
               const indent = 6 + o.depth * 14;
               return (
@@ -662,7 +711,9 @@ export function FilterPopover({
                         toggleExpand(o.id);
                       }}
                       className="shrink-0 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                      aria-label={isExpanded ? "Yopish" : "Ochish"}
+                      aria-label={
+                        isExpanded ? `${o.name}ni yopish` : `${o.name}ni ochish`
+                      }
                       aria-expanded={isExpanded}
                     >
                       <ChevronRight
@@ -681,6 +732,8 @@ export function FilterPopover({
                       the click is a no-op. */}
                   <button
                     type="button"
+                    role="checkbox"
+                    aria-checked={isSelected}
                     onClick={() => {
                       if (mode === "leaf-only" && o.hasChildren) return;
                       toggleSelect(o.id);
@@ -705,6 +758,7 @@ export function FilterPopover({
                           ? "bg-[var(--accent-brand)] border-[var(--accent-brand)] text-white"
                           : "border-foreground/20"
                       )}
+                      aria-hidden
                     >
                       {isSelected && (
                         <Check
@@ -716,7 +770,7 @@ export function FilterPopover({
                     </span>
                     <span className="min-w-0 flex-1 truncate">{o.name}</span>
                     {o.hasChildren && (
-                      <span className="text-[10px] text-muted-foreground/60 tabular-nums shrink-0">
+                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
                         guruh
                       </span>
                     )}
@@ -726,14 +780,14 @@ export function FilterPopover({
             })
           )}
         </div>
-        {selected.length > 0 && (
+        {current.length > 0 && (
           <div className="flex items-center justify-between border-t px-2 py-1.5 text-[11px]">
             <span className="text-muted-foreground tabular-nums">
-              {selected.length} ta tanlangan
+              {current.length} ta tanlangan
             </span>
             <button
               type="button"
-              onClick={() => onChange([])}
+              onClick={() => change([])}
               className="text-muted-foreground hover:text-foreground underline underline-offset-2"
             >
               Tozalash
@@ -840,19 +894,25 @@ function ActiveChip({
   return (
     <span className="inline-flex items-center gap-1 rounded-full ring-1 ring-foreground/10 bg-card px-2 py-0.5 text-[11px]">
       {kind && (
-        <span className="text-muted-foreground/70">{kind}:</span>
+        <span className="text-muted-foreground">{kind}:</span>
       )}
       <span className="font-medium max-w-[160px] truncate">{label}</span>
       <button
         type="button"
         onClick={onRemove}
         className="size-3.5 inline-flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
-        aria-label="Olib tashlash"
+        aria-label={`${kind ? `${kind}: ` : ""}${label} — olib tashlash`}
       >
         <X className="size-2.5" />
       </button>
     </span>
   );
+}
+
+function sameSet(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((x) => set.has(x));
 }
 
 function csv(value: string | null): string[] {

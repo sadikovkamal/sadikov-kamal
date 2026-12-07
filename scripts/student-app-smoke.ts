@@ -14,7 +14,7 @@
 import "../src/db/load-env";
 
 import { createHmac } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import {
   ageCategories,
@@ -303,6 +303,32 @@ async function main() {
     assert(refused, "deleting an answered option is refused");
     await updateTestTx(closed.id, { ...keepIds, kind: "closed", explanationMd: null, options: keepIds.options.slice(0, 2) }, A);
     assert((await getTestByCode(A, closed.code))!.options.length === 2, "unanswered option can go");
+    // Changing the key re-grades stored answers (and flips them back).
+    const scoresOf = async () =>
+      (
+        await db
+          .select({ optionId: submissions.optionId, isCorrect: submissions.isCorrect, score: submissions.score })
+          .from(submissions)
+          .where(and(eq(submissions.stepId, sClosed!), eq(submissions.studentId, S1)))
+          .orderBy(submissions.attemptNo)
+      ).map((r) => `${r.isCorrect}:${r.score}`).join();
+    assert((await scoresOf()) === "false:0,true:1", `before re-key (${await scoresOf()})`);
+    const two = keepIds.options.slice(0, 2);
+    const rekey = (correctId: string) =>
+      updateTestTx(
+        closed.id,
+        { ...keepIds, kind: "closed", explanationMd: null, options: two.map((o) => ({ ...o, isCorrect: o.id === correctId })) },
+        A
+      );
+    await rekey(wrongOpt);
+    assert((await scoresOf()) === "true:1,false:0", `re-keyed: verdicts and scores follow (${await scoresOf()})`);
+    await rekey(rightOpt);
+    assert((await scoresOf()) === "false:0,true:1", "re-keyed back");
+    // max_points change rescales stored test scores.
+    await updateStep(A, sClosed!, { maxPoints: 3 });
+    assert((await scoresOf()) === "false:0,true:3", `max_points 3 → correct answer worth 3 (${await scoresOf()})`);
+    await updateStep(A, sClosed!, { maxPoints: 1 });
+    assert((await scoresOf()) === "false:0,true:1", "max_points back to 1");
     assert((await deleteNode(A, "step", sClosed!)) === "hidden", "step with submissions hidden, not deleted");
     const [hidden] = await db.select({ h: courseSteps.hiddenAt }).from(courseSteps).where(eq(courseSteps.id, sClosed!));
     assert(hidden?.h, "hidden_at set");
@@ -374,6 +400,31 @@ async function main() {
     const sizeBefore = bucket.size;
     const lateP = await send(s1, JPEG);
     assert(lateP.status === 409 && bucket.size === sizeBefore, "after due_at: refused, nothing stored");
+    // Returned AFTER the deadline: the student may still resubmit once.
+    await db
+      .update(submissions)
+      .set({ status: "returned", score: null, comment: "Qayta yozing", gradedBy: A, gradedAt: new Date() })
+      .where(eq(submissions.id, again.body.submissionId));
+    pv = (await call(stepRoute, s1, sProblem!)).body;
+    assert(pv.attempts.canSubmit, "returned after due_at → resubmission open");
+    const afterDue = await send(s1, JPEG);
+    assert(afterDue.status === 200, "resubmitted after a late return");
+    // (Checked through the step view: one more upload would hit the upload rate limit.)
+    pv = (await call(stepRoute, s1, sProblem!)).body;
+    assert(
+      !pv.attempts.canSubmit && pv.attempts.reason === "Topshirish muddati tugagan",
+      `…but only once: pending + deadline passed (${pv.attempts.reason})`
+    );
+    await db
+      .update(submissions)
+      .set({ status: "graded", score: 4, comment: "Yaxshi", gradedBy: A, gradedAt: new Date() })
+      .where(eq(submissions.id, afterDue.body.submissionId));
+    // A problem score above a lowered maximum is capped.
+    await updateStep(A, sProblem!, { maxPoints: 3 });
+    const [capped] = await db.select({ score: submissions.score }).from(submissions).where(eq(submissions.id, afterDue.body.submissionId));
+    assert(capped?.score === 3, `problem score capped at new max (${capped?.score})`);
+    await updateStep(A, sProblem!, { maxPoints: 5 });
+    await db.update(submissions).set({ score: 4 }).where(eq(submissions.id, afterDue.body.submissionId));
     console.log("[6] photos: sniffing, ≤ 5, size cap, pending, returned → extra attempt, image authz, due_at");
 
     // ---- [7] Baholarim + progress ------------------------------------------------

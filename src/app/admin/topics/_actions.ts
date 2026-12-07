@@ -7,6 +7,7 @@ import {
   createTopic,
   updateTopic,
   deleteTopic,
+  TaxonomyRuleError,
 } from "@/lib/taxonomy/mutations";
 
 const topicSchema = z.object({
@@ -23,7 +24,7 @@ export async function createTopicAction(raw: unknown): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   try {
     await createTopic(parsed.data, ownerId);
@@ -42,10 +43,10 @@ export async function updateTopicAction(
   raw: unknown
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   const parsed = topicSchema.safeParse(raw);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { error: parsed.error.issues[0]?.message ?? "Ma'lumot noto'g'ri kiritilgan" };
   }
   if (parsed.data.parentId === id) {
     return { error: "Mavzu o'ziga parent bo'la olmaydi" };
@@ -62,7 +63,7 @@ export async function updateTopicAction(
 
 export async function deleteTopicAction(id: string): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
-  if (!idSchema.safeParse(id).success) return { error: "Invalid id" };
+  if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };
   try {
     await deleteTopic(id, ownerId);
   } catch (e) {
@@ -79,6 +80,7 @@ export async function deleteTopicAction(id: string): Promise<ActionResult> {
 }
 
 function friendlyError(e: unknown, fallback: string): string {
+  if (e instanceof TaxonomyRuleError) return e.message;
   const msg = e instanceof Error ? e.message : String(e);
   // Postgres unique constraint — only error class we still translate.
   // Foreign-key violations (RESTRICT on delete) reuse `fallback`, so we

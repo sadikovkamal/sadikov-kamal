@@ -43,14 +43,14 @@ export default async function GradingPage({
   return (
     <div className="space-y-5">
       <header className="space-y-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
+        <nav aria-label="Yo'l" className="flex items-center gap-1 text-xs text-muted-foreground">
           <Link href={`/admin/submissions${suffix}`} className="hover:text-foreground transition-colors">
             Topshiriqlar
           </Link>
           <ChevronRight className="size-3" aria-hidden />
           <span className="truncate text-foreground/80">{s.studentName}</span>
         </nav>
-        <h1 className="text-xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           {s.studentName} · {s.pointTitle}
         </h1>
         <p className="text-sm text-muted-foreground">

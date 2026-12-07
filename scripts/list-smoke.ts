@@ -100,7 +100,7 @@ async function main() {
       );
       assert(r.total === fixtures.length, `total=${r.total}, want ${fixtures.length}`);
       assert(r.rows.length === fixtures.length, `rows=${r.rows.length}, want ${fixtures.length}`);
-      assert(r.rows[0].bodyPreview.includes("PHASE6"), "marker not in preview");
+      assert(r.rows[0]!.bodyPreview.includes("PHASE6"), "marker not in preview");
       console.log(`[1] FTS marker filter -> ${r.total} rows`);
     }
 
@@ -127,7 +127,7 @@ async function main() {
       assert(r.total === fixtures.length, `code-sort total=${r.total}`);
       for (let i = 1; i < r.rows.length; i++) {
         assert(
-          r.rows[i].code > r.rows[i - 1].code,
+          r.rows[i]!.code > r.rows[i - 1]!.code,
           `code-sort asc broken at idx ${i}`
         );
       }

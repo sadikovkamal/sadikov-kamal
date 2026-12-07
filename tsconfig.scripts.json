@@ -1,0 +1,13 @@
+{
+  // Typechecks scripts/ (the main tsconfig excludes them). The two
+  // pre-multitenant topic seeders no longer match the schema (no ownerId)
+  // and are kept only as a record of the seeded taxonomy.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "include": ["scripts/**/*.ts", "next-env.d.ts"],
+  "exclude": [
+    "node_modules",
+    "scripts/seed-mathnet-topics.ts",
+    "scripts/seed-olympiad-topics.ts"
+  ]
+}

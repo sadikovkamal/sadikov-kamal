@@ -33,8 +33,8 @@ const idsSchema = z
  *
  * NOTE on architecture: docx generation used to live alongside this
  * action (`generatePrintDocxAction`) but moved to
- * `/api/admin/problems/print-docx`. Server actions on Vercel have a
- * ~4.5 MB response cap that a 25-problem worksheet with images blew
+ * `/api/admin/problems/print-docx`. Server actions have a
+ * response-size cap that a 25-problem worksheet with images blew
  * through, surfacing as an opaque "Hujjat tayyorlashda xatolik" with no
  * indication of the underlying cause. The route handler has no such cap
  * and streams the binary cleanly. This action is kept because the
@@ -53,7 +53,7 @@ export async function loadProblemsForPrintAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Invalid ids",
+      error: parsed.error.issues[0]?.message ?? "Noto'g'ri so'rov",
     };
   }
 

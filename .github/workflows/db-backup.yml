@@ -16,6 +16,30 @@ jobs:
       # us-west-2, which fails PutObject with InvalidRegionName.
       AWS_DEFAULT_REGION: auto
     steps:
+      - name: Require the private backup bucket
+        env:
+          BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET_NAME }}
+          BACKUP_KEY: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          BACKUP_SECRET: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          UPLOADS_BUCKET: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          set -euo pipefail
+          # A dump holds every user's email and password hash. The uploads
+          # bucket is public (r2.dev), so there is deliberately no fallback
+          # to it: without a private bucket the job fails loudly instead.
+          missing=()
+          [ -n "$BACKUP_BUCKET" ] || missing+=(R2_BACKUP_BUCKET_NAME)
+          [ -n "$BACKUP_KEY" ] || missing+=(R2_BACKUP_ACCESS_KEY_ID)
+          [ -n "$BACKUP_SECRET" ] || missing+=(R2_BACKUP_SECRET_ACCESS_KEY)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing secrets: ${missing[*]}. Create a PRIVATE R2 bucket and add them — see docs/restore.md. Backups are NOT written to the public uploads bucket."
+            exit 1
+          fi
+          if [ -n "$UPLOADS_BUCKET" ] && [ "$BACKUP_BUCKET" = "$UPLOADS_BUCKET" ]; then
+            echo "::error::R2_BACKUP_BUCKET_NAME must not be the public uploads bucket."
+            exit 1
+          fi
+
       - name: Install Postgres 17 client
         run: |
           set -euo pipefail
@@ -61,32 +85,25 @@ jobs:
 
       - name: Upload to R2
         env:
-          # Backups belong in a PRIVATE bucket (the uploads bucket is public
-          # via r2.dev). R2_BACKUP_* secrets select it; until they exist the
-          # old bucket is used so backups never silently stop.
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+          # PRIVATE backup bucket only — never the public uploads bucket.
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME || secrets.R2_BUCKET_NAME }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME }}
         run: |
           set -euo pipefail
           aws s3 cp "$DUMP_FILE" \
             "s3://$R2_BUCKET_NAME/backups/$DUMP_FILE" \
             --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
           echo "Uploaded backups/$DUMP_FILE"
-          if [ -z "${{ secrets.R2_BACKUP_BUCKET_NAME }}" ]; then
-            echo "::warning::Backups are going to the PUBLIC uploads bucket. Set R2_BACKUP_BUCKET_NAME (+ R2_BACKUP_ACCESS_KEY_ID/SECRET) — see docs/restore.md."
-          fi
 
       - name: Prune old backups (keep newest 30)
         env:
-          # Backups belong in a PRIVATE bucket (the uploads bucket is public
-          # via r2.dev). R2_BACKUP_* secrets select it; until they exist the
-          # old bucket is used so backups never silently stop.
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+          # PRIVATE backup bucket only — never the public uploads bucket.
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME || secrets.R2_BUCKET_NAME }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME }}
           KEEP: 30
         run: |
           set -euo pipefail

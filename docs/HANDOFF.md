@@ -1,4 +1,4 @@
-# Loyiha holati — umumiy xulosa (2026-12-03)
+# Loyiha holati — umumiy xulosa (2026-12-05)
 
 Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
 [`docs/superpowers/plans/2026-12-02-platform-roadmap.md`](superpowers/plans/2026-12-02-platform-roadmap.md).
@@ -75,38 +75,52 @@ Phase 0, 4.1.1 (BotFather) va 9.2.3 (pilot).
 
 Tekshiruv skriptlari (`npm run smoke`, `scripts/run-all-smokes.sh`) faqat lokal bazada ishlaydi va R2'ga tegmaydi.
 
-Migratsiyalar: `0018`–`0028`. Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan, shuning uchun `db:generate` ishlatmang.
+Migratsiyalar: `0018`–`0031` (`0030` — yetishmagan indekslar, `0031` — kursning birinchi e'lon qilingan vaqti). Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan. Shu sababli `npm run db:generate` va `npm run db:push` o'chirilgan — ishga tushirsangiz, tushuntirish bilan to'xtaydi.
 Yangi migratsiya qo'shsangiz, `meta/_journal.json`dagi `when` qiymati oldingisidan katta bo'lishi shart.
 
 ## 3. Nimalar qilish kerak
 
+### 2026-12-05 auditida tuzatilganlar
+
+Reja va topilmalar: [`docs/superpowers/plans/2026-12-05-full-audit.md`](superpowers/plans/2026-12-05-full-audit.md).
+Avval "ma'lum kamchilik" bo'lgan quyidagilar endi tuzatilgan:
+
+- Formula editoridagi `flushSync` ogohlantirishi.
+- Bir qatorda yozilgan `$$…$$` endi markazda chiqadi.
+- Sanalar Toshkent vaqti bilan ko'rsatiladi.
+- Mini App tanlangan rolni eslab qoladi.
+- Kursga biriktirilganda (va kurs nashr qilinganda) o'quvchiga bot xabar yuboradi.
+- To'g'ri test javobi yoki qadam bali o'zgarsa, eski javoblar qayta baholanadi.
+
+Yangi xatti-harakatlar:
+
+- **DB zaxirasi endi yopiq bucket'siz ishlamaydi.** `db-backup.yml` `R2_BACKUP_*` secret'lari bo'lmasa xato bilan to'xtaydi va ommaviy uploads bucket'iga yozmaydi. Pastdagi 1-qadamni bajarmaguningizcha zaxira olinmaydi.
+- Ichida masala yoki test bo'lgan mavzu, manba va metodga ichki element qo'shib bo'lmaydi (avval masalalarni ko'chirish kerak). Sikl hosil qiladigan ko'chirish ham rad etiladi.
+- Login cheklovi endi (email + IP) bo'yicha: begona odam o'qituvchini bloklab qo'ya olmaydi.
+- Admin panel telefonda ochiladigan menyu bilan ishlaydi.
+
 ### Ma'lum kamchiliklar (hali tuzatilmagan)
 
-- Formula editori dev'da `flushSync` ogohlantirishi beradi.
-- Bir qatorda yozilgan `$$…$$` markazga chiqmaydi.
-- Sanalar UTC bo'yicha ko'rsatilishi mumkin.
-- Mini App'da tanlangan rol eslab qolinmaydi.
-- Kursga biriktirilganda o'quvchiga xabar ketmaydi.
-- To'g'ri test varianti o'zgartirilsa, eski javoblar qayta baholanmaydi.
 - Eng yaqin ichki mavzuga qo'yilgan 229 ta masala ko'rib chiqilishi kerak. P0000579 matni buzilgan, P0003875 aslida graflar nazariyasi.
 - Lokal `next dev` xotira chegarasiga yetganda o'zini qayta ishga tushiradi. HTTP smoke'lar buni qayta urinish bilan o'tkazadi.
+- `scripts/seed-olympiad-topics.ts` va `scripts/seed-mathnet-topics.ts` hozirgi sxemaga mos emas (`ownerId` yo'q) — faqat tarix sifatida turibdi.
 
 ### Deploy uchun sizning qadamlaringiz (Phase 0)
 
-1. Zaxira nusxalar ommaviy uploads bucket'da turibdi. Ular uchun **yopiq bucket** yarating va GitHub secret'larini qo'shing: `R2_BACKUP_BUCKET_NAME`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` (`docs/restore.md`).
+1. **Shoshilinch.** Eski zaxira nusxalar ommaviy uploads bucket'da turibdi. **Yopiq bucket** yarating va GitHub secret'larini qo'shing: `R2_BACKUP_BUCKET_NAME`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` (`docs/restore.md`). Keyin uploads bucket'dagi `backups/` ichidagi eski fayllarni qo'lda o'chiring. Agar ular tashqaridan ochilgan bo'lsa (`curl -I <R2_PUBLIC_URL>/backups/backup-<sana>.sql.gz` 200 qaytarsa), barcha o'qituvchilarga yangi parol havolasi bering va `SESSION_SECRET`ni almashtiring.
    - Haftalik rasm backup'i uchun yana bitta R2 token kerak: `sadikov-kamal-submissions` bucket'iga o'qish huquqi va backup bucket'iga yozish huquqi bilan. Uni GitHub secret'lari sifatida qo'shing: `R2_SUBMISSIONS_BACKUP_ACCESS_KEY_ID`, `R2_SUBMISSIONS_BACKUP_SECRET_ACCESS_KEY`.
 2. Workers **Paid** rejasini yoqing (bundle ~4 MB).
 3. `wrangler secret put` bilan qo'shing: `DATABASE_URL`, `R2_*`, `CRON_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_BOT_USERNAME`, `APP_URL`.
 4. O'quvchi rasmlari uchun yopiq bucket: `npx wrangler r2 bucket create sadikov-kamal-submissions`. Ommaviy kirish o'chiq qolsin.
-5. Workers Builds yoki CI orqali deploy. Ixtiyoriy: Hyperdrive. Keyin domenni Cloudflare'ga o'tkazish va Vercel'ni o'chirish.
-6. BotFather'da bot yarating, Mini App URL'i `https://<domen>/tg`. Keyin `scripts/telegram-setup.ts` bilan webhook o'rnatiladi.
+5. Workers Builds yoki CI orqali deploy. Ixtiyoriy: Hyperdrive. 
+6. BotFather'da bot yarating, Mini App URL'i `https://<domen>/tg`. Keyin `scripts/telegram-setup.ts` bilan webhook o'rnatiladi. Bot allaqachon sozlangan bo'lsa ham, shu deploydan keyin skriptni **qayta** ishga tushiring: endi bot bloklangan/ochilganini (`my_chat_member`) ham qabul qiladi.
 
 ### Deploy tartibi (muhim)
 
 - `npm run deploy` avval migratsiyalarni, keyin kodni ishga tushiradi. `0021` `users.role` ustunini o'chiradi. Bu paytda eski kod hali ishlayotgan bo'lsa (Vercel yoki eski Worker), login buziladi.
   - Xavfsiz yo'l: avval `0021`siz deploy qiling, yangi kod ishga tushgach `0021`ni alohida qo'llang.
   - Yoki qisqa uzilishga rozi bo'ling.
-- `0022`–`0028` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
+- `0022`–`0031` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
 - Deploydan keyin staging URL bilan yuklama testi: `SMOKE_BASE_URL=<staging> SMOKE_TG_BOT_TOKEN=<bot token> LOAD_P95_MS=1500 NODE_OPTIONS=--conditions=react-server npx tsx scripts/load-test.ts`. Test vaqtida Cloudflare dashboard'da Workers CPU va Hyperdrive ulanishlarini kuzating. Eslatma: skript fixture'larni `DATABASE_URL` bazasiga yozadi va keyin o'chiradi, shuning uchun uni faqat staging bazasida ishlating.
 - Pilot (9.2.3): 1 o'qituvchi va 10–20 o'quvchi, 2 hafta.
 - Deploydan keyin: `DATABASE_URL=<prod> npx tsx scripts/move-to-leaf-topics.ts`. Bu avval faqat ko'rsatadi, hech narsa yozmaydi. Natija to'g'ri bo'lsa, `--apply` bilan qayta ishga tushiring.
@@ -116,7 +130,6 @@ Yangi migratsiya qo'shsangiz, `meta/_journal.json`dagi `when` qiymati oldingisid
 ```bash
 git clone https://github.com/sadikovkamal/sadikov-kamal.git
 cd sadikov-kamal
-git checkout feat/phase-1-multitenant
 npm ci            # npm 10 bilan
 ```
 

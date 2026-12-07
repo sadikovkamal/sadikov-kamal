@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -30,10 +30,13 @@ import type { Method } from "@/db/schema";
  * rule), selected badges below the trigger.
  */
 export function MethodTreePicker({
+  id,
   available,
   value,
   onChange,
 }: {
+  /** Id for the trigger button — pairs with a <Label htmlFor>. */
+  id?: string;
   available: Method[];
   value: string[];
   onChange: (v: string[]) => void;
@@ -83,6 +86,15 @@ export function MethodTreePicker({
     return { allow, expandedExtra };
   }, [searchLower, tree]);
 
+  // A stale draft can still hold a parent id (the node gained children
+  // later). It is not shown as selected, so drop it from the value too —
+  // otherwise it would satisfy "at least one" validation and be submitted.
+  useEffect(() => {
+    if (value.some((v) => parentSet.has(v))) {
+      onChange(value.filter((v) => !parentSet.has(v)));
+    }
+  }, [value, parentSet, onChange]);
+
   function toggleCollapse(id: string) {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -111,6 +123,7 @@ export function MethodTreePicker({
         <PopoverTrigger
           render={
             <Button
+              id={id}
               type="button"
               variant="outline"
               className="w-full justify-between"
@@ -125,7 +138,7 @@ export function MethodTreePicker({
           }
         />
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] p-0"
+          className="w-(--anchor-width) p-0"
           align="start"
         >
           <div className="flex items-center gap-2 border-b px-3 py-2">
@@ -135,6 +148,7 @@ export function MethodTreePicker({
             />
             <input
               type="text"
+              aria-label="Metod qidirish"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Metod qidirish…"
@@ -220,7 +234,8 @@ function TreeRows({
         return (
           <div key={node.method.id}>
             <div
-              role={parentSet.has(node.method.id) ? undefined : "button"}
+              role={parentSet.has(node.method.id) ? undefined : "checkbox"}
+              aria-checked={parentSet.has(node.method.id) ? undefined : isSelected}
               tabIndex={parentSet.has(node.method.id) ? undefined : 0}
               className={cn(
                 "group flex items-center gap-1.5 px-2 py-1.5 text-sm rounded-sm transition-colors",
@@ -232,11 +247,7 @@ function TreeRows({
               style={{ paddingLeft: `${depth * 16 + 8}px` }}
               aria-disabled={parentSet.has(node.method.id) || undefined}
               aria-label={
-                parentSet.has(node.method.id)
-                  ? undefined
-                  : isSelected
-                    ? `${node.method.name} metodini tanlovdan olib tashlash`
-                    : `${node.method.name} metodini tanlash`
+                parentSet.has(node.method.id) ? undefined : node.method.name
               }
               title={
                 parentSet.has(node.method.id)
@@ -268,6 +279,7 @@ function TreeRows({
                       ? `${node.method.name}ni ochish`
                       : `${node.method.name}ni yopish`
                   }
+                  aria-expanded={!isCollapsed}
                 >
                   <Chevron className="size-3.5" aria-hidden />
                 </button>

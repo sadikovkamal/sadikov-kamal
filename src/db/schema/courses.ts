@@ -38,6 +38,8 @@ export const courses = pgTable(
       .default("after_graded"),
     /** null = unlimited. */
     maxAttempts: integer("max_attempts"),
+    /** Set once, on the first draft → published; gates the "kurs ochildi" notice. */
+    firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -109,8 +111,12 @@ export const courseSteps = pgTable(
   },
   (t) => [
     index("course_steps_point_id_idx").on(t.pointId, t.position),
-    index("course_steps_problem_id_idx").on(t.problemId),
-    index("course_steps_test_question_id_idx").on(t.testQuestionId),
+    index("course_steps_problem_id_idx")
+      .on(t.problemId)
+      .where(sql`${t.problemId} IS NOT NULL`),
+    index("course_steps_test_question_id_idx")
+      .on(t.testQuestionId)
+      .where(sql`${t.testQuestionId} IS NOT NULL`),
     // Due-reminder cron scans upcoming deadlines of visible steps.
     index("course_steps_due_idx")
       .on(t.dueAt)

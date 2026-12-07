@@ -11,15 +11,12 @@ import {
 } from "@/db/schema";
 import { uploadFile } from "@/lib/storage/r2";
 import { toImageRef } from "@/lib/storage/image-ref";
-import {
-  formatProblemCode,
-  parseProblemCodeSeq,
-} from "@/lib/problems/codes";
+import { formatProblemCode } from "@/lib/problems/codes";
 import type { ParsedBundle } from "./parse";
 import type { ValidationReport } from "./validate";
 import { BUNDLE_LIMITS } from "./schema";
 
-export interface ExecuteErrorEntry {
+interface ExecuteErrorEntry {
   index: number;
   sourcePath: string;
   error: string;
@@ -101,19 +98,22 @@ export async function executeImport(params: {
       const uploaded = await uploadFile({
         file: bytes,
         prefix: uploadPrefix,
-        // Import images aren't bounded by the single-upload 4 MB form
-        // cap — the ZIP itself is already capped at BUNDLE_LIMITS.maxBytes.
-        maxBytes: BUNDLE_LIMITS.maxBytes,
+        // Same per-image cap as the editor (the validator already
+        // rejected anything larger): print embeds these in memory.
+        maxBytes: BUNDLE_LIMITS.maxImageBytes,
       });
       imageUrlByFilename.set(filename, {
         ...uploaded,
         originalFilename: filename,
       });
     } catch (e) {
+      // Storage errors carry bucket names / request ids — log them,
+      // show the teacher a generic line.
+      console.error(`[import] image upload failed: images/${filename}`, e);
       errorLog.push({
         index: 0,
         sourcePath: `images/${filename}`,
-        error: `Image upload failed: ${e instanceof Error ? e.message : String(e)}`,
+        error: "Rasmni saqlab bo'lmadi",
       });
     }
   });
@@ -126,7 +126,7 @@ export async function executeImport(params: {
       errorLog.push({
         index: v.index,
         sourcePath: v.sourcePath,
-        error: v.errors.join("; ") || "Validation error",
+        error: v.errors.join("; ") || "Tekshiruv xatosi",
       });
       continue;
     }
@@ -136,7 +136,7 @@ export async function executeImport(params: {
       errorLog.push({
         index: v.index,
         sourcePath: v.sourcePath,
-        error: "Internal: parsed problem missing for validation entry",
+        error: "Ichki xatolik: masala topilmadi",
       });
       continue;
     }
@@ -188,14 +188,11 @@ export async function executeImport(params: {
         );
         const [maxRow] = await tx
           .select({
-            maxCode: sql<string | null>`max(${problems.code})`,
+            maxSeq: sql<number | null>`max(substr(${problems.code}, 2)::bigint)::float8`,
           })
-          .from(problems);
-        const maxCode = maxRow?.maxCode ?? null;
-        const seq = maxCode ? parseProblemCodeSeq(maxCode) : 0;
-        const code = formatProblemCode(
-          Number.isFinite(seq) ? seq + 1 : 1
-        );
+          .from(problems)
+          .where(sql`${problems.code} ~ '^P[0-9]+$'`);
+        const code = formatProblemCode((maxRow?.maxSeq ?? 0) + 1);
 
         const [createdProblem] = await tx
           .insert(problems)
@@ -260,8 +257,9 @@ export async function executeImport(params: {
       errorLog.push({
         index: v.index,
         sourcePath: v.sourcePath,
-        error: e instanceof Error ? e.message : String(e),
+        error: "Masalani saqlab bo'lmadi",
       });
+      console.error(`[import] insert failed: ${v.sourcePath}`, e);
     }
   }
 

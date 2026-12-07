@@ -3,7 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { background, deliver } from "@/lib/telegram/notify";
+import { appButton, background, deliver } from "@/lib/telegram/notify";
 import { formatDue } from "./due";
 
 /**
@@ -50,9 +50,40 @@ export async function notifyNewSubmission(submissionId: string): Promise<void> {
     if (!row) return;
     await deliver(
       Number(row.telegram_id),
-      `Yangi yechim keldi: ${row.student_name} — "${row.course_title}", "${row.point_title}".`
+      `Yangi yechim keldi: ${row.student_name} — "${row.course_title}", "${row.point_title}".`,
+      appButton("Baholash", `/tg/t/${submissionId}`)
     );
   })().catch((e) => console.error("[notify] new submission:", e));
+  await background(task);
+}
+
+/**
+ * "Sizga kurs ochildi" to students of a published course: the given ones
+ * (just enrolled) or, without `studentIds`, everyone enrolled (the course
+ * was just published). Only students the bot can write to — it may not
+ * start a conversation itself. Runs in the background.
+ */
+export async function notifyEnrolled(courseId: string, studentIds?: string[]): Promise<void> {
+  if (studentIds && studentIds.length === 0) return;
+  const only = studentIds
+    ? sql`AND stu.id IN (${sql.join(studentIds.map((id) => sql`${id}::uuid`), sql`, `)})`
+    : sql``;
+  const task = (async () => {
+    const rows = (await db.execute(sql`
+      SELECT stu.telegram_id, c.title
+      FROM course_enrollments e
+      JOIN courses c ON c.id = e.course_id
+      JOIN users u ON u.id = c.owner_id
+      JOIN students stu ON stu.id = e.student_id
+      WHERE c.id = ${courseId} AND c.status = 'published' AND u.disabled_at IS NULL
+        AND e.removed_at IS NULL
+        AND stu.bot_started_at IS NOT NULL AND stu.bot_blocked_at IS NULL ${only}
+    `)) as unknown as Array<{ telegram_id: string | number; title: string }>;
+    const button = appButton("Kursni ochish", `/tg/c/${courseId}`);
+    for (const r of rows) {
+      await deliver(Number(r.telegram_id), `Sizga "${r.title}" kursi ochildi.`, button);
+    }
+  })().catch((e) => console.error("[notify] enrolled:", e));
   await background(task);
 }
 
@@ -61,8 +92,8 @@ export async function notifyNewSubmission(submissionId: string): Promise<void> {
  * student who hasn't handed in a test/problem step due within 24 h. The
  * due_reminders insert and the selection are one statement, so each
  * student × step × due date is messaged at most once even if runs overlap.
- * shortcut: a marker is written before the send, so a failed send isn't
- * retried; move to a queue with retries if delivery matters more.
+ * A send that fails for a transient reason gives its marker back, so the
+ * next run tries again; returns how many were handled (sent or blocked).
  */
 export async function sendDueReminders(now = new Date()): Promise<number> {
   const at = ts(now);
@@ -95,16 +126,29 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
     telegram_id: string | number;
     course_title: string;
     point_title: string;
+    step_id: string;
+    student_id: string;
   }>;
+  let handled = 0;
   for (const r of rows) {
-    await deliver(
+    const result = await deliver(
       Number(r.telegram_id),
       `Eslatma: "${r.course_title}" kursidagi "${r.point_title}" ` +
         `${r.kind === "test" ? "testi" : "masalasi"} muddati tugashiga 1 kundan kam qoldi ` +
-        `(${formatDue(r.due_at)}). Hali topshirmadingiz.`
+        `(${formatDue(r.due_at)}). Hali topshirmadingiz.`,
+      appButton("Topshiriqni ochish", `/tg/s/${r.step_id}`)
     );
+    if (result === "failed") {
+      await db
+        .execute(
+          sql`DELETE FROM due_reminders WHERE step_id = ${r.step_id} AND student_id = ${r.student_id}`
+        )
+        .catch((e) => console.error("[notify] reminder marker:", e));
+    } else {
+      handled++;
+    }
   }
-  return rows.length;
+  return handled;
 }
 
 /**
@@ -130,6 +174,9 @@ export async function sendTeacherDigests(now = new Date()): Promise<number> {
       JOIN submissions sub ON sub.step_id = s.id AND sub.kind = 'problem'
       WHERE o.notify_digest AND o.telegram_id IS NOT NULL AND o.disabled_at IS NULL
         AND sub.created_at <= ${at}
+        -- Only rows either count needs, not the whole history.
+        AND (sub.status = 'submitted'
+          OR sub.created_at > coalesce(o.last_digest_at, ${at} - interval '24 hours'))
       GROUP BY o.id
     ) d
     WHERE u.id = d.id AND d.fresh > 0
@@ -138,7 +185,8 @@ export async function sendTeacherDigests(now = new Date()): Promise<number> {
   for (const r of rows) {
     await deliver(
       Number(r.telegram_id),
-      `Kunlik hisobot: ${r.fresh} ta yangi yechim keldi. Baholanmagan: ${r.pending} ta.`
+      `Kunlik hisobot: ${r.fresh} ta yangi yechim keldi. Baholanmagan: ${r.pending} ta.`,
+      appButton("Topshiriqlar", "/tg/t")
     );
   }
   return rows.length;

@@ -12,6 +12,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useConfirm } from "@/components/confirm-dialog";
+import { toast } from "@/components/toast";
+import { actionErrorMessage } from "@/components/action-error";
 import {
   createTeacherAction,
   updateTeacherAction,
@@ -53,18 +56,35 @@ export function TeacherRowActions({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function run(fn: () => Promise<{ error: string } | { success: true; path?: string } | void>) {
+  const { confirm, confirmDialog } = useConfirm();
+
+  function run(
+    fn: () => Promise<{ error: string } | { success: true; path?: string } | void>,
+    success?: string
+  ) {
     setError(null);
     startTransition(async () => {
-      const res = await fn();
-      if (res && "error" in res) setError(res.error);
-      else if (res && "path" in res && res.path) setLinkPath(res.path);
+      try {
+        const res = await fn();
+        if (res && "error" in res) setError(res.error);
+        else {
+          if (res && "path" in res && res.path) setLinkPath(res.path);
+          if (success) toast(success);
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
+      }
     });
   }
 
   return (
     <div className="flex items-center justify-end gap-1">
-      {error && <span className="text-xs text-destructive mr-2">{error}</span>}
+      {confirmDialog}
+      {error && (
+        <span role="alert" className="text-xs text-destructive mr-2">
+          {error}
+        </span>
+      )}
       {!teacher.disabled && (
         <Button
           variant="ghost"
@@ -103,14 +123,19 @@ export function TeacherRowActions({
           variant={teacher.disabled ? "outline" : "ghost"}
           size="sm"
           disabled={isPending}
-          onClick={() => {
-            if (
-              !teacher.disabled &&
-              !confirm(`${teacher.fullName} bloklansinmi? U tizimdan chiqariladi.`)
-            ) {
-              return;
+          onClick={async () => {
+            if (!teacher.disabled) {
+              const ok = await confirm({
+                title: `${teacher.fullName} bloklansinmi?`,
+                description: "U tizimdan chiqariladi.",
+                confirmLabel: "Bloklash",
+              });
+              if (!ok) return;
             }
-            run(() => setTeacherDisabledAction(teacher.id, !teacher.disabled));
+            run(
+              () => setTeacherDisabledAction(teacher.id, !teacher.disabled),
+              teacher.disabled ? "Faollashtirildi" : "Bloklandi"
+            );
           }}
         >
           {teacher.disabled ? "Faollashtirish" : "Bloklash"}
@@ -147,17 +172,25 @@ function TeacherDialog({
   const [isPending, startTransition] = useTransition();
 
   function onSave() {
+    if (isPending || !fullName.trim() || !email.trim()) return;
     setError(null);
     const payload = { fullName, email, telegramId };
     startTransition(async () => {
-      if (teacher) {
-        const res = await updateTeacherAction(teacher.id, payload);
-        if ("error" in res) setError(res.error);
-        else onClose();
-      } else {
-        const res = await createTeacherAction(payload);
-        if ("error" in res) setError(res.error);
-        else setLinkPath(res.path);
+      try {
+        if (teacher) {
+          const res = await updateTeacherAction(teacher.id, payload);
+          if ("error" in res) setError(res.error);
+          else {
+            toast("Saqlandi");
+            onClose();
+          }
+        } else {
+          const res = await createTeacherAction(payload);
+          if ("error" in res) setError(res.error);
+          else setLinkPath(res.path);
+        }
+      } catch (e) {
+        setError(actionErrorMessage(e));
       }
     });
   }
@@ -180,6 +213,13 @@ function TeacherDialog({
             {teacher ? "O'qituvchini tahrirlash" : "Yangi o'qituvchi"}
           </DialogTitle>
         </DialogHeader>
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave();
+          }}
+        >
         <div className="space-y-3">
           <div className="space-y-1">
             <Label htmlFor="teacher-name">Ism-familiya</Label>
@@ -208,19 +248,29 @@ function TeacherDialog({
               placeholder="Masalan: 123456789"
             />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isPending}
+          >
             Bekor qilish
           </Button>
           <Button
-            onClick={onSave}
+            type="submit"
             disabled={isPending || !fullName.trim() || !email.trim()}
           >
             {isPending ? "Saqlanmoqda…" : "Saqlash"}
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

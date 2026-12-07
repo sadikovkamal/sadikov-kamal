@@ -96,31 +96,22 @@ function CategoryCard({
   onEdit: () => void;
 }) {
   return (
-    // Card is the navigation click target. The pen icon is a nested
-    // <button>; pointer/keyboard events on it stopPropagation so
-    // editing doesn't double-trigger navigation.
+    // Card is the navigation click target for the mouse. The pen and
+    // the name are real buttons; they stopPropagation so a click
+    // doesn't double-trigger.
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`${name} toifasidagi mavzularni ko'rish`}
       onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
       className={cn(
         "group relative rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm",
         "hover:ring-foreground/25 hover:shadow-md transition-all cursor-pointer",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]",
+        "focus-within:ring-foreground/25",
         "px-4 py-4 min-h-[120px]",
         "flex flex-col justify-between gap-3"
       )}
     >
       {/* Top row: code chip + dedicated edit button */}
       <div className="flex items-start justify-between">
-        <code className="font-mono text-[10px] tabular-nums text-muted-foreground/70 leading-none">
+        <code className="font-mono text-[10px] tabular-nums text-muted-foreground leading-none">
           {code}
         </code>
         <button
@@ -129,18 +120,13 @@ function CategoryCard({
             e.stopPropagation();
             onEdit();
           }}
-          onKeyDown={(e) => {
-            // Enter/Space on the pen must edit, not navigate. The
-            // outer div's keyboard handler would otherwise fire too.
-            if (e.key === "Enter" || e.key === " ") e.stopPropagation();
-          }}
           aria-label={`${name} toifasini tahrirlash`}
           // Always visible but dim until hover/focus, so touch users
           // can see it without hovering and mouse users get a clear
           // affordance the moment they enter the card.
           className={cn(
             "size-6 inline-flex items-center justify-center rounded-md",
-            "text-muted-foreground/60 cursor-pointer",
+            "text-muted-foreground cursor-pointer",
             "hover:bg-muted hover:text-foreground",
             "group-hover:text-muted-foreground",
             "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]",
@@ -152,9 +138,19 @@ function CategoryCard({
       </div>
 
       {/* Name — focal */}
-      <div className="text-base font-semibold tracking-tight leading-tight">
+      {/* The name is the real control for keyboard / screen readers;
+          the card's onClick only widens the mouse target. */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+        aria-label={`${name} toifasidagi mavzularni ko'rish`}
+        className="self-start text-left text-base font-semibold tracking-tight leading-tight cursor-pointer rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]"
+      >
         {name}
-      </div>
+      </button>
 
       {/* Bottom: problem count — always shown, even when zero, so the
           card's bottom edge stays visually aligned across the grid. */}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatDateTime } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -68,7 +69,7 @@ export default async function ProblemDetailPage({
     <div className="space-y-5">
       {/* Breadcrumb */}
       <nav
-        aria-label="Breadcrumb"
+        aria-label="Yo'l"
         className="flex items-center gap-1 text-xs text-muted-foreground"
       >
         <Link
@@ -95,7 +96,7 @@ export default async function ProblemDetailPage({
           <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted/60 rounded px-2 py-1 shrink-0">
             {p.code}
           </code>
-          <h1 className="text-xl font-semibold tracking-tight min-w-0 break-words">
+          <h1 className="text-2xl font-semibold tracking-tight min-w-0 break-words">
             {p.source?.name ?? "Masala"}
           </h1>
         </div>
@@ -226,11 +227,7 @@ export default async function ProblemDetailPage({
                   dateTime={p.createdAt.toISOString()}
                   className="tabular-nums text-xs text-foreground/80"
                 >
-                  {p.createdAt.toLocaleDateString("uz-UZ", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
+                  {formatDateTime(p.createdAt)}
                 </time>
               </MetaRow>
 

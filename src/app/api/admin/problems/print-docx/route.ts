@@ -6,6 +6,8 @@ import { buildDocx } from "@/lib/print/docx";
 import { fetchImageBytesBatch } from "@/lib/print/r2-fetch";
 import { printConfigSchema } from "@/lib/print/types";
 import { sniffImageMime } from "@/lib/storage/image-mime";
+import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { PROBLEM_IMAGE_KEY_RE } from "@/lib/problems/orphans";
 import { getProblemsForPrint } from "@/lib/problems/queries";
 
 import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
@@ -16,7 +18,7 @@ import { PRINT_LIMIT } from "@/app/admin/problems/_constants";
  * Generates a .docx worksheet for the given ordered problem IDs and
  * returns the binary payload directly. Replaces the prior
  * `generatePrintDocxAction` server action so we are no longer constrained
- * by the ~4.5 MB server-action response budget on Vercel — a 25-problem
+ * by the server-action response budget — a 25-problem
  * bundle with embedded images can easily exceed that, and exceeding the
  * budget made the whole call fail with a generic "Hujjat tayyorlashda
  * xatolik" message because the binary was being shipped back through the
@@ -82,7 +84,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid input");
+    return jsonError(400, "Noto'g'ri so'rov");
   }
 
   try {
@@ -99,10 +101,30 @@ export async function POST(request: Request): Promise<Response> {
       ...p.images,
       ...(withSolutions ? p.solutions.flatMap((s) => s.images) : []),
     ]);
+    // Bodies can reference images no table row tracks (imported solution
+    // images, a ref pasted from another problem). Bodies arrive with
+    // `r2:` refs already resolved to `<base>/<key>`, so pick those up too
+    // — otherwise they print as "[rasm yuklanmadi]".
+    const base = getR2PublicUrlOrEmpty();
+    if (base) {
+      const known = new Set(allImages.map((img) => img.url));
+      const bodies = problems.flatMap((p) => [
+        p.bodyMd,
+        ...(withSolutions ? p.solutions.map((s) => s.bodyMd) : []),
+      ]);
+      for (const md of bodies) {
+        for (const m of md.matchAll(/\]\(\s*([^)\s]+)/g)) {
+          const url = m[1]!;
+          if (!url.startsWith(`${base}/`) || known.has(url)) continue;
+          const storageKey = url.slice(base.length + 1);
+          if (!PROBLEM_IMAGE_KEY_RE.test(storageKey)) continue;
+          known.add(url);
+          allImages.push({ storageKey, url, altText: null });
+        }
+      }
+    }
     const storageKeys = allImages.map((img) => img.storageKey);
-    const batchResult = await fetchImageBytesBatch(storageKeys, {
-      concurrency: 10,
-    });
+    const batchResult = await fetchImageBytesBatch(storageKeys);
 
     // Re-key by URL (the markdown references images by URL). Bytes are
     // sniffed, not trusted: uploads only admit png/jpg/gif, which docx

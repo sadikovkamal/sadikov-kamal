@@ -6,6 +6,7 @@ import { getViewedTeacher } from "@/lib/auth/scope";
 import { stopViewAsAction } from "./teachers/_actions";
 import { logoutAction } from "./_actions/logout";
 import { SidebarShell } from "./sidebar-shell";
+import { Toaster } from "@/components/toast";
 
 const SIDEBAR_COOKIE = "sidebar:collapsed";
 
@@ -30,7 +31,7 @@ export default async function AdminLayout({
   const initialCollapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "1";
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-dvh md:flex bg-background">
       <SidebarShell
         initialCollapsed={initialCollapsed}
         user={{ fullName: user.fullName, email: user.email, initials }}
@@ -38,10 +39,15 @@ export default async function AdminLayout({
         roles={{ admin: user.isAdmin, teacher: user.isTeacher || !!viewed }}
       />
 
-      {/* Content area — fills remaining width, internal max-width per page. */}
-      <main className="flex-1 min-w-0 overflow-x-auto">
+      {/* Content area — fills remaining width, internal max-width per page.
+          No overflow here: a scroll container would stop the view-as
+          banner (and page-level sticky elements) from sticking. */}
+      <main className="flex-1 min-w-0">
         {viewed && (
-          <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b bg-amber-50 px-6 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <div
+            role="status"
+            className="sticky top-12 md:top-0 z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b bg-amber-50 px-4 md:px-6 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+          >
             <span>
               <strong className="font-medium">{viewed.fullName}</strong>{" "}
               ma&apos;lumotlari — faqat ko&apos;rish rejimi
@@ -56,10 +62,11 @@ export default async function AdminLayout({
             </form>
           </div>
         )}
-        <div className="mx-auto w-full max-w-screen-2xl px-6 py-6 lg:px-8 lg:py-8">
+        <div className="mx-auto w-full max-w-screen-2xl px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-8">
           {children}
         </div>
       </main>
+      <Toaster />
     </div>
   );
 }

@@ -24,7 +24,7 @@ const IMPORT_KEY_RE = /^imports\/[A-Za-z0-9_-]+\.zip$/;
 
 const IMPORT_CONTENT_TYPE = "application/zip";
 
-export interface UploadUrlSuccess {
+interface UploadUrlSuccess {
   success: true;
   uploadUrl: string;
   storageKey: string;
@@ -46,8 +46,7 @@ export type PreviewResult = PreviewSuccess | { error: string };
 
 /**
  * Stage 0: hand the browser a short-lived presigned PUT so it can upload
- * the ZIP straight to R2, bypassing Vercel's ~4.5 MB server-action body
- * cap. The browser then references the returned `storageKey` for both
+ * the ZIP straight to R2, bypassing the server-action body cap. The browser then references the returned `storageKey` for both
  * the preview and execute stages.
  */
 export async function createImportUploadUrlAction(): Promise<UploadUrlResult> {
@@ -88,7 +87,10 @@ async function readStagedBundle(
     // Check size before downloading: the presigned PUT can't cap it.
     const size = await getObjectSize(storageKey);
     if (size !== null && size > MAX_IMPORT_BYTES) return tooBig;
-    bytes = await getObjectBytes(storageKey);
+    // The object can be overwritten between the HEAD and the GET (the
+    // presigned URL stays valid for minutes), so the download is capped
+    // too: one byte past the limit is enough to know it's oversized.
+    bytes = await getObjectBytes(storageKey, { maxBytes: MAX_IMPORT_BYTES });
   } catch {
     return {
       error: "Yuklangan faylni o'qib bo'lmadi. Qaytadan urinib ko'ring.",
