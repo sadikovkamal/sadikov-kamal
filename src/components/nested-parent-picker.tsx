@@ -10,7 +10,6 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -156,79 +155,91 @@ export function NestedParentPicker({
   const selectedName = value
     ? (options.find((o) => o.id === value)?.name ?? null)
     : null;
+  // Ancestor names of the selection ("Algebra / Tengsizliklar"), so the
+  // trigger shows where in the tree the parent sits.
+  const selectedTrail = useMemo(() => {
+    if (!value) return [] as string[];
+    const byId = new Map(options.map((o) => [o.id, o]));
+    const trail: string[] = [];
+    let cur = byId.get(value)?.parentId ?? null;
+    let guard = 0;
+    while (cur && guard++ < 32) {
+      const o = byId.get(cur);
+      if (!o) break;
+      trail.unshift(o.name);
+      cur = o.parentId;
+    }
+    return trail;
+  }, [options, value]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button
+          <button
             type="button"
-            variant="outline"
             id={id}
-            className="w-full justify-between font-normal"
+            className="inp flex h-11 items-center gap-2 text-left text-base hover:border-ink3 aria-expanded:border-acc aria-expanded:shadow-[0_0_0_3px_var(--g-acc-soft)] sm:h-9 md:text-[13.5px]"
           >
             {selectedName ? (
-              <span className="truncate text-sm">{selectedName}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-1">
+                {selectedTrail.length > 0 && (
+                  <span className="max-w-[55%] shrink-0 truncate text-ink3">
+                    {selectedTrail.join(" / ")} /
+                  </span>
+                )}
+                <span className="truncate text-ink">{selectedName}</span>
+              </span>
             ) : (
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Layers className="size-3.5" aria-hidden />
-                {noneLabel}
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-ink2">
+                <Layers className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                <span className="truncate">{noneLabel}</span>
               </span>
             )}
-            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
+            <ChevronsUpDown className="size-4 shrink-0 text-ink3" aria-hidden />
+          </button>
         }
       />
       <PopoverContent
-        className="w-(--anchor-width) p-0"
+        className="w-(--anchor-width) max-w-[calc(100vw-2rem)] min-w-64 gap-0 overflow-hidden p-0"
         align="start"
       >
         {/* Search — flat string-match across all node names, with
             ancestor auto-expansion so a deep match doesn't hide behind
             a collapsed parent. */}
-        <div className="flex items-center gap-2 border-b px-3 py-2">
-          <Search
-            className="size-3.5 text-muted-foreground shrink-0"
-            aria-hidden
-          />
+        <label className="flex items-center gap-2 border-b border-line px-3">
+          <Search className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          <span className="sr-only">{searchPlaceholder}</span>
           <input
             type="text"
             aria-label={searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
-            className="flex-1 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+            className="h-11 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink3 sm:h-10 md:text-[13.5px]"
           />
-        </div>
+        </label>
 
-        <div className="max-h-[320px] overflow-auto py-1">
+        <div className="max-h-[min(320px,50dvh)] overflow-auto overscroll-contain p-1">
           {/* Root / "no parent" choice — always rendered first so the
               admin can clear a previously-set parent in one click. */}
           <button
             type="button"
             onClick={() => pick(null)}
+            aria-pressed={value === null}
             className={cn(
-              "w-full flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-muted text-left",
-              value === null &&
-                "bg-[var(--accent-brand)]/5 text-[var(--accent-brand-strong)] font-medium"
+              "flex min-h-11 w-full items-center gap-2 rounded-[7px] px-2 text-left text-[13.5px] transition-colors sm:min-h-9",
+              value === null ? "bg-acc-soft font-medium text-acc-ink" : "text-ink2 hover:bg-s2 hover:text-ink"
             )}
           >
-            <span className="size-4 shrink-0" aria-hidden />
-            <Layers
-              className="size-3.5 text-muted-foreground shrink-0"
-              aria-hidden
-            />
+            <span className="size-5 shrink-0" aria-hidden />
+            <Layers className="size-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="flex-1">{noneLabel}</span>
-            {value === null && (
-              <Check
-                className="size-3.5 text-[var(--accent-brand)] shrink-0"
-                aria-hidden
-              />
-            )}
+            {value === null && <Check className="size-3.5 shrink-0 text-acc-ink" aria-hidden />}
           </button>
 
           {tree.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+            <p className="px-3 py-6 text-center text-[12.5px] text-ink3">
               {searchLower ? "Topilmadi" : "Bo'sh"}
             </p>
           ) : (
@@ -285,12 +296,10 @@ function TreeRows({
           <div key={node.option.id}>
             <div
               className={cn(
-                "flex items-stretch gap-1.5 pr-2 text-sm transition-colors",
-                isSelected
-                  ? "bg-[var(--accent-brand)]/5"
-                  : "hover:bg-muted/60"
+                "flex items-center gap-1 rounded-[7px] pr-2 text-[13.5px] transition-colors",
+                isSelected ? "bg-acc-soft" : "hover:bg-s2"
               )}
-              style={{ paddingLeft: `${depth * 16 + 8}px` }}
+              style={{ paddingLeft: `${Math.min(depth, 6) * 14 + 4}px` }}
             >
               {hasChildren ? (
                 <button
@@ -301,36 +310,28 @@ function TreeRows({
                     e.stopPropagation();
                     onToggleCollapse(node.option.id);
                   }}
-                  className="my-1 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80 shrink-0"
-                  aria-label={
-                    isCollapsed
-                      ? `${node.option.name}ni ochish`
-                      : `${node.option.name}ni yopish`
-                  }
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink3 hover:bg-s3 hover:text-ink sm:size-7"
+                  aria-label={`${node.option.name} — ${isCollapsed ? "ochish" : "yopish"}`}
                   aria-expanded={!isCollapsed}
                 >
                   <Chevron className="size-3.5" aria-hidden />
                 </button>
               ) : (
-                <span className="my-1 size-5 shrink-0" aria-hidden />
+                <span className="inline-flex size-9 shrink-0 items-center justify-center sm:size-7" aria-hidden>
+                  <span className="dot text-line2" />
+                </span>
               )}
               <button
                 type="button"
                 onClick={() => onPick(node.option.id)}
                 className={cn(
-                  "flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left cursor-pointer",
-                  isSelected &&
-                    "font-medium text-[var(--accent-brand-strong)]"
+                  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-left sm:min-h-9",
+                  isSelected ? "font-medium text-acc-ink" : depth === 0 ? "font-medium text-ink" : "text-ink2 hover:text-ink"
                 )}
                 aria-pressed={isSelected}
               >
-                <span className="truncate flex-1">{node.option.name}</span>
-                {isSelected && (
-                  <Check
-                    className="size-3.5 text-[var(--accent-brand)] shrink-0"
-                    aria-hidden
-                  />
-                )}
+                <span className="flex-1 truncate">{node.option.name}</span>
+                {isSelected && <Check className="size-3.5 shrink-0 text-acc-ink" aria-hidden />}
               </button>
             </div>
 

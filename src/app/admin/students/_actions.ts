@@ -4,16 +4,17 @@ import { hitRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getOwnerScope, requireWriteOwner } from "@/lib/auth/scope";
-import { notify } from "@/lib/telegram/notify";
+import { appButton, notify } from "@/lib/telegram/notify";
 import {
-  addStudent,
+  cancelStudentRequest,
   createInvite,
   removeStudent,
   renameStudent,
+  requestStudent,
+  requestText,
   revokeInvite,
   studentInputSchema,
   StudentConflictError,
-  welcomeText,
 } from "@/lib/students/mutations";
 import { inviteUrl } from "@/lib/students/queries";
 
@@ -44,12 +45,24 @@ export async function addStudentAction(raw: unknown): Promise<ActionResult> {
     return { error: RATE_LIMIT_MESSAGE };
   }
   try {
-    await addStudent(ownerId, parsed.data);
+    await requestStudent(ownerId, parsed.data);
   } catch (e) {
-    return { error: friendly(e, "O'quvchini qo'shib bo'lmadi") };
+    return { error: friendly(e, "So'rov yuborib bo'lmadi") };
   }
   const { user } = await getOwnerScope();
-  await notify(parsed.data.telegramId, welcomeText(user.fullName));
+  await notify(parsed.data.telegramId, requestText(user.fullName), appButton("Tasdiqlash", "/tg"));
+  revalidatePath("/admin/students");
+  return { success: true };
+}
+
+export async function cancelStudentRequestAction(requestId: string): Promise<ActionResult> {
+  const ownerId = await requireWriteOwner();
+  if (!idSchema.safeParse(requestId).success) return { error: "Noto'g'ri identifikator" };
+  try {
+    await cancelStudentRequest(ownerId, requestId);
+  } catch (e) {
+    return { error: friendly(e, "So'rovni bekor qilib bo'lmadi") };
+  }
   revalidatePath("/admin/students");
   return { success: true };
 }

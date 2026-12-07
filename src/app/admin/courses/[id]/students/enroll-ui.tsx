@@ -1,10 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import { Search, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { enrollStudentsAction, unenrollStudentAction } from "../../_actions";
 import { ErrorText, useAction } from "../../course-ui";
 import { useConfirm } from "@/components/confirm-dialog";
+
+function initials(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
+}
 
 export function EnrollForm({
   courseId,
@@ -14,12 +28,15 @@ export function EnrollForm({
   students: { id: string; fullName: string }[];
 }) {
   const [picked, setPicked] = useState<string[]>([]);
+  const [q, setQ] = useState("");
   const { error, isPending, run } = useAction();
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? students.filter((s) => s.fullName.toLowerCase().includes(needle)) : students;
   return (
     <form
-      className="space-y-2"
+      className="flex flex-col gap-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         run(
@@ -29,29 +46,55 @@ export function EnrollForm({
         );
       }}
     >
-      <ul className="max-h-72 overflow-y-auto divide-y rounded-xl ring-1 ring-foreground/10 bg-card text-sm">
-        {students.map((s) => (
-          <li key={s.id}>
-            <label className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-muted/50">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={picked.includes(s.id)}
-                onChange={() => toggle(s.id)}
-              />
-              {s.fullName}
-            </label>
-          </li>
-        ))}
+      {students.length > 6 && (
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink3"
+            aria-hidden
+          />
+          <Input
+            type="search"
+            aria-label="O'quvchi qidirish"
+            placeholder="Ism bo'yicha…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="pl-9 max-sm:h-11"
+          />
+        </div>
+      )}
+      <ul className="max-h-72 overflow-y-auto rounded-[10px] border border-line bg-bg" aria-label="Guruhdagi o'quvchilar">
+        {shown.length === 0 && (
+          <li className="px-3 py-5 text-center text-[13px] text-ink3">Hech kim topilmadi.</li>
+        )}
+        {shown.map((s) => {
+          const on = picked.includes(s.id);
+          return (
+            <li key={s.id} className="border-b border-line last:border-b-0">
+              <label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-[13.5px] text-ink transition-colors hover:bg-s2",
+                  on && "bg-acc-soft hover:bg-acc-soft"
+                )}
+              >
+                <input type="checkbox" className="size-4 shrink-0" checked={on} onChange={() => toggle(s.id)} />
+                <span className="av size-6 text-[10px]" aria-hidden>
+                  {initials(s.fullName)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{s.fullName}</span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={isPending || picked.length === 0}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" className="max-sm:h-11 max-sm:flex-1" disabled={isPending || picked.length === 0}>
           {picked.length > 0 ? `${picked.length} ta biriktirish` : "Biriktirish"}
         </Button>
         <Button
           type="button"
           size="sm"
           variant="ghost"
+          className="max-sm:h-11"
           onClick={() => setPicked(picked.length === students.length ? [] : students.map((s) => s.id))}
         >
           {picked.length === students.length ? "Hech birini" : "Hammasini tanlash"}
@@ -76,14 +119,16 @@ export function UnenrollButton({
   return (
     <>
       {error && (
-        <span role="alert" className="text-xs text-destructive">
+        <span role="alert" className="text-[12px] text-err">
           {error}
         </span>
       )}
       <Button
         variant="ghost"
         size="sm"
+        className="max-sm:size-11 max-sm:px-0"
         disabled={isPending}
+        aria-label={`${name} — kursdan chiqarish`}
         onClick={async () => {
           const ok = await confirm({
             title: `${name} kursdan chiqarilsinmi?`,
@@ -99,7 +144,8 @@ export function UnenrollButton({
           }
         }}
       >
-        {isPending ? "Chiqarilmoqda…" : "Chiqarish"}
+        <UserMinus data-icon="inline-start" />
+        <span className="max-sm:sr-only">{isPending ? "Chiqarilmoqda…" : "Chiqarish"}</span>
       </Button>
       {confirmDialog}
     </>

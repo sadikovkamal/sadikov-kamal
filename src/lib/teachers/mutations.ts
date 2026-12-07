@@ -35,7 +35,7 @@ function conflict(e: unknown): never {
 
 /**
  * Create a teacher with an unusable password, the default age ladder,
- * and a 48h "set password" token (returned raw, shown once). The
+ * and a 24h "set password" token (returned raw, shown once). The
  * problem bank and the rest of the taxonomy start empty.
  */
 export async function createTeacher(

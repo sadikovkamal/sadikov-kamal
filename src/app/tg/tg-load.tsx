@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Clock, Lock, RotateCw, Search, Send, TriangleAlert, WifiOff } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useTelegram } from "./telegram-provider";
+import { Screen, ScreenSkeleton } from "./tg-ui";
 import { goBack } from "./use-back";
 
 export type Load<T> =
@@ -215,19 +218,27 @@ export function LoadScreen({
 }: {
   state: Load<unknown>;
   reload: () => void;
-  /** Shape of the placeholder while loading. */
+  /** Shape of the placeholder while loading (kept for callers; one Grafit skeleton). */
   skeleton?: "list" | "page";
 }) {
+  void skeleton;
   const { status, webApp } = useTelegram();
   const router = useRouter();
   if (status === "outside") {
-    return <Message title="Ilovani Telegram orqali oching" />;
+    return (
+      <Message
+        icon={<Send />}
+        title="Ilovani Telegram orqali oching"
+        text="Bu sahifa Telegram Mini App ichida ishlaydi."
+      />
+    );
   }
   // status "error" = the Telegram SDK script failed to load: reload the page.
   const retry = status === "ready" ? reload : () => location.reload();
   if (state.kind === "offline" || (status === "error" && !navigator.onLine)) {
     return (
       <Message
+        icon={<WifiOff />}
         title="Internet aloqasi yo'q"
         text="Aloqani tekshirib, qayta urinib ko'ring."
         onRetry={retry}
@@ -236,16 +247,16 @@ export function LoadScreen({
   }
   if (state.kind === "error") {
     const back = (
-      <button type="button" onClick={() => goBack(router)} className={BUTTON}>
+      <button type="button" onClick={() => goBack(router)} className={BUTTON_SECONDARY}>
         Orqaga
       </button>
     );
     if (state.status === 401) {
       // initData is fixed at launch and expires: only reopening renews it.
       return (
-        <Message title="Sessiya tugadi" text="Ilovani yopib, qayta oching.">
+        <Message icon={<Clock />} title="Sessiya tugadi" text="Ilovani yopib, qayta oching.">
           {webApp && (
-            <button type="button" onClick={() => webApp.close()} className={BUTTON}>
+            <button type="button" onClick={() => webApp.close()} className={BUTTON_PRIMARY}>
               Ilovani yopish
             </button>
           )}
@@ -254,18 +265,18 @@ export function LoadScreen({
     }
     if (state.status === 403) {
       return state.message ? (
-        <Message title="Hozircha yopiq" text={state.message}>
+        <Message icon={<Lock />} title="Hozircha yopiq" text={state.message}>
           {back}
         </Message>
       ) : (
-        <Message title="Ruxsat yo'q" text="Bu bo'lim sizning hisobingiz uchun emas.">
+        <Message icon={<Lock />} title="Ruxsat yo'q" text="Bu bo'lim sizning hisobingiz uchun emas.">
           {back}
         </Message>
       );
     }
     if (state.status === 404) {
       return (
-        <Message title="Topilmadi" text="Bu sahifa o'chirilgan yoki siz uchun yopilgan.">
+        <Message icon={<Search />} title="Topilmadi" text="Bu sahifa o'chirilgan yoki siz uchun yopilgan.">
           {back}
         </Message>
       );
@@ -276,16 +287,23 @@ export function LoadScreen({
   }
   if (status === "error" || state.kind === "error") {
     return (
-      <Message title="Xatolik yuz berdi" text="Ma'lumotni yuklab bo'lmadi." onRetry={retry} />
+      <Message
+        icon={<TriangleAlert />}
+        tone="err"
+        title="Xatolik yuz berdi"
+        text="Ma'lumotni yuklab bo'lmadi."
+        onRetry={retry}
+      />
     );
   }
-  return <Skeleton shape={skeleton} />;
+  return <ScreenSkeleton />;
 }
 
 function RateLimited({ seconds, text, onRetry }: { seconds?: number; text?: string; onRetry: () => void }) {
   const left = useCountdown(seconds);
   return (
     <Message
+      icon={<Clock />}
       title="Juda ko'p so'rov"
       text={text ?? "Birozdan keyin qayta urinib ko'ring."}
       onRetry={onRetry}
@@ -301,53 +319,33 @@ export function StaleBanner({ state, reload }: { state: Load<unknown>; reload: (
   return (
     <div
       role="status"
-      className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-sm"
+      className="flex items-center justify-between gap-3 rounded-[10px] border border-line bg-s2 px-3 py-2 text-[13px] text-ink2"
     >
-      <span>{state.stale === "offline" ? "Internet aloqasi yo'q" : "Ma'lumot yangilanmadi"}</span>
-      <button type="button" onClick={reload} className="min-h-9 shrink-0 font-medium text-accent-brand">
+      <span className="flex items-center gap-2">
+        {state.stale === "offline" ? (
+          <WifiOff className="size-4 shrink-0 text-ink3" aria-hidden />
+        ) : (
+          <TriangleAlert className="size-4 shrink-0 text-warn" aria-hidden />
+        )}
+        {state.stale === "offline" ? "Internet aloqasi yo'q" : "Ma'lumot yangilanmadi"}
+      </span>
+      <button type="button" onClick={reload} className="acc -mr-1 inline-flex min-h-9 shrink-0 items-center px-1 font-medium">
         Yangilash
       </button>
     </div>
   );
 }
 
-const BUTTON = "min-h-11 rounded-lg bg-primary px-4 py-2 text-primary-foreground disabled:opacity-40";
+const BUTTON_PRIMARY = "btn p lg mt-1 w-full max-w-sm";
+const BUTTON_SECONDARY = "btn lg mt-1 w-full max-w-sm";
 
-function Skeleton({ shape }: { shape: "list" | "page" }) {
-  const bar = "animate-pulse rounded bg-muted";
-  return (
-    <main className="mx-auto w-full max-w-md flex-1 space-y-4 p-4" aria-busy="true">
-      <p className="sr-only" role="status">
-        Yuklanmoqda…
-      </p>
-      <div className={`${bar} h-6 w-1/2`} />
-      {shape === "list" ? (
-        [0, 1, 2].map((i) => (
-          <div key={i} className="space-y-3 rounded-xl bg-card p-3">
-            <div className={`${bar} h-4 w-2/3`} />
-            <div className={`${bar} h-3 w-1/3`} />
-            <div className={`${bar} h-2 w-full`} />
-          </div>
-        ))
-      ) : (
-        <>
-          <div className={`${bar} h-3 w-1/3`} />
-          <div className="space-y-3 rounded-xl bg-card p-3">
-            <div className={`${bar} h-4 w-full`} />
-            <div className={`${bar} h-4 w-5/6`} />
-            <div className={`${bar} h-4 w-2/3`} />
-            <div className={`${bar} h-24 w-full`} />
-          </div>
-        </>
-      )}
-    </main>
-  );
-}
-
+/** Full-screen centered message: icon tile, title, text, optional retry/actions. */
 export function Message({
   title,
   text,
   busy,
+  icon,
+  tone = "neutral",
   onRetry,
   retryDisabled,
   retryLabel,
@@ -356,25 +354,39 @@ export function Message({
   title: string;
   text?: string;
   busy?: boolean;
+  /** lucide icon (or BrandMark) shown in a 64px tile above the title. */
+  icon?: React.ReactNode;
+  tone?: "neutral" | "err";
   onRetry?: () => void;
   retryDisabled?: boolean;
   retryLabel?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <main
-      className="flex w-full flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
-      aria-busy={busy}
-      role={busy ? undefined : "status"}
-    >
-      <h1 className="text-xl font-semibold">{title}</h1>
-      {text && <p className="text-muted-foreground">{text}</p>}
+    <Screen className="items-center justify-center gap-3.5 px-6 py-10 text-center" aria-busy={busy}>
+      {icon && (
+        <span
+          className={cn(
+            "rise flex size-16 items-center justify-center rounded-[16px] border [&_svg]:size-7",
+            tone === "err" ? "border-transparent bg-err-soft text-err" : "border-line bg-s2 text-ink2"
+          )}
+          aria-hidden
+        >
+          {icon}
+        </span>
+      )}
+      <h1 className="disp text-[24px] leading-tight text-ink" role={busy ? undefined : "status"}>
+        {title}
+      </h1>
+      {text && <p className="muted max-w-sm text-[14px]">{text}</p>}
+      {busy && <span className="spin" aria-hidden />}
       {onRetry && (
-        <button type="button" onClick={onRetry} disabled={retryDisabled} className={BUTTON}>
+        <button type="button" onClick={onRetry} disabled={retryDisabled} className={cn(BUTTON_PRIMARY, "disabled:opacity-50")}>
+          <RotateCw aria-hidden />
           {retryLabel ?? "Qayta urinish"}
         </button>
       )}
       {children}
-    </main>
+    </Screen>
   );
 }

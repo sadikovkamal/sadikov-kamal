@@ -6,12 +6,11 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
+  Plus,
   Search,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -29,7 +28,8 @@ import type { Topic } from "@/db/schema";
  * - Default collapsed so the first impression is the root taxonomy.
  * - Search filters by name (case-insensitive); matches auto-expand
  *   ancestors so the row stays visible.
- * - Selected topics are shown as removable badges below the trigger.
+ * - Selected topics are shown as removable chips inside the input-like
+ *   field, followed by the popover trigger ("+ qo'shish").
  */
 export function TopicTreePicker({
   id,
@@ -125,49 +125,78 @@ export function TopicTreePicker({
   );
 
   return (
-    <div className="space-y-2">
-      <Popover open={open} onOpenChange={setOpen}>
+    <div
+      className={cn(
+        "flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-[8px] border bg-bg px-1.5 py-1.5 transition-[border-color,box-shadow] md:min-h-9 md:py-1",
+        open
+          ? "border-acc shadow-[0_0_0_3px_var(--g-acc-soft)]"
+          : "border-line2"
+      )}
+    >
+      {/* Selected chips (removable) */}
+      {selected.map((t) => (
+        <span key={t.id} className="chip a h-7 gap-1 pr-0.5 md:h-6">
+          <span className="max-w-[220px] truncate">{t.name}</span>
+          <button
+            type="button"
+            aria-label={`${t.name} ni olib tashlash`}
+            title="Olib tashlash"
+            onClick={() => toggleSelect(t.id)}
+            className="inline-flex size-6 items-center justify-center rounded-[4px] hover:bg-acc-soft md:size-5"
+          >
+            <X className="size-3" aria-hidden />
+          </button>
+        </span>
+      ))}
+
+      <Popover
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setSearch("");
+        }}
+      >
         <PopoverTrigger
           render={
-            <Button
+            <button
               id={id}
               type="button"
-              variant="outline"
-              className="w-full justify-between"
+              className="flex min-h-8 min-w-[140px] flex-1 items-center justify-between gap-2 rounded-[6px] px-1.5 text-left text-[13px] text-ink3 outline-none hover:text-ink2 focus-visible:outline-2 focus-visible:outline-acc-ink md:min-h-7"
             >
-              <span className="text-sm text-muted-foreground">
-                {selected.length === 0
-                  ? "Mavzularni tanlang…"
-                  : `${selected.length} ta tanlangan`}
+              <span className="flex items-center gap-1.5">
+                <Plus className="size-3.5" aria-hidden />
+                {selected.length === 0 ? "Mavzularni tanlang…" : "qo'shish"}
               </span>
-              <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-            </Button>
+              <ChevronsUpDown className="size-3.5 shrink-0" aria-hidden />
+            </button>
           }
         />
         <PopoverContent
-          className="w-(--anchor-width) p-0"
+          className="w-[min(400px,calc(100vw-16px))] gap-0 overflow-hidden p-0"
           align="start"
+          sideOffset={8}
         >
           {/* Search bar */}
-          <div className="flex items-center gap-2 border-b px-3 py-2">
-            <Search
-              className="size-3.5 text-muted-foreground shrink-0"
-              aria-hidden
-            />
+          <div className="flex items-center gap-2 border-b border-line px-3">
+            <Search className="size-4 shrink-0 text-ink3" aria-hidden />
             <input
               type="text"
               aria-label="Mavzu qidirish"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Mavzu qidirish…"
-              className="flex-1 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink3 md:h-10 md:text-sm"
             />
           </div>
 
           {/* Tree */}
-          <div className="max-h-[320px] overflow-auto py-1">
+          <div
+            role="group"
+            aria-label="Mavzular"
+            className="max-h-[min(360px,calc(var(--available-height,60vh)-110px))] overflow-auto overscroll-contain p-1.5"
+          >
             {tree.length === 0 ? (
-              <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+              <p className="subtle px-3 py-6 text-center text-[13px]">
                 Mavzular topilmadi
               </p>
             ) : (
@@ -184,27 +213,17 @@ export function TopicTreePicker({
               />
             )}
           </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2">
+            <p className="subtle text-[11.5px]">
+              {"Faqat ichki mavzu tanlanadi — guruhlar ochiladi."}
+            </p>
+            <span className="mono shrink-0 text-[11px] text-ink3 tnum">
+              {selected.length} ta
+            </span>
+          </div>
         </PopoverContent>
       </Popover>
-
-      {/* Selected badges */}
-      {selected.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {selected.map((t) => (
-            <Badge key={t.id} variant="secondary" className="gap-1">
-              {t.name}
-              <button
-                type="button"
-                aria-label={`${t.name} ni olib tashlash`}
-                onClick={() => toggleSelect(t.id)}
-                className="hover:opacity-70"
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -250,13 +269,13 @@ function TreeRows({
               aria-checked={parentSet.has(node.topic.id) ? undefined : isSelected}
               tabIndex={parentSet.has(node.topic.id) ? undefined : 0}
               className={cn(
-                "group flex items-center gap-1.5 px-2 py-1.5 text-sm rounded-sm transition-colors",
+                "group flex min-h-11 items-center gap-2 rounded-[6px] pr-2 text-[13.5px] transition-colors md:min-h-8 md:text-[13px]",
                 parentSet.has(node.topic.id)
-                  ? "cursor-default text-muted-foreground"
-                  : "cursor-pointer hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-brand)]",
-                isSelected && "bg-[var(--accent-brand)]/5"
+                  ? "cursor-pointer text-ink2 hover:bg-s2"
+                  : "cursor-pointer text-ink hover:bg-s2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-acc-ink",
+                isSelected && "bg-acc-soft hover:bg-acc-soft"
               )}
-              style={{ paddingLeft: `${depth * 16 + 8}px` }}
+              style={{ paddingLeft: `${depth * 18 + 4}px` }}
               aria-disabled={parentSet.has(node.topic.id) || undefined}
               aria-label={
                 parentSet.has(node.topic.id) ? undefined : node.topic.name
@@ -267,7 +286,11 @@ function TreeRows({
                   : undefined
               }
               onClick={() => {
-                if (parentSet.has(node.topic.id)) return;
+                // Group rows can't be picked — clicking them expands instead.
+                if (parentSet.has(node.topic.id)) {
+                  if (hasChildren) onToggleCollapse(node.topic.id);
+                  return;
+                }
                 onToggleSelect(node.topic.id);
               }}
               onKeyDown={(e) => {
@@ -285,7 +308,7 @@ function TreeRows({
                     e.stopPropagation();
                     onToggleCollapse(node.topic.id);
                   }}
-                  className="size-4 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground shrink-0"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-ink3 hover:bg-s3 hover:text-ink md:size-6"
                   aria-label={
                     isCollapsed
                       ? `${node.topic.name}ni ochish`
@@ -296,30 +319,38 @@ function TreeRows({
                   <Chevron className="size-3.5" aria-hidden />
                 </button>
               ) : (
-                <span className="size-4 shrink-0" aria-hidden />
+                <span className="size-8 shrink-0 md:size-6" aria-hidden />
               )}
 
-              {/* Checkbox-like indicator */}
-              <span
-                className={cn(
-                  "shrink-0 size-4 rounded border flex items-center justify-center transition-colors",
-                  isSelected
-                    ? "border-[var(--accent-brand)] bg-[var(--accent-brand)] text-white"
-                    : "border-foreground/20 bg-card"
-                )}
-                aria-hidden
-              >
-                {isSelected && <Check className="size-3" strokeWidth={3} />}
-              </span>
+              {/* Checkbox-like indicator (leaf rows only) */}
+              {!parentSet.has(node.topic.id) && (
+                <span
+                  className={cn(
+                    "flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
+                    isSelected
+                      ? "border-acc bg-acc text-white"
+                      : "border-line2 bg-bg"
+                  )}
+                  aria-hidden
+                >
+                  {isSelected && <Check className="size-3" strokeWidth={3} />}
+                </span>
+              )}
 
               <span
                 className={cn(
-                  "truncate flex-1",
-                  isSelected && "font-medium text-[var(--accent-brand-strong)]"
+                  "min-w-0 flex-1 truncate",
+                  isSelected && "font-medium text-acc-ink",
+                  parentSet.has(node.topic.id) && "font-medium"
                 )}
               >
                 {node.topic.name}
               </span>
+              {parentSet.has(node.topic.id) && (
+                <span className="mono shrink-0 text-[10.5px] text-ink3">
+                  guruh
+                </span>
+              )}
             </div>
 
             {hasChildren && !isCollapsed && (

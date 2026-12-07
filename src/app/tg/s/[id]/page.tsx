@@ -2,6 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, FileText, ListChecks, Lock, Play, Sigma, VideoOff } from "lucide-react";
+import { EmptyState } from "@/components/grafit";
+import { cn } from "@/lib/utils";
 import { VideoEmbed } from "@/components/video-embed";
 import { DueBadge } from "../../due-badge";
 import { useClosingConfirmation, useTelegram } from "../../telegram-provider";
@@ -9,6 +12,7 @@ import { LoadScreen, StaleBanner, useTgJson } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
 import { useBack } from "../../use-back";
 import { useSwipe } from "../../use-swipe";
+import { Progress, Screen } from "../../tg-ui";
 import { TestPanel, type Attempts, type Draft, type SubmissionRow } from "./test-panel";
 import { ProblemPanel } from "./problem-panel";
 
@@ -36,6 +40,14 @@ interface StepView {
   solution?: { correctOptionId: string | null; answers: string[]; explanationMd: string | null } | null;
   solutions?: string[] | null;
 }
+
+const KIND_LABEL = { text: "Matn", video: "Video", test: "Test", problem: "Masala" } as const;
+const KIND_ICON: Record<keyof typeof KIND_LABEL, React.ReactNode> = {
+  text: <FileText />,
+  video: <Play />,
+  test: <ListChecks />,
+  problem: <Sigma />,
+};
 
 /** One step: text (KaTeX), video, problem or test, with prev/next. */
 export default function StudentStepPage() {
@@ -70,26 +82,67 @@ export default function StudentStepPage() {
   if (!v) return <LoadScreen state={state} reload={reload} skeleton="page" />;
   const attempted = (v.submissions?.length ?? 0) > 0;
 
+  const hasOwnAction = !!v.attempts?.canSubmit && (v.step.kind === "test" || v.step.kind === "problem");
+  const nextBlocked = !v.nextId || v.nextLocked;
+  const isText = v.step.kind === "text";
+
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 p-4" {...swipe}>
+    <Screen className="gap-3.5" {...swipe}>
       <StaleBanner state={state} reload={reload} />
-      <header className="space-y-1">
-        <p className="text-xs text-muted-foreground">
-          {v.course.title} · {v.step.number}/{v.step.total}
-          {v.step.maxPoints !== null && ` · ${v.step.maxPoints} ball`}
+      <header className="rise flex flex-col gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <Progress
+            percent={(100 * v.step.number) / Math.max(1, v.step.total)}
+            label="Kursdagi o'rni"
+            className="flex-1"
+          />
+          <span className="mono subtle shrink-0 text-[12px]">
+            {v.step.number} / {v.step.total}
+          </span>
+        </div>
+        <p className="subtle truncate text-[12px]">
+          {v.course.title}
+          {v.step.maxPoints !== null && (
+            <>
+              {" · "}
+              <span className="mono">{v.step.maxPoints}</span> ball
+            </>
+          )}
         </p>
-        <h1 className="font-semibold">{v.step.pointTitle}</h1>
         {v.step.dueAt && (
           <p>
             <DueBadge dueAt={v.step.dueAt} done={attempted} />
           </p>
         )}
+        <div className="flex flex-col gap-1.5">
+          <span className="chip o self-start [&_svg]:size-3" aria-hidden>
+            {KIND_ICON[v.step.kind]}
+            {KIND_LABEL[v.step.kind]}
+          </span>
+          <h1 className="disp text-[24px] leading-[1.2] text-ink">{v.step.pointTitle}</h1>
+        </div>
       </header>
 
-      <div className="flex-1 space-y-4">
-        {v.bodyMd !== undefined && <TgMarkdown source={v.bodyMd} />}
+      <div className="flex flex-1 flex-col gap-4">
+        {v.bodyMd !== undefined &&
+          (v.step.kind === "problem" ? (
+            <div className="card rise d1 p-3.5">
+              <TgMarkdown source={v.bodyMd} className="read [&>:first-child]:mt-0 [&>:last-child]:mb-0" />
+            </div>
+          ) : (
+            <TgMarkdown
+              source={v.bodyMd}
+              className={cn("read rise d1", !isText && "[&>:first-child]:mt-0")}
+            />
+          ))}
         {v.step.kind === "video" &&
-          (v.videoId ? <VideoEmbed id={v.videoId} /> : <p className="text-sm text-muted-foreground">Video topilmadi.</p>)}
+          (v.videoId ? (
+            <div className="rise d1 overflow-hidden rounded-[12px] border border-line bg-s1" data-no-swipe>
+              <VideoEmbed id={v.videoId} />
+            </div>
+          ) : (
+            <EmptyState icon={<VideoOff />} title="Video topilmadi" className="card py-8" />
+          ))}
         {v.test && v.attempts && (
           <TestPanel
             key={`${v.step.id}:${v.submissions?.length ?? 0}`}
@@ -116,24 +169,42 @@ export default function StudentStepPage() {
         )}
       </div>
 
-      <nav className="flex gap-2" aria-label="Qadamlar orasida o'tish">
+      {(v.prevId || v.nextId) && (
+        <p className="subtle text-center text-[12px]" aria-hidden>
+          ← surib qadamlar orasida o&apos;ting →
+        </p>
+      )}
+      <nav className="grid grid-cols-2 gap-2" aria-label="Qadamlar">
         <button
           type="button"
           disabled={!v.prevId || draft === "busy"}
           onClick={() => v.prevId && go(v.prevId)}
-          className="min-h-12 flex-1 rounded-lg bg-secondary px-4 py-3 disabled:opacity-40"
+          className="btn lg w-full"
         >
+          <ChevronLeft aria-hidden />
           Oldingi
         </button>
         <button
           type="button"
-          disabled={!v.nextId || v.nextLocked || draft === "busy"}
+          disabled={nextBlocked || draft === "busy"}
           onClick={() => v.nextId && go(v.nextId)}
-          className="min-h-12 flex-1 rounded-lg bg-primary px-4 py-3 text-primary-foreground disabled:opacity-40"
+          // One indigo action per screen: when the step has its own submit
+          // (Telegram MainButton), "Keyingi" stays secondary.
+          className={cn("btn lg w-full", !hasOwnAction && !nextBlocked && "p")}
         >
-          {v.nextLocked ? "Keyingisi yopiq" : "Keyingi"}
+          {v.nextLocked ? (
+            <>
+              <Lock aria-hidden />
+              Keyingisi yopiq
+            </>
+          ) : (
+            <>
+              Keyingi
+              <ChevronRight aria-hidden />
+            </>
+          )}
         </button>
       </nav>
-    </main>
+    </Screen>
   );
 }

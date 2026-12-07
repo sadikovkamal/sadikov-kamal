@@ -6,13 +6,13 @@ import { db } from "@/db";
 import { passwordTokens, sessions, users } from "@/db/schema";
 import { generateSessionToken, hashSessionToken } from "@/lib/auth/tokens";
 
-const PASSWORD_TOKEN_TTL_MS = 48 * 60 * 60 * 1000;
+const PASSWORD_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 export const MIN_PASSWORD_LENGTH = 12;
 /** Same cost factor as login / seeds. */
 const BCRYPT_COST = 12;
 
 /**
- * Issue a one-time 48h link token for `userId`. Earlier unused tokens of
+ * Issue a one-time 24h link token for `userId`. Earlier unused tokens of
  * the user are revoked so only the newest link works. Returns the raw
  * token — it is shown once and never stored.
  */

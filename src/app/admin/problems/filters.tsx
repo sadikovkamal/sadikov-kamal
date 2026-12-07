@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import {
   ArrowDownAZ,
@@ -10,22 +10,20 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Filter,
   Hash,
   Library,
   Search,
+  SlidersHorizontal,
   Tags,
   Wrench,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
 import type { ProblemListSort } from "@/lib/problems/queries";
 
@@ -127,17 +125,22 @@ export function ProblemsFilterBar({
   topicsAvailable,
   methodsAvailable,
   sort,
+  total,
 }: {
   sourcesAvailable: FilterOption[];
   ageCategoriesAvailable: FilterOption[];
   topicsAvailable: FilterOption[];
   methodsAvailable: FilterOption[];
   sort: ProblemListSort;
+  /** Matching-row count, shown next to the sort control. */
+  total?: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [, startTransition] = useTransition();
+  // Phones only: the facet controls live in a collapsible panel.
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const search = params.get("q") ?? "";
   // The filter pipeline carries codes from URL → state → popover →
@@ -150,6 +153,13 @@ export function ProblemsFilterBar({
   const solutionsLabel =
     solutions === "yes" ? "Yechimi bor" : solutions === "no" ? "Yechimi yo'q" : null;
 
+  // Facets only (search has its own box) — drives the phone toggle badge.
+  const facetCount =
+    (solutionsLabel ? 1 : 0) +
+    sourceCodes.length +
+    ageCategoryCodes.length +
+    topicCodes.length +
+    methodCodes.length;
   const activeFilterCount =
     (search ? 1 : 0) +
     (solutionsLabel ? 1 : 0) +
@@ -260,81 +270,132 @@ export function ProblemsFilterBar({
   }
 
   return (
-    <div className="space-y-2">
-      {/* Primary row: search + filter popovers + sort */}
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchBox
-          initial={search}
-          onCommit={(v) => {
-            const next = new URLSearchParams(params.toString());
-            if (v) next.set("q", v);
-            else next.delete("q");
-            push(next);
-          }}
-        />
+    <div className="flex flex-col gap-3">
+      {/* Row 1: search + (phone) filter toggle + sort */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="flex items-center gap-2 sm:contents">
+          <SearchBox
+            initial={search}
+            onCommit={(v) => {
+              const next = new URLSearchParams(params.toString());
+              if (v) next.set("q", v);
+              else next.delete("q");
+              push(next);
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => setPanelOpen((o) => !o)}
+            aria-expanded={panelOpen}
+            aria-controls="problems-filter-panel"
+            className={cn(
+              "btn h-11 shrink-0 sm:hidden",
+              facetCount > 0 &&
+                "border-acc bg-acc-soft text-acc-ink hover:bg-acc-soft"
+            )}
+          >
+            <SlidersHorizontal aria-hidden />
+            Filtr
+            {facetCount > 0 && <span className="mono tnum">· {facetCount}</span>}
+            <ChevronDown
+              className={cn(
+                "size-3.5! opacity-70 transition-transform",
+                panelOpen && "rotate-180"
+              )}
+              aria-hidden
+            />
+          </button>
+        </div>
 
-        <FilterPopover
-          label="Manba"
-          icon={<Library className="size-3.5" aria-hidden />}
-          count={sourceCodes.length}
-          options={sourceOptionsByCode}
-          selected={sourceCodes}
-          onChange={(codes) => setCsv("source", codes)}
-          commitOnClose
-        />
-        <FilterPopover
-          label="Yosh toifasi"
-          icon={<Hash className="size-3.5" aria-hidden />}
-          count={ageCategoryCodes.length}
-          options={ageOptionsByCode}
-          selected={ageCategoryCodes}
-          onChange={(codes) => setCsv("ageCategory", codes)}
-          commitOnClose
-        />
-        <FilterPopover
-          label="Mavzular"
-          icon={<Tags className="size-3.5" aria-hidden />}
-          count={topicCodes.length}
-          options={topicOptionsByCode}
-          selected={topicCodes}
-          onChange={(codes) => setCsv("topic", codes)}
-          commitOnClose
-        />
-        <FilterPopover
-          label="Metodlar"
-          icon={<Wrench className="size-3.5" aria-hidden />}
-          count={methodCodes.length}
-          options={methodOptionsByCode}
-          selected={methodCodes}
-          onChange={(codes) => setCsv("method", codes)}
-          commitOnClose
-        />
-        <select
-          aria-label="Yechim bo'yicha filtr"
-          value={solutionsLabel ? solutions! : ""}
-          onChange={(e) => setSolutions(e.target.value)}
-          className="h-7 rounded-lg border border-input bg-background px-2 text-[0.8rem] outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        {/* Facets. Phones: a collapsible panel under the search; ≥640:
+            an inline wrap row next to the search. */}
+        <div
+          id="problems-filter-panel"
+          className={cn(
+            "flex-col gap-2 rounded-[12px] border border-line bg-s1 p-3 sm:flex sm:flex-1 sm:flex-row sm:flex-wrap sm:items-center sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0",
+            panelOpen ? "flex rise" : "hidden"
+          )}
         >
-          <option value="">Yechim: barchasi</option>
-          <option value="yes">Yechimi bor</option>
-          <option value="no">Yechimi yo&apos;q</option>
-        </select>
+          <p className="cap sm:hidden">Filtrlar</p>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <FilterPopover
+              label="Manba"
+              icon={<Library className="size-3.5" aria-hidden />}
+              count={sourceCodes.length}
+              options={sourceOptionsByCode}
+              selected={sourceCodes}
+              onChange={(codes) => setCsv("source", codes)}
+              commitOnClose
+            />
+            <FilterPopover
+              label="Yosh toifasi"
+              icon={<Hash className="size-3.5" aria-hidden />}
+              count={ageCategoryCodes.length}
+              options={ageOptionsByCode}
+              selected={ageCategoryCodes}
+              onChange={(codes) => setCsv("ageCategory", codes)}
+              commitOnClose
+            />
+            <FilterPopover
+              label="Mavzular"
+              icon={<Tags className="size-3.5" aria-hidden />}
+              count={topicCodes.length}
+              options={topicOptionsByCode}
+              selected={topicCodes}
+              onChange={(codes) => setCsv("topic", codes)}
+              commitOnClose
+            />
+            <FilterPopover
+              label="Metodlar"
+              icon={<Wrench className="size-3.5" aria-hidden />}
+              count={methodCodes.length}
+              options={methodOptionsByCode}
+              selected={methodCodes}
+              onChange={(codes) => setCsv("method", codes)}
+              commitOnClose
+            />
+          </div>
+          <label className="flex flex-col gap-1.5 sm:contents">
+            <span className="lbl sm:sr-only">Yechim</span>
+            <select
+              aria-label="Yechim bo'yicha filtr"
+              value={solutionsLabel ? solutions! : ""}
+              onChange={(e) => setSolutions(e.target.value)}
+              className={cn(
+                "inp h-11 text-base sm:h-[30px] sm:w-auto sm:text-[12.5px]",
+                solutionsLabel && "border-acc text-acc-ink"
+              )}
+            >
+              <option value="">Yechim: barchasi</option>
+              <option value="yes">Yechimi bor</option>
+              <option value="no">Yechimi yo&apos;q</option>
+            </select>
+          </label>
+          <div className="sm:hidden">
+            <SortMenu sort={sort} onChange={setSort} block />
+          </div>
+        </div>
 
-        <div className="ml-auto">
+        <div className="hidden sm:ml-auto sm:flex sm:items-center sm:gap-3">
+          {typeof total === "number" && (
+            <span className="subtle tnum text-[12.5px] whitespace-nowrap">
+              {total.toLocaleString("en-US").replace(/,/g, " ")} ta mos
+            </span>
+          )}
           <SortMenu sort={sort} onChange={setSort} />
         </div>
       </div>
 
       {/* Active filter chips */}
       {activeFilterCount > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-            <Filter className="size-3" aria-hidden />
-            Filterlar
-          </span>
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          aria-label="Faol filtrlar"
+          role="group"
+        >
           {search && (
             <ActiveChip
-              label={`"${search}"`}
+              label={`«${search}»`}
               onRemove={() => {
                 const next = new URLSearchParams(params.toString());
                 next.delete("q");
@@ -413,11 +474,16 @@ export function ProblemsFilterBar({
           <button
             type="button"
             onClick={clearAll}
-            className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2 px-1"
+            className="btn sm g relative after:absolute after:-inset-y-1.5 after:inset-x-0 sm:after:hidden"
           >
             Tozalash
           </button>
         </div>
+      )}
+      {typeof total === "number" && (
+        <p className="subtle tnum -mt-1 text-[12.5px] sm:hidden">
+          {total.toLocaleString("en-US").replace(/,/g, " ")} ta mos
+        </p>
       )}
     </div>
   );
@@ -450,38 +516,71 @@ function SearchBox({
     setCommitted(v);
     onCommit(v);
   };
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // "/" focuses the search from anywhere on the page (unless the user is
+  // already typing into a field).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.isContentEditable ||
+          t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT")
+      ) {
+        return;
+      }
+      e.preventDefault();
+      inputRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <form
+      role="search"
       onSubmit={(e) => {
         e.preventDefault();
         commit(value.trim());
       }}
-      className="relative flex-1 min-w-[200px] max-w-sm"
+      className="relative min-w-0 flex-1 sm:max-w-[320px] sm:min-w-[220px]"
     >
       <Search
-        className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink3"
         aria-hidden
       />
-      <Input
+      <input
+        ref={inputRef}
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Masala matni bo'yicha qidirish…"
-        className="pl-8 pr-8 h-8 text-[13px]"
+        className="inp h-11 pr-10 pl-9 text-base sm:h-8 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
         aria-label="Masala qidirish"
       />
-      {value && (
+      {value ? (
         <button
           type="button"
           onClick={() => {
             setValue("");
             commit("");
           }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 size-4 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground"
-          aria-label="Tozalash"
+          className="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-ink3 hover:bg-s2 hover:text-ink sm:size-7"
+          aria-label="Qidiruvni tozalash"
         >
-          <X className="size-3.5" />
+          <X className="size-3.5" aria-hidden />
         </button>
+      ) : (
+        <span
+          className="kbd pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 sm:inline-flex"
+          aria-hidden
+        >
+          /
+        </span>
       )}
     </form>
   );
@@ -617,27 +716,27 @@ export function FilterPopover({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger
         render={
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
             className={cn(
-              "gap-1.5",
-              shownCount > 0 &&
-                "ring-1 ring-[var(--accent-brand)]/30 bg-[var(--accent-brand-soft)]/40"
+              "btn sm h-11 min-w-0 justify-start sm:h-[30px] sm:justify-center",
+              shownCount > 0
+                ? "border-transparent bg-acc-soft text-acc-ink hover:border-acc hover:bg-acc-soft"
+                : "border-dashed bg-transparent text-ink2 hover:text-ink"
             )}
           >
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
               {icon}
-              {label}
+              <span className="truncate">{label}</span>
             </span>
             {shownCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-4 h-4 rounded-full bg-[var(--accent-brand)] text-white text-[10px] font-medium tabular-nums px-1">
-                {shownCount}
-              </span>
+              <span className="mono tnum text-[11.5px]">· {shownCount}</span>
             )}
-            <ChevronDown className="size-3 opacity-60" aria-hidden />
-          </Button>
+            <ChevronDown
+              className="ml-auto size-3! opacity-60 sm:ml-0"
+              aria-hidden
+            />
+          </button>
         }
       />
       <PopoverContent
@@ -645,47 +744,47 @@ export function FilterPopover({
         // Wider than the default w-72 so nested topic/source names
         // ("Ferma kichik teoremasi. Davomi…") don't truncate at depth ≥ 2.
         // max-w cap keeps it within the viewport on narrow screens.
-        className="w-96 max-w-[calc(100vw-2rem)] p-0"
+        className="w-96 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
         {options.length > 8 && (
-          <div className="relative border-b">
+          <div className="relative border-b border-line">
             <Search
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground pointer-events-none"
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink3"
               aria-hidden
             />
             <input
               type="text"
-              aria-label={`${label}: qidirish`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Qidirish…"
-              className="w-full bg-transparent pl-8 pr-2 py-2 text-xs outline-none placeholder:text-muted-foreground"
+              aria-label={`${label} bo'yicha qidirish`}
+              className="h-11 w-full bg-transparent pr-3 pl-9 text-base text-ink outline-none placeholder:text-ink3 sm:h-9 sm:text-[13px]"
               autoFocus
             />
           </div>
         )}
         {hasNesting && !query && (
-          <div className="flex items-center justify-end gap-2 border-b px-2 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-end gap-1 border-b border-line px-2 py-1">
             <button
               type="button"
               onClick={expandAll}
-              className="hover:text-foreground underline underline-offset-2"
+              className="btn sm g h-8 px-2 text-[12px] sm:h-6"
             >
               Hammasini ochish
             </button>
-            <span aria-hidden>·</span>
             <button
               type="button"
               onClick={collapseAll}
-              className="hover:text-foreground underline underline-offset-2"
+              className="btn sm g h-8 px-2 text-[12px] sm:h-6"
             >
               Yopish
             </button>
           </div>
         )}
-        <div className="max-h-64 overflow-auto py-1">
+        <div className="max-h-[min(20rem,50dvh)] overflow-auto overscroll-contain py-1">
           {visible.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+            <p className="subtle px-3 py-6 text-center text-[13px]">
+              <span className="math mr-1.5 text-[15px]">∅</span>
               Topilmadi
             </p>
           ) : (
@@ -693,12 +792,13 @@ export function FilterPopover({
               const isSelected = current.includes(o.id);
               const isExpanded = expanded.has(o.id);
               const indent = 6 + o.depth * 14;
+              const disabledRow = mode === "leaf-only" && o.hasChildren;
               return (
                 <div
                   key={o.id}
                   className={cn(
-                    "group/row flex items-center gap-1 pr-2.5 text-sm hover:bg-muted/60 transition-colors",
-                    isSelected && "bg-[var(--accent-brand-soft)]/60"
+                    "group/row flex items-center gap-1 pr-2.5 text-[13.5px] transition-colors hover:bg-s2",
+                    isSelected && "bg-acc-soft hover:bg-acc-soft"
                   )}
                   style={{ paddingLeft: `${indent}px` }}
                 >
@@ -710,7 +810,7 @@ export function FilterPopover({
                         e.stopPropagation();
                         toggleExpand(o.id);
                       }}
-                      className="shrink-0 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink3 hover:bg-s3 hover:text-ink sm:size-6"
                       aria-label={
                         isExpanded ? `${o.name}ni yopish` : `${o.name}ni ochish`
                       }
@@ -724,7 +824,7 @@ export function FilterPopover({
                       />
                     </button>
                   ) : (
-                    <span className="shrink-0 size-5" aria-hidden />
+                    <span className="size-9 shrink-0 sm:size-6" aria-hidden />
                   )}
 
                   {/* Row body — toggles selection. In leaf-only mode
@@ -735,44 +835,37 @@ export function FilterPopover({
                     role="checkbox"
                     aria-checked={isSelected}
                     onClick={() => {
-                      if (mode === "leaf-only" && o.hasChildren) return;
+                      if (disabledRow) return;
                       toggleSelect(o.id);
                     }}
-                    disabled={mode === "leaf-only" && o.hasChildren}
+                    disabled={disabledRow}
                     title={
-                      mode === "leaf-only" && o.hasChildren
+                      disabledRow
                         ? "Faqat ichki turkum tanlanadi — bu guruh"
                         : undefined
                     }
                     className={cn(
-                      "flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left",
-                      mode === "leaf-only" &&
-                        o.hasChildren &&
-                        "cursor-default text-muted-foreground"
+                      "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left text-ink sm:min-h-8",
+                      disabledRow && "cursor-default text-ink3"
                     )}
                   >
                     <span
                       className={cn(
-                        "shrink-0 size-4 rounded-[4px] border inline-flex items-center justify-center transition-colors",
+                        "inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
                         isSelected
-                          ? "bg-[var(--accent-brand)] border-[var(--accent-brand)] text-white"
-                          : "border-foreground/20"
+                          ? "border-acc bg-acc text-white"
+                          : "border-line2 bg-bg",
+                        disabledRow && "opacity-40"
                       )}
                       aria-hidden
                     >
                       {isSelected && (
-                        <Check
-                          className="size-3"
-                          strokeWidth={2.5}
-                          aria-hidden
-                        />
+                        <Check className="size-3" strokeWidth={2.5} />
                       )}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{o.name}</span>
                     {o.hasChildren && (
-                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
-                        guruh
-                      </span>
+                      <span className="cap shrink-0 text-[10px]">guruh</span>
                     )}
                   </button>
                 </div>
@@ -781,14 +874,14 @@ export function FilterPopover({
           )}
         </div>
         {current.length > 0 && (
-          <div className="flex items-center justify-between border-t px-2 py-1.5 text-[11px]">
-            <span className="text-muted-foreground tabular-nums">
+          <div className="flex items-center justify-between gap-2 border-t border-line bg-bg px-3 py-1.5">
+            <span className="subtle tnum text-[12px]">
               {current.length} ta tanlangan
             </span>
             <button
               type="button"
               onClick={() => change([])}
-              className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+              className="btn sm g h-9 sm:h-7"
             >
               Tozalash
             </button>
@@ -826,9 +919,12 @@ const SORT_OPTIONS: Array<{
 function SortMenu({
   sort,
   onChange,
+  block = false,
 }: {
   sort: ProblemListSort;
   onChange: (field: ProblemListSort["field"], dir: "asc" | "desc") => void;
+  /** Full-width trigger (phone filter panel). */
+  block?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const current = SORT_OPTIONS.find(
@@ -839,14 +935,24 @@ function SortMenu({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
-          <Button type="button" variant="outline" size="sm" className="gap-1.5">
+          <button
+            type="button"
+            aria-label={`Tartiblash: ${current?.label ?? "standart"}`}
+            className={cn(
+              "btn sm g h-11 sm:h-[30px]",
+              block && "w-full justify-start border-line2 bg-s2"
+            )}
+          >
             <CurrentIcon className="size-3.5" />
             <span>{current?.label ?? "Tartiblash"}</span>
-            <ChevronDown className="size-3 opacity-60" aria-hidden />
-          </Button>
+            <ChevronDown
+              className={cn("size-3! opacity-60", block && "ml-auto")}
+              aria-hidden
+            />
+          </button>
         }
       />
-      <PopoverContent align="end" className="w-56 p-1">
+      <PopoverContent align="end" className="w-60 gap-0.5 p-1">
         {SORT_OPTIONS.map((opt) => {
           const isActive =
             sort.field === opt.field && sort.direction === opt.direction;
@@ -855,23 +961,19 @@ function SortMenu({
             <button
               key={`${opt.field}-${opt.direction}`}
               type="button"
+              aria-pressed={isActive}
               onClick={() => {
                 onChange(opt.field, opt.direction);
                 setOpen(false);
               }}
               className={cn(
-                "w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left hover:bg-muted/60",
-                isActive && "bg-[var(--accent-brand-soft)]/60 font-medium"
+                "flex min-h-11 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13.5px] text-ink2 hover:bg-s2 hover:text-ink sm:min-h-8",
+                isActive && "bg-acc-soft text-acc-ink hover:bg-acc-soft hover:text-acc-ink"
               )}
             >
-              <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+              <Icon className="size-3.5 shrink-0" aria-hidden />
               <span className="flex-1">{opt.label}</span>
-              {isActive && (
-                <Check
-                  className="size-3.5 text-[var(--accent-brand-strong)]"
-                  aria-hidden
-                />
-              )}
+              {isActive && <Check className="size-3.5" aria-hidden />}
             </button>
           );
         })}
@@ -891,21 +993,19 @@ function ActiveChip({
   kind?: string;
   onRemove: () => void;
 }) {
+  // The whole chip is the remove button (board: "Mavzu: Algebra ✕").
+  // The ::after extends the hit area to 44px on phones.
   return (
-    <span className="inline-flex items-center gap-1 rounded-full ring-1 ring-foreground/10 bg-card px-2 py-0.5 text-[11px]">
-      {kind && (
-        <span className="text-muted-foreground">{kind}:</span>
-      )}
-      <span className="font-medium max-w-[160px] truncate">{label}</span>
-      <button
-        type="button"
-        onClick={onRemove}
-        className="size-3.5 inline-flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
-        aria-label={`${kind ? `${kind}: ` : ""}${label} — olib tashlash`}
-      >
-        <X className="size-2.5" />
-      </button>
-    </span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`${kind ? `${kind}: ` : ""}${label} — olib tashlash`}
+      className="btn sm relative h-8 max-w-full gap-1.5 border-transparent bg-acc-soft px-2.5 text-acc-ink after:absolute after:-inset-y-1.5 after:inset-x-0 hover:border-acc hover:bg-acc-soft sm:h-7 sm:after:hidden"
+    >
+      {kind && <span className="opacity-70">{kind}:</span>}
+      <span className="max-w-[180px] truncate font-medium">{label}</span>
+      <X className="size-3! opacity-80" aria-hidden />
+    </button>
   );
 }
 

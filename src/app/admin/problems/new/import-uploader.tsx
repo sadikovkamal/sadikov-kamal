@@ -5,9 +5,9 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
-  FileArchive,
-  Loader2,
+  FileCheck2,
   Upload,
   X,
 } from "lucide-react";
@@ -170,80 +170,148 @@ export function ImportUploader() {
     validation.errorCount === 0 &&
     validation.problems.length > 0;
 
+  const busy = isPreviewing || isImporting;
+  // Stepper: 1 Tanlash → 2 Tekshirish → 3 Tasdiq.
+  const step1Done = !!file;
+  const step2Done = !!preview || !!success;
+  const step3Done = !!success;
+
+  function acceptFile(f: File | null) {
+    setFile(f);
+    setStorageKey(null);
+    setPreview(null);
+    setSuccess(null);
+    setError(null);
+  }
+
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-4">
+      <ol
+        aria-label="Import bosqichlari"
+        className="grid grid-cols-3 gap-1.5 text-[12px]"
+      >
+        <Step
+          n={1}
+          label="Tanlash"
+          state={step1Done ? "done" : "active"}
+        />
+        <Step
+          n={2}
+          label="Tekshirish"
+          state={step2Done ? "done" : step1Done ? "active" : "todo"}
+          progress={isPreviewing ? (uploadPct ?? 100) : undefined}
+        />
+        <Step
+          n={3}
+          label="Tasdiq"
+          state={step3Done ? "done" : step2Done ? "active" : "todo"}
+        />
+      </ol>
+
       <input
         ref={inputRef}
         id="zip"
         type="file"
-        aria-label="ZIP arxiv"
-        tabIndex={-1}
         accept=".zip,application/zip"
         className="sr-only"
-        disabled={isPreviewing || isImporting}
-        onChange={(e) => {
-          setFile(e.target.files?.[0] ?? null);
-          setStorageKey(null);
-          setPreview(null);
-          setSuccess(null);
-          setError(null);
-        }}
+        tabIndex={-1}
+        aria-hidden
+        disabled={busy}
+        onChange={(e) => acceptFile(e.target.files?.[0] ?? null)}
       />
 
       {file ? (
-        <div className="flex items-center gap-2.5 rounded-lg ring-1 ring-foreground/10 bg-card px-3 py-2">
-          <div className="rounded-md bg-muted p-1.5 shrink-0">
-            <FileArchive
-              className="size-4 text-muted-foreground"
-              aria-hidden
-            />
-          </div>
-          <div className="flex-1 min-w-0 text-sm">
-            <p className="font-medium truncate">{file.name}</p>
-            <p className="text-muted-foreground text-xs tabular-nums">
+        <div className="card flex items-center gap-3 bg-bg p-3">
+          <span className="chip a mono shrink-0">.zip</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13.5px] font-medium text-ink">
+              {file.name}
+            </p>
+            <p className="subtle mono text-[11.5px] tnum">
               {(file.size / (1024 * 1024)).toFixed(2)} MB
             </p>
           </div>
           <button
             type="button"
             aria-label="Faylni olib tashlash"
-            disabled={isPreviewing || isImporting}
+            title="Faylni olib tashlash"
+            disabled={busy}
             onClick={reset}
-            className="text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="btn sm g ic max-sm:h-11 max-sm:w-11"
           >
-            <X className="size-4" />
+            <X aria-hidden />
           </button>
         </div>
       ) : (
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          disabled={isPreviewing || isImporting}
-          className="w-full flex flex-col items-center justify-center gap-1.5 rounded-lg ring-1 ring-dashed ring-foreground/15 bg-card/40 hover:bg-card hover:ring-foreground/25 transition-colors px-4 py-6 text-center disabled:opacity-50"
+          onDragOver={(e) => {
+            if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+            e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files?.[0];
+            if (f && /\.zip$/i.test(f.name)) acceptFile(f);
+          }}
+          disabled={busy}
+          className="flex w-full flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-line2 bg-bg px-4 py-6 text-center transition-colors hover:border-ink3 hover:bg-s2 disabled:opacity-45"
         >
-          <Upload className="size-4 text-muted-foreground" aria-hidden />
-          <span className="text-sm font-medium">Arxiv faylni tanlang</span>
-          <span className="text-xs text-muted-foreground">.zip</span>
+          <span className="flex size-10 items-center justify-center rounded-[10px] bg-s3 text-ink2">
+            <Upload className="size-[18px]" aria-hidden />
+          </span>
+          <span className="text-[13.5px] font-medium text-ink">
+            Arxivni tanlang yoki shu yerga tashlang
+          </span>
+          <span className="subtle mono text-[11.5px]">
+            .zip · {MAX_IMPORT_MB} MB gacha
+          </span>
         </button>
       )}
 
-      <Button
+      {isPreviewing && uploadPct !== null && (
+        <span
+          className="bar"
+          role="progressbar"
+          aria-label="Yuklanmoqda"
+          aria-valuenow={uploadPct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <i style={{ width: `${uploadPct}%` }} />
+        </span>
+      )}
+
+      <button
+        type="button"
         onClick={onPreview}
-        disabled={!file || isPreviewing || isImporting}
-        className="w-full"
+        disabled={!file || busy}
+        className="btn w-full max-sm:h-11"
       >
         {isPreviewing ? (
           <>
-            <Loader2 data-icon="inline-start" className="animate-spin" />
-            {uploadPct !== null ? `Yuklanmoqda… ${uploadPct}%` : "Tekshirilmoqda…"}
+            <span className="spin" aria-hidden />
+            {uploadPct !== null
+              ? `Yuklanmoqda… ${uploadPct}%`
+              : "Tekshirilmoqda…"}
           </>
         ) : (
-          "Tekshirish"
+          <>
+            <FileCheck2 aria-hidden />
+            Tekshirish
+          </>
         )}
-      </Button>
+      </button>
 
       {error && (
-        <p role="alert" className="text-xs text-destructive leading-relaxed">{error}</p>
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-[8px] border border-[color-mix(in_oklab,var(--g-err)_35%,transparent)] bg-err-soft px-3 py-2 text-[12.5px] leading-relaxed text-err"
+        >
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {error}
+        </p>
       )}
 
       {/* Validation result modal */}
@@ -255,21 +323,16 @@ export function ImportUploader() {
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
+            <p className="cap">ZIP import · tekshiruv</p>
             <DialogTitle className="flex items-center gap-2">
               {isClean ? (
                 <>
-                  <CheckCircle2
-                    className="size-4 text-emerald-600"
-                    aria-hidden
-                  />
+                  <CheckCircle2 className="size-4 text-ok" aria-hidden />
                   Arxiv tayyor
                 </>
               ) : (
                 <>
-                  <AlertTriangle
-                    className="size-4 text-destructive"
-                    aria-hidden
-                  />
+                  <AlertTriangle className="size-4 text-err" aria-hidden />
                   Arxivda xatolik bor
                 </>
               )}
@@ -317,10 +380,13 @@ export function ImportUploader() {
       >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Tasdiqlash</DialogTitle>
+            <DialogTitle>Importni tasdiqlang</DialogTitle>
             <DialogDescription>
-              {preview?.parsedSummary.problemCount} ta masala bazaga qo&apos;shiladi.
-              Bu amalni bekor qilib bo&apos;lmaydi. Davom etamizmi?
+              <span className="disp text-ink">
+                {preview?.parsedSummary.problemCount} ta masala
+              </span>{" "}
+              bazaga qo&apos;shiladi. Bu amalni bekor qilib bo&apos;lmaydi.
+              Davom etamizmi?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -334,7 +400,7 @@ export function ImportUploader() {
             <Button onClick={onExecute} disabled={isImporting}>
               {isImporting ? (
                 <>
-                  <Loader2 data-icon="inline-start" className="animate-spin" />
+                  <span className="spin" aria-hidden />
                   Qo&apos;shilmoqda…
                 </>
               ) : (
@@ -354,8 +420,9 @@ export function ImportUploader() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
+            <p className="cap">ZIP import · natija</p>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />
+              <CheckCircle2 className="size-4 text-ok" aria-hidden />
               {success?.successCount} ta masala qo&apos;shildi
             </DialogTitle>
             <DialogDescription>
@@ -363,26 +430,29 @@ export function ImportUploader() {
             </DialogDescription>
           </DialogHeader>
           {success && success.errors.length > 0 && (
-            <div className="rounded-md ring-1 ring-amber-500/40 bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-              <p className="text-xs font-medium">
+            <div
+              role="status"
+              className="rounded-[8px] border border-[color-mix(in_oklab,var(--g-warn)_35%,transparent)] bg-warn-soft px-3 py-2.5 text-warn"
+            >
+              <p className="flex items-center gap-2 text-[12.5px] font-medium">
+                <span className="dot" aria-hidden />
                 {success.totalCount - success.successCount} ta masala
-                o&apos;tkazib yuborildi:
+                o&apos;tkazib yuborildi
               </p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+              <ul className="mt-1.5 flex flex-col gap-0.5 pl-4 text-[12px] text-ink2">
                 {success.errors.map((e, i) => (
-                  <li key={i}>{e}</li>
+                  <li key={i} className="list-disc">
+                    {e}
+                  </li>
                 ))}
               </ul>
             </div>
           )}
           {success && success.createdCodes.length > 0 && (
-            <div className="max-h-48 overflow-auto rounded-md ring-1 ring-foreground/10 bg-muted/30 px-3 py-2">
+            <div className="max-h-48 overflow-auto rounded-[8px] border border-line bg-bg p-2.5">
               <div className="flex flex-wrap gap-1.5">
                 {success.createdCodes.map((c) => (
-                  <code
-                    key={c}
-                    className="inline-flex items-center rounded bg-card px-1.5 py-0.5 text-[10px] font-mono tabular-nums ring-1 ring-foreground/10"
-                  >
+                  <code key={c} className="chip mono text-acc-ink tnum">
                     {c}
                   </code>
                 ))}
@@ -408,6 +478,53 @@ export function ImportUploader() {
   );
 }
 
+function Step({
+  n,
+  label,
+  state,
+  progress,
+}: {
+  n: number;
+  label: string;
+  state: "todo" | "active" | "done";
+  /** 0-100 while this step is running. */
+  progress?: number;
+}) {
+  const fill =
+    state === "done" ? 100 : progress !== undefined ? progress : 0;
+  return (
+    <li
+      className="flex min-w-0 flex-col gap-1.5"
+      aria-current={state === "active" ? "step" : undefined}
+    >
+      <span className="bar">
+        {fill > 0 && (
+          <i
+            style={{ width: `${fill}%` }}
+            className={state === "done" ? "bg-ok" : undefined}
+          />
+        )}
+      </span>
+      <span
+        className={
+          state === "done"
+            ? "flex items-center gap-1 truncate text-ok"
+            : state === "active"
+              ? "truncate font-medium text-ink"
+              : "subtle truncate"
+        }
+      >
+        {state === "done" ? (
+          <Check className="size-3 shrink-0" strokeWidth={2.5} aria-hidden />
+        ) : (
+          <span className="mono">{n} ·</span>
+        )}{" "}
+        {label}
+      </span>
+    </li>
+  );
+}
+
 function ValidationDetails({
   validation,
   parsed,
@@ -415,84 +532,105 @@ function ValidationDetails({
   validation: NonNullable<PreviewSuccess["validation"]>;
   parsed: PreviewSuccess["parsedSummary"];
 }) {
+  const failed = validation.problems.filter((p) => p.status === "error");
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5 text-[11px]">
-        <SummaryChip label="Masalalar" value={parsed.problemCount} />
-        <SummaryChip label="Rasmlar" value={parsed.imageCount} />
-        {validation.okCount > 0 && (
-          <SummaryChip
-            label="To'g'ri"
-            value={validation.okCount}
-            tone="success"
-          />
-        )}
-        {validation.errorCount > 0 && (
-          <SummaryChip
-            label="Xato"
-            value={validation.errorCount}
-            tone="error"
-          />
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
+      <dl className="grid grid-cols-3 overflow-hidden rounded-[10px] border border-line">
+        <Metric label="Jami" value={parsed.problemCount} sub={`${parsed.imageCount} rasm`} />
+        <Metric label="To'g'ri" value={validation.okCount} tone="ok" />
+        <Metric
+          label="Xato"
+          value={validation.errorCount + validation.bundleErrors.length}
+          tone={
+            validation.errorCount + validation.bundleErrors.length > 0
+              ? "err"
+              : "neutral"
+          }
+        />
+      </dl>
 
       {validation.bundleErrors.length > 0 && (
-        <div className="rounded-md ring-1 ring-destructive/30 bg-destructive/5 p-3 text-xs space-y-1">
-          <p className="font-medium text-destructive">Arxiv darajasidagi xatolar</p>
-          <ul className="list-disc ml-4 text-destructive/90">
+        <div className="overflow-hidden rounded-[10px] border border-[color-mix(in_oklab,var(--g-err)_35%,transparent)] text-[12.5px]">
+          <p className="cap border-b border-line bg-err-soft px-3 py-2 text-err">
+            Arxiv darajasidagi xatolar
+          </p>
+          <ul className="bg-bg">
             {validation.bundleErrors.map((e, i) => (
-              <li key={`bundle-${i}-${e}`}>{e}</li>
+              <li
+                key={`bundle-${i}-${e}`}
+                className="flex gap-2.5 border-b border-line px-3 py-2 last:border-b-0"
+              >
+                <span className="mono shrink-0 text-err">!</span>
+                <span className="text-ink">{e}</span>
+              </li>
             ))}
           </ul>
         </div>
       )}
 
-      {validation.errorCount > 0 && (
-        <div className="space-y-1.5 max-h-64 overflow-auto">
-          {validation.problems
-            .filter((p) => p.status === "error")
-            .map((p) => (
-              <div
-                key={`${p.index}-${p.sourcePath}`}
-                className="rounded-md ring-1 ring-destructive/30 bg-destructive/5 p-2 text-xs"
-              >
-                <p className="font-mono text-[10px] text-muted-foreground">
+      {failed.length > 0 && (
+        <ul className="max-h-64 overflow-auto overscroll-contain rounded-[10px] border border-line bg-bg text-[12.5px]">
+          {failed.map((p) => (
+            <li
+              key={`${p.index}-${p.sourcePath}`}
+              className="flex gap-2.5 border-b border-line px-3 py-2.5 last:border-b-0"
+            >
+              <span className="mono shrink-0 text-err tnum">
+                #{String(p.index).padStart(2, "0")}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="mono truncate text-[11px] text-ink3">
                   {p.sourcePath}
                 </p>
-                <ul className="mt-1 space-y-0.5 text-destructive/90">
+                <ul className="mt-0.5 flex flex-col gap-0.5 text-ink">
                   {p.errors.map((e, i) => (
-                    <li key={`err-${i}-${e}`}>• {e}</li>
+                    <li key={`err-${i}-${e}`}>{e}</li>
                   ))}
                 </ul>
               </div>
-            ))}
-        </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-function SummaryChip({
+function Metric({
   label,
   value,
+  sub,
   tone = "neutral",
 }: {
   label: string;
   value: number;
-  tone?: "neutral" | "success" | "error";
+  sub?: string;
+  tone?: "neutral" | "ok" | "err";
 }) {
-  const styles =
-    tone === "success"
-      ? "ring-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
-      : tone === "error"
-        ? "ring-destructive/30 bg-destructive/5 text-destructive"
-        : "ring-foreground/10 bg-muted/40 text-muted-foreground";
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 ring-1 ${styles}`}
+    <div
+      className={
+        "flex flex-col gap-0.5 border-r border-line p-3 last:border-r-0 " +
+        (tone === "err" ? "bg-err-soft" : "")
+      }
     >
-      <span className="font-medium tabular-nums">{value}</span>
-      <span>{label}</span>
-    </span>
+      <dt
+        className={
+          "order-2 text-[12px] " +
+          (tone === "err" ? "text-err" : "subtle")
+        }
+      >
+        {label}
+        {sub && <span className="subtle"> · {sub}</span>}
+      </dt>
+      <dd
+        className={
+          "disp order-1 text-[24px] leading-7 tnum " +
+          (tone === "ok" ? "text-ok" : tone === "err" ? "text-err" : "text-ink")
+        }
+      >
+        {value}
+      </dd>
+    </div>
   );
 }

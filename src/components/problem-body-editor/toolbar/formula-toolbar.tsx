@@ -156,7 +156,7 @@ function ToolbarDivider() {
   return (
     <span
       aria-hidden
-      className="mx-0.5 h-7 w-px shrink-0 self-center bg-foreground/10"
+      className="mx-1 h-5 w-px shrink-0 self-center bg-line2"
     />
   );
 }
@@ -229,7 +229,7 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
   return (
     <div
       data-formula-tool
-      className="flex flex-wrap items-center gap-x-1 gap-y-1.5"
+      className="flex shrink-0 flex-nowrap items-center gap-0.5"
     >
       {TOOLBAR_CLUSTERS.map((cluster, ci) => (
         <Fragment key={cluster.name}>
@@ -246,7 +246,7 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
                     title={view.label}
                     aria-label={view.label}
                     data-formula-tool
-                    className="h-9 min-w-9 px-2"
+                    className="h-11 min-w-11 px-1.5 text-ink md:h-8 md:min-w-8"
                   >
                     <MathIcon
                       latex={view.triggerLatex}
@@ -257,18 +257,16 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
               />
               <PopoverContent
                 align="start"
-                className="max-h-[70vh] w-auto max-w-80 overflow-y-auto"
+                className="max-h-[min(70vh,var(--available-height,70vh))] w-auto max-w-[min(20rem,calc(100vw-16px))] gap-1 overflow-y-auto overscroll-contain"
                 data-formula-tool
               >
-                <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  {view.label}
-                </p>
+                <p className="cap px-1 pb-1">{view.label}</p>
                 {/* Sections composed from the view's source groups. */}
                 {composeSections(view).map(
                   (section, i) => (
                     <div key={section.label || i}>
                       {section.label ? (
-                        <p className="px-1 pb-1 pt-2 text-[10px] font-medium text-muted-foreground/80">
+                        <p className="subtle px-1 pt-2 pb-1 text-[11.5px] font-medium">
                           {section.label}
                         </p>
                       ) : null}
@@ -284,7 +282,7 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
                             // Don't steal focus from an open MathLive field on press.
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => insertTemplate(tpl)}
-                            className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-md ring-1 ring-foreground/10 transition-colors hover:bg-muted hover:ring-foreground/25 disabled:pointer-events-none disabled:opacity-50"
+                            className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[6px] border border-line bg-bg text-ink transition-colors hover:border-line2 hover:bg-s2 focus-visible:outline-2 focus-visible:outline-acc-ink disabled:pointer-events-none disabled:opacity-45 md:h-10 md:w-10"
                           >
                             <MathIcon
                               latex={tpl.latex}
@@ -319,14 +317,20 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
               title="Shrift va rang"
               aria-label="Shrift va rang"
               data-formula-tool
+              className="h-11 min-w-11 px-1.5 text-ink md:h-8 md:min-w-8"
             >
               <span className="font-bold italic">A</span>
             </Button>
           }
         />
-        <PopoverContent align="start" className="w-auto" data-formula-tool>
-          <p className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Shrift
+        <PopoverContent
+          align="start"
+          className="w-auto max-w-[calc(100vw-16px)] gap-1"
+          data-formula-tool
+        >
+          <p className="cap px-1 pb-1">Shrift</p>
+          <p className="subtle px-1 pb-1 text-[11.5px]">
+            Ochiq formuladagi belgilangan qismga qo&apos;llanadi
           </p>
           <div className="flex gap-1">
             {FONT_STYLES.map((s) => (
@@ -339,7 +343,7 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
                 data-formula-tool
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => wrapStyle(s.latex)}
-                className="flex h-9 w-9 items-center justify-center rounded-md ring-1 ring-foreground/10 transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+                className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-line bg-bg text-ink transition-colors hover:border-line2 hover:bg-s2 focus-visible:outline-2 focus-visible:outline-acc-ink disabled:pointer-events-none disabled:opacity-45 md:h-9 md:w-9"
               >
                 <span
                   className={
@@ -356,10 +360,8 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
             ))}
           </div>
 
-          <p className="px-1 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Rang
-          </p>
-          <div className="flex gap-1">
+          <p className="cap px-1 pt-2 pb-1">Rang</p>
+          <div className="flex flex-wrap gap-1">
             {TEXT_COLORS.map((c) => (
               <button
                 key={c.value}
@@ -370,16 +372,14 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
                 data-formula-tool
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => wrapStyle(`\\textcolor{${c.value}}{#@}`)}
-                className="h-7 w-7 rounded-md ring-1 ring-foreground/15 transition-transform hover:scale-110 disabled:pointer-events-none disabled:opacity-50"
+                className="size-9 rounded-[6px] border border-line2 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acc-ink disabled:pointer-events-none disabled:opacity-45 md:size-7"
                 style={{ backgroundColor: c.value }}
               />
             ))}
           </div>
 
-          <p className="px-1 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Fon
-          </p>
-          <div className="flex gap-1">
+          <p className="cap px-1 pt-2 pb-1">Fon</p>
+          <div className="flex flex-wrap gap-1">
             {BACKGROUND_COLORS.map((c) => (
               <button
                 key={c.value}
@@ -390,7 +390,7 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
                 data-formula-tool
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => wrapStyle(`\\colorbox{${c.value}}{#@}`)}
-                className="h-7 w-7 rounded-md ring-1 ring-foreground/15 transition-transform hover:scale-110 disabled:pointer-events-none disabled:opacity-50"
+                className="size-9 rounded-[6px] border border-line2 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-acc-ink disabled:pointer-events-none disabled:opacity-45 md:size-7"
                 style={{ backgroundColor: c.value }}
               />
             ))}
@@ -408,10 +408,11 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
         title="Satr ichida formula qo'shish"
         aria-label="Satr ichida formula qo'shish"
         data-formula-tool
+        className="h-11 min-w-11 md:h-8 md:min-w-8"
         onClick={() => insertEmpty("inline")}
       >
-        <Superscript data-icon="inline-start" />
-        Satr ichi
+        <Superscript data-icon="inline-start" aria-hidden />
+        <span className="hidden lg:inline">Satr ichi</span>
       </Button>
       <Button
         type="button"
@@ -421,10 +422,11 @@ export function FormulaToolbar({ editor }: FormulaToolbarProps) {
         title="Alohida qatorga formula qo'shish"
         aria-label="Alohida qatorga formula qo'shish"
         data-formula-tool
+        className="h-11 min-w-11 md:h-8 md:min-w-8"
         onClick={() => insertEmpty("display")}
       >
-        <Sigma data-icon="inline-start" />
-        Alohida qator
+        <Sigma data-icon="inline-start" aria-hidden />
+        <span className="hidden lg:inline">Alohida qator</span>
       </Button>
     </div>
   );

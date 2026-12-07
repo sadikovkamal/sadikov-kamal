@@ -2,15 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { sql, and, desc, eq, gte } from "drizzle-orm";
-import {
-  ArrowUpRight,
-  BookOpen,
-  Database,
-  FileText,
-  Library,
-  Plus,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, ArrowUp, Plus, Sigma } from "lucide-react";
 import { db } from "@/db";
 import {
   problems,
@@ -23,10 +15,11 @@ import {
 import { getOwnerScope } from "@/lib/auth/scope";
 import { cn, formatCount, formatDate, tashkentDayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { EmptyState, Metric, Panel } from "@/components/grafit";
 import { PageHeader } from "./_components/page-header";
 
 export const metadata: Metadata = {
-  title: "Dashboard — Admin",
+  title: "Bosh sahifa — Admin",
   description: "Masalalar bazasining umumiy holati.",
 };
 
@@ -34,26 +27,22 @@ export const metadata: Metadata = {
 // the dashboard is server-rendered HTML so it paints instantly.
 const ActivityChart = dynamic(
   () => import("./dashboard-charts").then((m) => m.ActivityChart),
-  {
-    loading: () => (
-      <div className="h-[140px] rounded-lg bg-muted/30 animate-pulse" />
-    ),
-  }
+  { loading: () => <div className="skel h-[180px] w-full" /> }
 );
 
 /**
- * Admin dashboard. Optimized for an admin building the database over
- * months/years — surfaces growth, coverage gaps, and a recent-activity
- * feed so they can spot what to work on next without poking around.
+ * Teacher dashboard (Grafit board 11 · Bosh sahifa). Surfaces growth,
+ * coverage gaps and a recent-activity feed so the teacher can spot what
+ * to work on next.
  *
  * Layout (top → bottom):
- *   1. KPI cards (4): total problems, topics, sources, age-category coverage.
- *   2. So'nggi 30 kun — area chart of daily additions.
- *   3. Mavzular bo'yicha + Manbalar bo'yicha — top-8 horizontal bar lists.
- *   4. Yosh toifalari qamrovi + So'nggi qo'shilganlar.
+ *   1. Greeting + 4 metric cards (problems, topics, sources, age coverage).
+ *   2. Daily additions (30 days) + So'nggi qo'shilganlar.
+ *   3. Mavzular bo'yicha + Manbalar bo'yicha (top-8 bar lists).
+ *   4. Yosh toifalari qamrovi + Tezkor amallar.
  */
 export default async function AdminDashboard() {
-  const { ownerId } = await getOwnerScope();
+  const { ownerId, user, readOnly } = await getOwnerScope();
   // Every number below is the current teacher's own bank only.
   const own = eq(problems.createdBy, ownerId);
 
@@ -165,202 +154,230 @@ export default async function AdminDashboard() {
   const coveredAge = ageWithCounts.filter((c) => c.count > 0).length;
   const totalAge = ageWithCounts.length;
 
-  // Densify the activity series into a fixed 30-day grid (zero-fill).
-  // Chart looks cleaner when every day is present, and the area path
-  // stays continuous instead of jumping across gaps.
+  // Densify the activity series into a fixed 30-day grid (zero-fill) so
+  // every day has a column.
   const activitySeries = densifyDays(activityRaw, 30);
   const last30Sum = activitySeries.reduce((a, d) => a + d.count, 0);
 
+  const today = tashkentToday(now);
+  const firstName = user.fullName.trim().split(/\s+/)[0];
+
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
-        title="Dashboard"
-        subtitle="Masalalar bazasining umumiy holati."
+        eyebrow={today.label}
+        title={readOnly || !firstName ? "Bosh sahifa" : `${today.greeting}, ${firstName}`}
+        subtitle={
+          last7 > 0
+            ? `So'nggi 7 kunda ${formatCount(last7)} ta masala qo'shildi · 30 kunda ${formatCount(last30Sum)} ta.`
+            : "Masalalar bazasining umumiy holati."
+        }
         actions={
           <>
             <Button
               variant="outline"
               size="sm"
+              className="h-11 flex-1 sm:h-[30px] sm:flex-none"
               nativeButton={false}
               render={<Link href="/admin/problems" />}
             >
-              <FileText data-icon="inline-start" />
+              <Sigma data-icon="inline-start" />
               Masalalar
             </Button>
-            <Button
-              size="sm"
-              nativeButton={false}
-              render={<Link href="/admin/problems/new" />}
-            >
-              <Plus data-icon="inline-start" />
-              Yangi masala
-            </Button>
+            {!readOnly && (
+              <Button
+                size="sm"
+                className="h-11 flex-1 sm:h-[30px] sm:flex-none"
+                nativeButton={false}
+                render={<Link href="/admin/problems/new" />}
+              >
+                <Plus data-icon="inline-start" />
+                Yangi masala
+              </Button>
+            )}
           </>
         }
       />
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard
+      <section
+        aria-label="Asosiy ko'rsatkichlar"
+        className="rise d1 grid grid-cols-2 gap-3 xl:grid-cols-4"
+      >
+        <Metric
           label="Masalalar"
-          value={totalProblems}
+          value={formatCount(totalProblems)}
           href="/admin/problems"
-          icon={<FileText className="size-3.5" aria-hidden />}
-          delta={
-            last7 > 0
-              ? { value: last7, label: "so'nggi 7 kun", tone: "up" }
-              : { value: 0, label: "so'nggi 7 kun", tone: "flat" }
+          foot={
+            last7 > 0 ? (
+              <span className="inline-flex items-center gap-1 text-ok">
+                <ArrowUp className="size-3" aria-hidden />
+                {formatCount(last7)}
+                <span className="subtle">· 7 kun</span>
+              </span>
+            ) : (
+              "7 kunda yangi yo'q"
+            )
           }
         />
-        <StatCard
+        <Metric
           label="Mavzular"
-          value={totalTopics}
+          value={formatCount(totalTopics)}
           href="/admin/topics"
-          icon={<Library className="size-3.5" aria-hidden />}
         />
-        <StatCard
+        <Metric
           label="Manbalar"
-          value={totalSources}
+          value={formatCount(totalSources)}
           href="/admin/sources"
-          icon={<Database className="size-3.5" aria-hidden />}
         />
-        <StatCard
+        <Metric
           label="Yosh toifalari"
-          value={coveredAge}
-          suffix={`/ ${totalAge}`}
           href="/admin/age-categories"
-          icon={<BookOpen className="size-3.5" aria-hidden />}
-          hint={
-            coveredAge < totalAge
-              ? `${totalAge - coveredAge} ta toifa hali bo'sh`
-              : "barcha toifalar to'ldirilgan"
+          value={
+            <>
+              {coveredAge}
+              <span className="subtle text-[20px]"> / {totalAge}</span>
+            </>
+          }
+          foot={
+            coveredAge < totalAge ? (
+              <span className="text-warn">{totalAge - coveredAge} ta toifa hali bo&apos;sh</span>
+            ) : (
+              "barcha toifalar to'ldirilgan"
+            )
           }
         />
       </section>
 
-      <Card>
-        <CardHeader
-          title="So'nggi 30 kun"
-          right={
-            <span className="text-[10px] text-muted-foreground tabular-nums">
-              <TrendingUp className="inline size-3 mr-1" aria-hidden />
-              {last30Sum} ta masala qo&apos;shildi
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Panel
+          className="rise d2"
+          title="Qo'shilgan masalalar"
+          actions={
+            <span className="mono subtle text-[12px]">
+              {formatCount(last30Sum)} · 30 kun
             </span>
           }
-        />
-        <div className="px-2 pb-2">
+          bodyClassName="p-4 sm:p-5"
+        >
           <ActivityChart series={activitySeries} />
-        </div>
-      </Card>
+        </Panel>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <Card>
-          <CardHeader
-            title="Mavzular bo'yicha"
-            right={
-              <Link
-                href="/admin/topics"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Hammasi
-              </Link>
-            }
-          />
-          <BarList items={byTopic} emptyLabel="Hali masala yo'q" />
-        </Card>
-        <Card>
-          <CardHeader
-            title="Manbalar bo'yicha"
-            right={
-              <Link
-                href="/admin/sources"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Hammasi
-              </Link>
-            }
-          />
-          <BarList items={bySource} emptyLabel="Hali masala yo'q" />
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3">
-        <Card>
-          <CardHeader
-            title="Yosh toifalari qamrovi"
-            right={
-              <span className="text-[10px] text-muted-foreground tabular-nums">
-                {coveredAge} / {totalAge}
-              </span>
-            }
-          />
-          <div className="p-3 grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-            {ageWithCounts.map((c) => (
-              <div
-                key={c.id}
-                className={cn(
-                  "rounded-md ring-1 px-2 py-1.5 transition-colors",
-                  c.count > 0
-                    ? "ring-foreground/10 bg-card"
-                    : "ring-dashed ring-foreground/10 bg-muted/30"
-                )}
-              >
-                <p
-                  className={cn(
-                    "text-xs font-medium leading-tight truncate",
-                    c.count === 0 && "text-muted-foreground"
-                  )}
-                >
-                  {c.name}
-                </p>
-                <p className="text-[10px] text-muted-foreground tabular-nums mt-0.5">
-                  {c.count > 0 ? `${c.count} ta` : "bo'sh"}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="So'nggi qo'shilganlar"
-            right={
-              <Link
-                href="/admin/problems"
-                className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Hammasi
-              </Link>
-            }
-          />
+        <Panel
+          className="rise d3 flex flex-col"
+          title="So'nggi qo'shilganlar"
+          actions={<SeeAll href="/admin/problems" />}
+        >
           {recentProblems.length === 0 ? (
-            <Empty label="Hali masala qo'shilmagan" />
+            <EmptyState
+              glyph="∅"
+              title="Hali masala yo'q"
+              className="py-8"
+              actions={
+                !readOnly && (
+                  <Button size="sm" nativeButton={false} render={<Link href="/admin/problems/new" />}>
+                    <Plus data-icon="inline-start" />
+                    Masala yozish
+                  </Button>
+                )
+              }
+            >
+              Birinchi masalani yozing — u shu yerda ko&apos;rinadi.
+            </EmptyState>
           ) : (
-            <ul className="divide-y">
+            <ul className="divide-y divide-line">
               {recentProblems.map((p) => (
                 <li key={p.id}>
                   <Link
                     href={`/admin/problems/${p.code}`}
-                    className="flex items-center gap-3 px-3 py-2 hover:bg-muted/40 transition-colors group"
+                    className="row-h grid min-h-11 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-[13px] text-ink no-underline!"
                   >
-                    <code className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                      {p.code}
-                    </code>
-                    <span className="flex-1 min-w-0 text-sm truncate">
-                      {p.sourceName ?? "Manba ko'rsatilmagan"}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
+                    <span className="mono acc text-[12.5px]">{p.code}</span>
+                    <span className="truncate">{p.sourceName ?? "Manba ko'rsatilmagan"}</span>
+                    <span className="subtle whitespace-nowrap text-[12px]">
                       {formatRelative(p.createdAt)}
                     </span>
-                    <ArrowUpRight
-                      className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                      aria-hidden
-                    />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel
+          className="rise d3"
+          title="Mavzular bo'yicha"
+          actions={<SeeAll href="/admin/topics" />}
+          bodyClassName="p-4 sm:p-5"
+        >
+          <BarList items={byTopic} emptyLabel="Masalalarga hali mavzu biriktirilmagan" />
+        </Panel>
+        <Panel
+          className="rise d3"
+          title="Manbalar bo'yicha"
+          actions={<SeeAll href="/admin/sources" />}
+          bodyClassName="p-4 sm:p-5"
+        >
+          <BarList items={bySource} emptyLabel="Masalalarga hali manba biriktirilmagan" />
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <Panel
+          className="rise d4"
+          title="Yosh toifalari qamrovi"
+          actions={
+            <span className="mono subtle text-[12px]">
+              {coveredAge} / {totalAge}
+            </span>
+          }
+          bodyClassName="p-4 sm:p-5"
+        >
+          {ageWithCounts.length === 0 ? (
+            <p className="muted py-6 text-center text-[13px]">
+              Yosh toifalari hali yaratilmagan.{" "}
+              <Link href="/admin/age-categories">Yaratish</Link>
+            </p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+              {ageWithCounts.map((c) => (
+                <li
+                  key={c.id}
+                  className={cn(
+                    "flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2",
+                    c.count > 0 ? "border-line bg-s2" : "border-dashed border-line2"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "truncate text-[13px] font-medium",
+                      c.count > 0 ? "text-ink" : "text-ink3"
+                    )}
+                  >
+                    {c.name}
+                  </span>
+                  <span className="mono text-[11.5px] text-ink3">
+                    {c.count > 0 ? `${formatCount(c.count)} ta` : "bo'sh"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel className="rise d4" title="Tezkor amallar" bodyClassName="p-2">
+          <ul className="flex flex-col">
+            {!readOnly && <QuickAction href="/admin/problems/new" label="Yangi masala" keys={["C"]} />}
+            <QuickAction href="/admin/problems" label="Masalalar ro'yxati" keys={["G", "M"]} />
+            <QuickAction href="/admin/submissions" label="Baholash navbati" keys={["G", "B"]} />
+            <QuickAction href="/admin/courses" label="Kurslar" keys={["G", "K"]} />
+            <QuickAction href="/admin/students" label="O'quvchilar" keys={["G", "O"]} />
+          </ul>
+          <p className="subtle px-2.5 pt-2 pb-1 text-[12px]">
+            Istalgan joydan qidirish: <span className="kbd">⌘K</span>
+          </p>
+        </Panel>
       </div>
     </div>
   );
@@ -368,100 +385,41 @@ export default async function AdminDashboard() {
 
 /* ----------------------------- Primitives ------------------------------ */
 
-function Card({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
-      {children}
-    </div>
-  );
-}
-
-function CardHeader({
-  title,
-  right,
-}: {
-  title: string;
-  right?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-foreground/5">
-      <h3 className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
-        {title}
-      </h3>
-      {right}
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  href,
-  icon,
-  suffix,
-  delta,
-  hint,
-}: {
-  label: string;
-  value: number;
-  href: string;
-  icon: React.ReactNode;
-  suffix?: string;
-  delta?: { value: number; label: string; tone: "up" | "flat" };
-  hint?: string;
-}) {
+function SeeAll({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="group rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm hover:ring-foreground/30 hover:shadow-md transition-all p-4"
+      className="inline-flex min-h-8 items-center gap-1 text-[12.5px] text-acc-ink"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-          {icon}
-          {label}
-        </span>
-        <ArrowUpRight
-          className="size-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-          aria-hidden
-        />
-      </div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-3xl font-semibold tabular-nums tracking-tight">
-          {formatCount(value)}
-        </span>
-        {suffix && (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {suffix}
-          </span>
-        )}
-      </div>
-      {delta && (
-        <div className="mt-1 flex items-center gap-1 text-[11px]">
-          <span
-            className={cn(
-              "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 tabular-nums font-medium",
-              delta.tone === "up"
-                ? "bg-[var(--accent-brand-soft)] text-[var(--accent-brand-strong)]"
-                : "bg-muted text-muted-foreground"
-            )}
-          >
-            {delta.tone === "up" ? "+" : ""}
-            {delta.value}
-          </span>
-          <span className="text-muted-foreground">{delta.label}</span>
-        </div>
-      )}
-      {hint && (
-        <p className="mt-1 text-[11px] text-muted-foreground truncate">{hint}</p>
-      )}
+      Hammasi
+      <ArrowRight className="size-3.5" aria-hidden />
     </Link>
   );
 }
 
+function QuickAction({ href, label, keys }: { href: string; label: string; keys: string[] }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="row-h flex min-h-11 items-center justify-between gap-3 rounded-lg px-2.5 text-[13.5px] text-ink no-underline! sm:min-h-9"
+      >
+        {label}
+        <span className="hidden items-center gap-1 sm:inline-flex" aria-hidden>
+          {keys.map((k) => (
+            <span key={k} className="kbd">
+              {k}
+            </span>
+          ))}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 /**
- * Horizontal bar list. Bars are scaled relative to the largest count
- * so the biggest item fills the row and the rest shrink proportionally.
- * Better than recharts for short lists — labels are crisp, no JS cost.
+ * Horizontal bar list (.bar > i). Bars are scaled relative to the
+ * largest count so the biggest item fills the row.
  */
 function BarList({
   items,
@@ -471,46 +429,29 @@ function BarList({
   emptyLabel: string;
 }) {
   if (items.length === 0) {
-    return <Empty label={emptyLabel} />;
+    return <p className="muted py-6 text-center text-[13px]">{emptyLabel}</p>;
   }
-  const max = items[0]?.count ?? 1;
+  const max = items[0]?.count || 1;
   return (
-    <ul className="p-3 space-y-1.5">
+    <ul className="flex flex-col gap-3">
       {items.map((it) => {
         const pct = Math.max(2, Math.round((it.count / max) * 100));
         return (
           <li
             key={it.code}
-            className="grid grid-cols-[1fr_auto] items-center gap-2 text-xs"
+            className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_3rem] items-center gap-3 text-[13px] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3.5rem]"
           >
-            <div className="relative h-6 rounded-md bg-muted/40 ring-1 ring-foreground/5 overflow-hidden">
-              <div
-                className="absolute inset-y-0 left-0 bg-[var(--accent-brand)]/15 ring-1 ring-[var(--accent-brand)]/25 rounded-md transition-all"
-                style={{ width: `${pct}%` }}
-                aria-hidden
-              />
-              <span className="relative flex items-center h-full px-2 gap-2 truncate">
-                <code className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                  {it.code}
-                </code>
-                <span className="truncate font-medium">{it.name}</span>
-              </span>
-            </div>
-            <span className="font-medium tabular-nums text-foreground/80 w-10 text-right">
-              {it.count}
+            <span className="truncate text-ink" title={`${it.code} · ${it.name}`}>
+              {it.name}
             </span>
+            <span className="bar" aria-hidden>
+              <i style={{ width: `${pct}%` }} />
+            </span>
+            <span className="mono subtle text-right text-[12px]">{formatCount(it.count)}</span>
           </li>
         );
       })}
     </ul>
-  );
-}
-
-function Empty({ label }: { label: string }) {
-  return (
-    <div className="flex items-center justify-center h-32 text-xs text-muted-foreground">
-      {label}
-    </div>
   );
 }
 
@@ -543,4 +484,22 @@ function formatRelative(date: Date): string {
   if (diffD < 7) return `${diffD} kun oldin`;
   if (diffD < 30) return `${Math.round(diffD / 7)} hafta oldin`;
   return formatDate(date);
+}
+
+const UZ_WEEKDAYS = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"];
+const UZ_MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+];
+
+/** Weekday/date label and time-of-day greeting in Tashkent (UTC+5, no DST). */
+function tashkentToday(nowMs: number): { label: string; greeting: string } {
+  const t = new Date(nowMs + 5 * 60 * 60 * 1000);
+  const h = t.getUTCHours();
+  const greeting =
+    h >= 5 && h < 11 ? "Xayrli tong" : h >= 11 && h < 17 ? "Xayrli kun" : h >= 17 && h < 22 ? "Xayrli kech" : "Xayrli tun";
+  return {
+    label: `${UZ_WEEKDAYS[t.getUTCDay()]} · ${t.getUTCDate()}-${UZ_MONTHS[t.getUTCMonth()]}`,
+    greeting,
+  };
 }

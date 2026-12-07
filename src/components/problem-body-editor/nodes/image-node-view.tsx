@@ -9,12 +9,12 @@
  * plain `<img>` rather than next/image because the URLs are arbitrary external
  * R2 URLs and the preview pipeline does the same.)
  *
- * A small remove (×) control appears on hover; clicking it deletes this node.
+ * A small remove (×) control appears on hover / keyboard focus (always shown
+ * on touch devices); clicking it deletes this node.
  * The wrapper is contentEditable={false} so ProseMirror treats the atom as
  * opaque.
  */
 
-import { useState } from "react";
 import { X } from "lucide-react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 
@@ -22,7 +22,6 @@ export function ImageNodeView({ node, deleteNode, editor }: NodeViewProps) {
   const src: string = node.attrs.src ?? "";
   const alt: string = node.attrs.alt ?? "";
   const editable = editor?.isEditable ?? true;
-  const [hover, setHover] = useState(false);
 
   return (
     <NodeViewWrapper
@@ -32,33 +31,31 @@ export function ImageNodeView({ node, deleteNode, editor }: NodeViewProps) {
     >
       <span
         contentEditable={false}
-        className="relative inline-block max-w-full"
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
+        className="group relative inline-block max-w-full"
       >
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}
             alt={alt}
-            className="max-w-full rounded-md border"
+            className="max-w-full rounded-[8px] border border-line"
             draggable={false}
           />
         ) : (
-          <span className="inline-block rounded-md border border-dashed px-4 py-3 text-sm text-muted-foreground">
+          <span className="inline-block rounded-[8px] border border-dashed border-line2 bg-s2 px-4 py-3 text-[13px] text-ink3">
             Rasm yuklanmadi
           </span>
         )}
 
-        {editable && hover && (
+        {editable && (
           <button
             type="button"
             aria-label="Rasmni o'chirish"
             title="Rasmni o'chirish"
             onClick={() => deleteNode()}
-            className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-md bg-background/90 text-foreground shadow-sm ring-1 ring-foreground/10 transition-colors hover:bg-destructive/10 hover:text-destructive"
+            className="absolute top-2 right-2 inline-flex size-11 items-center justify-center rounded-[8px] border border-line2 bg-s1 text-ink2 opacity-0 shadow-[var(--g-sh)] transition-[opacity,color,border-color] group-hover:opacity-100 hover:border-err hover:text-err focus-visible:opacity-100 [@media(hover:none)]:opacity-100 md:size-8"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden />
           </button>
         )}
       </span>

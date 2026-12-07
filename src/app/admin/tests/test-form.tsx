@@ -4,9 +4,6 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { TopicTreePicker } from "@/components/problem-form-pickers/topic-tree-picker";
 import { AgeCategoryGridPicker } from "@/components/problem-form-pickers/age-category-grid-picker";
 import { cn } from "@/lib/utils";
@@ -23,7 +20,8 @@ const ProblemBodyEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[96px] text-muted-foreground text-sm">
+      <div className="flex min-h-[96px] items-center gap-2 rounded-lg border border-line2 bg-bg p-4 text-[13px] text-ink3">
+        <span className="spin" aria-hidden />
         Muharrir yuklanmoqda…
       </div>
     ),
@@ -152,159 +150,186 @@ export function TestForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
-      <section className="space-y-3">
-        <SectionLabel>Turi</SectionLabel>
-        <div role="radiogroup" aria-label="Test turi" className="inline-flex rounded-lg ring-1 ring-foreground/10 p-0.5">
-          {(["closed", "open"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={kind === k}
-              onClick={() => setKind(k)}
-              className={cn(
-                "h-7 px-3 rounded-md text-[13px] transition-colors",
-                kind === k
-                  ? "bg-[var(--accent-brand)]/10 text-[var(--accent-brand-strong)] font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {k === "closed" ? "Yopiq (variantli)" : "Ochiq (javob yoziladi)"}
-            </button>
-          ))}
+    <form onSubmit={onSubmit} className="flex min-w-0 flex-col gap-4" aria-busy={saving}>
+      <section className="card flex flex-col gap-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionLabel>Turi</SectionLabel>
+          <div role="radiogroup" aria-label="Test turi" className="seg max-sm:w-full">
+            {(["closed", "open"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                data-active={kind === k}
+                onClick={() => setKind(k)}
+                className="max-sm:h-10! max-sm:flex-1 max-sm:justify-center"
+              >
+                {k === "closed" ? "Yopiq (variantli)" : "Ochiq (javob yoziladi)"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <SectionLabel>Savol matni</SectionLabel>
+          <ProblemBodyEditor
+            value={bodyMd}
+            onChange={setBodyMd}
+            uploadPrefix="problems/draft"
+            minHeight="160px"
+            enableImageInsertion={false}
+          />
         </div>
       </section>
 
-      <section className="space-y-3">
-        <SectionLabel>Savol matni</SectionLabel>
-        <ProblemBodyEditor
-          value={bodyMd}
-          onChange={setBodyMd}
-          uploadPrefix="problems/draft"
-          minHeight="160px"
-          enableImageInsertion={false}
-        />
-      </section>
-
       {kind === "closed" ? (
-        <section className="space-y-3">
-          <SectionLabel>Variantlar (to&apos;g&apos;risini belgilang)</SectionLabel>
-          <div role="radiogroup" aria-label="To'g'ri variant" className="space-y-3">
-            {options.map((o, i) => (
-              <div key={o.key} className="flex items-start gap-3">
-                <label className="flex items-center gap-1.5 pt-3 text-xs font-medium shrink-0 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="correct-option"
-                    checked={o.isCorrect}
-                    onChange={() =>
-                      setOptions((xs) => xs.map((x) => ({ ...x, isCorrect: x.key === o.key })))
-                    }
-                    className="accent-[var(--accent-brand)]"
-                  />
-                  {String.fromCharCode(65 + i)}
-                </label>
-                <div className="flex-1 min-w-0">
-                  <ProblemBodyEditor
-                    value={o.bodyMd}
-                    onChange={(v) => patchOption(o.key, { bodyMd: v })}
-                    uploadPrefix="problems/draft"
-                    minHeight="48px"
-                    enableImageInsertion={false}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${String.fromCharCode(65 + i)} variantni o'chirish`}
-                  disabled={options.length <= 2}
-                  onClick={() => setOptions((xs) => xs.filter((x) => x.key !== o.key))}
-                  className="mt-2"
+        <section className="card flex flex-col gap-3 p-4 sm:p-5">
+          <SectionLabel>Variantlar · to&apos;g&apos;risini belgilang</SectionLabel>
+          <div role="radiogroup" aria-label="To'g'ri variant" className="flex flex-col gap-2">
+            {options.map((o, i) => {
+              const letter = String.fromCharCode(65 + i);
+              return (
+                <div
+                  key={o.key}
+                  className={cn(
+                    "flex items-start gap-2 rounded-[10px] border p-2 transition-colors sm:gap-3",
+                    o.isCorrect ? "border-ok bg-ok-soft" : "border-line2"
+                  )}
                 >
-                  <X />
-                </Button>
-              </div>
-            ))}
+                  <label
+                    className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 pl-1 has-focus-visible:rounded-md has-focus-visible:outline-2 has-focus-visible:outline-acc-ink sm:min-h-10"
+                    title="To'g'ri javob sifatida belgilash"
+                  >
+                    <input
+                      type="radio"
+                      name="correct-option"
+                      checked={o.isCorrect}
+                      onChange={() =>
+                        setOptions((xs) => xs.map((x) => ({ ...x, isCorrect: x.key === o.key })))
+                      }
+                      className="sr-only"
+                    />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mono flex size-6 items-center justify-center rounded-md border text-[12px]",
+                        o.isCorrect ? "border-ok bg-ok text-bg" : "border-line2 text-ink3"
+                      )}
+                    >
+                      {letter}
+                    </span>
+                    <span className="sr-only">
+                      {letter} variant{o.isCorrect ? " — to'g'ri" : ""}
+                    </span>
+                  </label>
+                  <div className="min-w-0 flex-1">
+                    <ProblemBodyEditor
+                      value={o.bodyMd}
+                      onChange={(v) => patchOption(o.key, { bodyMd: v })}
+                      uploadPrefix="problems/draft"
+                      minHeight="48px"
+                      enableImageInsertion={false}
+                    />
+                    {o.isCorrect && (
+                      <span className="chip ok mt-1.5">
+                        <span className="dot" aria-hidden />
+                        To&apos;g&apos;ri
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn g ic max-sm:size-11 sm:mt-0.5"
+                    aria-label={`${letter} variantni o'chirish`}
+                    disabled={options.length <= 2}
+                    onClick={() => setOptions((xs) => xs.filter((x) => x.key !== o.key))}
+                  >
+                    <X aria-hidden />
+                  </button>
+                </div>
+              );
+            })}
           </div>
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
+            className="btn sm g self-start max-sm:h-11"
             disabled={options.length >= MAX_OPTIONS}
             onClick={() => setOptions((xs) => [...xs, { key: newKey(), bodyMd: "", isCorrect: false }])}
           >
-            <Plus data-icon="inline-start" />
+            <Plus aria-hidden />
             Variant qo&apos;shish
-          </Button>
+          </button>
         </section>
       ) : (
-        <section className="space-y-3">
+        <section className="card flex flex-col gap-3 p-4 sm:p-5">
           <SectionLabel>Qabul qilinadigan javoblar</SectionLabel>
-          <div className="space-y-2">
+          <div className="flex flex-col gap-2">
             {answers.map((a, i) => (
-              <div key={a.key} className="flex flex-wrap items-center gap-2">
-                <Input
+              <div
+                key={a.key}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-[10px] border border-dashed border-line2 p-2.5 sm:flex sm:flex-wrap sm:items-center sm:border-0 sm:p-0"
+              >
+                <input
                   aria-label={`${i + 1}-javob`}
                   value={a.text}
                   onChange={(e) => patchAnswer(a.key, { text: e.target.value })}
                   placeholder={a.matchMode === "number" ? "masalan 0.5 yoki 1/2" : "Javob"}
-                  className="flex-1 min-w-[180px]"
+                  className="inp mono col-span-2 h-11 text-base sm:h-9 sm:min-w-[180px] sm:flex-1 md:text-sm"
                 />
-                <select
-                  aria-label="Tekshirish rejimi"
-                  value={a.matchMode}
-                  onChange={(e) => patchAnswer(a.key, { matchMode: e.target.value as MatchMode })}
-                  className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-                >
-                  <option value="text">Matn</option>
-                  <option value="number">Son</option>
-                </select>
-                {a.matchMode === "number" && (
-                  <Input
-                    aria-label="Ruxsat etilgan xatolik"
-                    inputMode="decimal"
-                    value={a.tolerance}
-                    onChange={(e) => patchAnswer(a.key, { tolerance: e.target.value })}
-                    placeholder="± xatolik"
-                    className="w-28"
-                  />
-                )}
-                <Button
+                <div className="flex min-w-0 gap-2">
+                  <select
+                    aria-label="Tekshirish rejimi"
+                    value={a.matchMode}
+                    onChange={(e) => patchAnswer(a.key, { matchMode: e.target.value as MatchMode })}
+                    className="inp h-11 w-auto text-base sm:h-9 md:text-sm"
+                  >
+                    <option value="text">Matn</option>
+                    <option value="number">Son</option>
+                  </select>
+                  {a.matchMode === "number" && (
+                    <input
+                      aria-label="Ruxsat etilgan xatolik"
+                      inputMode="decimal"
+                      value={a.tolerance}
+                      onChange={(e) => patchAnswer(a.key, { tolerance: e.target.value })}
+                      placeholder="± xatolik"
+                      className="inp mono h-11 w-28 min-w-0 text-base sm:h-9 md:text-sm"
+                    />
+                  )}
+                </div>
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon-sm"
+                  className="btn g ic justify-self-end max-sm:size-11"
                   aria-label={`${i + 1}-javobni o'chirish`}
                   disabled={answers.length <= 1}
                   onClick={() => setAnswers((xs) => xs.filter((x) => x.key !== a.key))}
                 >
-                  <X />
-                </Button>
+                  <X aria-hidden />
+                </button>
               </div>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Matn: katta-kichik harf va ortiqcha bo&apos;shliqlar farqlanmaydi. Son: 0,5 = 0.5 = 1/2.
+          <p className="text-[12.5px] text-ink3">
+            Matn: katta-kichik harf va ortiqcha bo&apos;shliqlar farqlanmaydi. Son:{" "}
+            <span className="mono">0,5 = 0.5 = 1/2</span>.
           </p>
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
+            className="btn sm g self-start max-sm:h-11"
             onClick={() =>
               setAnswers((xs) => [...xs, { key: newKey(), text: "", matchMode: "text", tolerance: "" }])
             }
           >
-            <Plus data-icon="inline-start" />
+            <Plus aria-hidden />
             Javob qo&apos;shish
-          </Button>
+          </button>
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="card flex flex-col gap-2 p-4 sm:p-5">
         <div className="flex items-baseline gap-2">
           <SectionLabel>Izoh</SectionLabel>
-          <span className="text-[11px] text-muted-foreground italic">ixtiyoriy</span>
+          <span className="text-[12px] text-ink3">ixtiyoriy</span>
         </div>
         <ProblemBodyEditor
           value={explanationMd}
@@ -315,9 +340,9 @@ export function TestForm({
         />
       </section>
 
-      <section className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="test-topics">Mavzular</Label>
+      <section className="card flex flex-col gap-5 p-4 sm:p-5">
+        <div className="flex flex-col gap-2">
+          <SectionLabel htmlFor="test-topics">Mavzular</SectionLabel>
           <TopicTreePicker
             id="test-topics"
             available={topicsAvailable}
@@ -325,8 +350,8 @@ export function TestForm({
             onChange={setTopicIds}
           />
         </div>
-        <div className="space-y-2">
-          <Label id="test-age-categories-label">Yosh toifasi</Label>
+        <div className="flex flex-col gap-2">
+          <SectionLabel id="test-age-categories-label">Yosh toifasi</SectionLabel>
           <AgeCategoryGridPicker
             labelledBy="test-age-categories-label"
             available={ageCategoriesAvailable}
@@ -336,21 +361,24 @@ export function TestForm({
         </div>
       </section>
 
-      <footer className="pt-4 border-t flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 text-sm">
+      <footer className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="min-w-0 flex-1 text-[13px]" aria-live="polite">
           {error && (
-            <p role="alert" className="text-destructive break-words">
+            <p role="alert" className="text-err">
               {error}
             </p>
           )}
           {saved && !dirty && !error && (
-            <p className="text-muted-foreground">Saqlandi</p>
+            <span className="chip ok">
+              <span className="dot" aria-hidden />
+              Saqlandi
+            </span>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
+        <div className="flex shrink-0 items-center gap-2">
+          <button
             type="button"
-            variant="ghost"
+            className="btn g max-sm:h-11 max-sm:flex-1"
             onClick={() => {
               if (
                 dirty &&
@@ -364,19 +392,40 @@ export function TestForm({
             disabled={saving}
           >
             Bekor qilish
-          </Button>
-          <Button type="submit" disabled={saving || readOnly}>
-            {saving ? "Saqlanmoqda…" : code ? "Saqlash" : "Yaratish"}
-          </Button>
+          </button>
+          <button
+            type="submit"
+            className="btn p min-w-32 max-sm:h-11 max-sm:flex-1"
+            disabled={saving || readOnly}
+          >
+            {saving && <span className="spin border-white/35 border-t-white" aria-hidden />}
+            {saving ? "Saqlanmoqda" : code ? "Saqlash" : "Yaratish"}
+          </button>
         </div>
       </footer>
     </form>
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function SectionLabel({
+  children,
+  id,
+  htmlFor,
+}: {
+  children: React.ReactNode;
+  id?: string;
+  /** Pairs the label with a control (a picker's trigger button). */
+  htmlFor?: string;
+}) {
+  if (htmlFor) {
+    return (
+      <label id={id} htmlFor={htmlFor} className="cap">
+        {children}
+      </label>
+    );
+  }
   return (
-    <h3 className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
+    <h3 id={id} className="cap">
       {children}
     </h3>
   );

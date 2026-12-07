@@ -1,0 +1,75 @@
+/*
+ * Grafit styling for the problem body editor surface (.pbe-content is the
+ * TipTap contenteditable). Reads like the published problem: 16/27 reading
+ * column, ink text on the card surface. Tokens only — no hex values.
+ */
+
+.pbe-content.ProseMirror {
+  color: var(--g-ink);
+  font-size: 16px;
+  line-height: 27px;
+  caret-color: var(--g-acc-ink);
+  overflow-wrap: anywhere;
+}
+.pbe-content > * + * {
+  margin-top: 12px;
+}
+.pbe-content p {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.pbe-content p + p {
+  margin-top: 12px;
+}
+
+/* Empty-document placeholder (single empty paragraph). */
+.pbe-content > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: "Masala shartini yozing…";
+  color: var(--g-ink3);
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+
+/* Display formulas: own line, scroll horizontally instead of overflowing. */
+.pbe-content .pbe-math-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
+/* Rest-state formula hover / keyboard focus. */
+.pbe-content .pbe-math [role="button"] {
+  border-radius: 4px;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+.pbe-content .pbe-math [role="button"]:hover {
+  background: var(--g-acc-soft);
+}
+.pbe-content .pbe-math [role="button"]:focus-visible {
+  outline: 2px solid var(--g-acc-ink);
+  outline-offset: 2px;
+}
+
+/* Node selection (formula / image atoms) */
+.pbe-content .ProseMirror-selectednode {
+  outline: none;
+}
+.pbe-content .ProseMirror-selectednode > [contenteditable="false"],
+.pbe-content .ProseMirror-selectednode [role="button"] {
+  box-shadow: 0 0 0 2px var(--g-acc-soft), 0 0 0 1px var(--g-acc);
+  border-radius: 6px;
+}
+
+.pbe-content .ProseMirror-gapcursor::after {
+  border-top-color: var(--g-ink);
+}
+
+/* Toolbar horizontal scroller: hide the scrollbar but keep it scrollable. */
+.pbe-toolbar-scroll {
+  scrollbar-width: none;
+}
+.pbe-toolbar-scroll::-webkit-scrollbar {
+  display: none;
+}

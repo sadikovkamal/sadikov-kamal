@@ -87,6 +87,7 @@ const settingsSchema = z.object({
   descriptionMd: z.string().max(20000),
   sequentialUnlock: z.boolean(),
   solutionVisibility: z.enum(["never", "after_submit", "after_graded", "always"]),
+  completionRule: z.enum(["attempt", "passed"]),
   // "" = unlimited
   maxAttempts: z.union([
     z.literal("").transform(() => null),

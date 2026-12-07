@@ -31,7 +31,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { IMAGE_ACCEPT } from "@/lib/storage/image-mime";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
-import { ImagePlus, Loader2, Pencil } from "lucide-react";
+import { AlertCircle, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
 import {
@@ -46,6 +46,7 @@ import { docToMarkdown } from "./markdown/doc-to-markdown";
 import { FormulaToolbar } from "./toolbar/formula-toolbar";
 import { SourceToggle, type EditorMode } from "./source-mode/source-toggle";
 import { tryEnterVisual } from "./source-mode/guard";
+import "./editor.css";
 
 // CodeMirror-based source editor: only rendered in "Manba" (source) mode,
 // so it is split out of the visual editor's bundle.
@@ -130,7 +131,7 @@ export function ProblemBodyEditor({
         // Min-height + padding live here so the contenteditable area itself is
         // the click target / scroll container.
         class:
-          "pbe-content prose prose-slate max-w-none dark:prose-invert focus:outline-none px-4 py-3",
+          "pbe-content prose max-w-none focus:outline-none px-4 py-4 sm:px-6 sm:py-5",
         style: `min-height:${minHeight}`,
         role: "textbox",
         "aria-multiline": "true",
@@ -237,7 +238,7 @@ export function ProblemBodyEditor({
       const result = tryEnterVisual(value);
       if (!result.ok) {
         setSwitchError(
-          "Manba matnida xato bor — vizual rejimga o'tib bo'lmadi. Tuzating yoki manba rejimida saqlang."
+          "Markdown matnida xato bor — vizual rejimga o'tib bo'lmadi. Tuzating yoki Markdown rejimida saqlang."
         );
         return; // stay in source mode
       }
@@ -263,40 +264,50 @@ export function ProblemBodyEditor({
   );
 
   return (
-    <div className="rounded-xl ring-1 ring-foreground/10 overflow-hidden bg-card shadow-sm">
-      <header className="flex items-center gap-2 px-2 min-h-12 py-2 border-b bg-muted/30">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground pr-1">
-          <Pencil className="size-3" aria-hidden />
-          <span className="hidden sm:inline">Tahrir</span>
+    <div className="card overflow-hidden transition-colors focus-within:border-line2">
+      <header
+        role="toolbar"
+        aria-label="Muharrir asboblari"
+        className="flex items-center gap-1 border-b border-line bg-s1 py-1 pr-1.5 pl-1"
+      >
+        {/* Tools scroll horizontally on narrow screens instead of wrapping
+            into a tall block or overflowing the card. */}
+        <div className="pbe-toolbar-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain">
+          {mode === "visual" ? (
+            <>
+              <FormulaToolbar editor={editor} />
+              {enableImageInsertion && (
+                <>
+                  <ToolbarSeparator />
+                  <ImageUploadButton
+                    editor={editor}
+                    uploadPrefix={uploadPrefix}
+                  />
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="subtle shrink-0 px-2 text-[12px] whitespace-nowrap">
+                Formula: <code className="mono text-acc-ink">$x^2$</code>
+                {" · "}
+                <code className="mono text-acc-ink">$$…$$</code>
+              </span>
+              {enableImageInsertion && (
+                <>
+                  <ToolbarSeparator />
+                  <SourceImageUploadButton
+                    value={value}
+                    onChange={onChange}
+                    uploadPrefix={uploadPrefix}
+                  />
+                </>
+              )}
+            </>
+          )}
         </div>
 
-        {mode === "visual" ? (
-          <>
-            <FormulaToolbar editor={editor} />
-            {enableImageInsertion && (
-              <>
-                <span
-                  className="mx-1 h-5 w-px bg-foreground/10"
-                  aria-hidden
-                />
-                <ImageUploadButton
-                  editor={editor}
-                  uploadPrefix={uploadPrefix}
-                />
-              </>
-            )}
-          </>
-        ) : (
-          enableImageInsertion && (
-            <SourceImageUploadButton
-              value={value}
-              onChange={onChange}
-              uploadPrefix={uploadPrefix}
-            />
-          )
-        )}
-
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex shrink-0 items-center border-l border-line pl-1.5">
           <SourceToggle mode={mode} onChange={requestMode} />
         </div>
       </header>
@@ -304,8 +315,9 @@ export function ProblemBodyEditor({
       {switchError && (
         <p
           role="alert"
-          className="px-4 py-2 text-xs text-destructive border-b bg-destructive/5"
+          className="flex items-start gap-2 border-b border-line bg-err-soft px-4 py-2.5 text-[12.5px] text-err"
         >
+          <AlertCircle className="mt-px size-3.5 shrink-0" aria-hidden />
           {switchError}
         </p>
       )}
@@ -333,10 +345,14 @@ export function ProblemBodyEditor({
             <EditorContent editor={editor} />
           ) : (
             <div
-              className="px-4 py-3 text-sm text-muted-foreground"
+              className="flex flex-col gap-3 px-4 py-4 sm:px-6 sm:py-5"
               style={{ minHeight }}
+              role="status"
+              aria-label="Muharrir yuklanmoqda"
             >
-              {"Muharrir yuklanmoqda…"}
+              <div className="skel h-4 w-full" />
+              <div className="skel h-4 w-11/12" />
+              <div className="skel h-4 w-3/5" />
             </div>
           )}
         </div>
@@ -351,6 +367,39 @@ export function ProblemBodyEditor({
         )}
       </div>
     </div>
+  );
+}
+
+function ToolbarSeparator() {
+  return <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-line2" />;
+}
+
+/** Shared look for the header "Rasm yuklash" buttons (visual + source). */
+function UploadButtonInner({ uploading }: { uploading: boolean }) {
+  return (
+    <>
+      {uploading ? (
+        <span className="spin" aria-hidden />
+      ) : (
+        <ImagePlus data-icon="inline-start" aria-hidden />
+      )}
+      <span className="hidden md:inline">
+        {uploading ? "Yuklanmoqda…" : "Rasm"}
+      </span>
+    </>
+  );
+}
+
+function UploadError({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <span
+      role="alert"
+      className="flex shrink-0 items-center gap-1 text-[12px] whitespace-nowrap text-err"
+    >
+      <AlertCircle className="size-3.5" aria-hidden />
+      {error}
+    </span>
   );
 }
 
@@ -409,7 +458,7 @@ function SourceImageUploadButton({
   );
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <input
         ref={inputRef}
         type="file"
@@ -426,25 +475,15 @@ function SourceImageUploadButton({
         type="button"
         variant="ghost"
         size="sm"
+        className="h-11 min-w-11 md:h-8 md:min-w-8"
         disabled={uploading}
         title="Rasm yuklash"
         aria-label="Rasm yuklash"
         onClick={() => inputRef.current?.click()}
       >
-        {uploading ? (
-          <Loader2 data-icon="inline-start" className="animate-spin" />
-        ) : (
-          <ImagePlus data-icon="inline-start" />
-        )}
-        <span className="hidden md:inline">
-          {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
-        </span>
+        <UploadButtonInner uploading={uploading} />
       </Button>
-      {error && (
-        <span role="alert" className="text-xs text-destructive">
-          {error}
-        </span>
-      )}
+      <UploadError error={error} />
     </div>
   );
 }
@@ -543,7 +582,7 @@ function ImageUploadButton({
   );
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <input
         ref={inputRef}
         type="file"
@@ -560,25 +599,15 @@ function ImageUploadButton({
         type="button"
         variant="ghost"
         size="sm"
+        className="h-11 min-w-11 md:h-8 md:min-w-8"
         disabled={!editor || uploading}
         title="Rasm yuklash"
         aria-label="Rasm yuklash"
         onClick={() => inputRef.current?.click()}
       >
-        {uploading ? (
-          <Loader2 data-icon="inline-start" className="animate-spin" />
-        ) : (
-          <ImagePlus data-icon="inline-start" />
-        )}
-        <span className="hidden md:inline">
-          {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
-        </span>
+        <UploadButtonInner uploading={uploading} />
       </Button>
-      {error && (
-        <span role="alert" className="text-xs text-destructive">
-          {error}
-        </span>
-      )}
+      <UploadError error={error} />
     </div>
   );
 }

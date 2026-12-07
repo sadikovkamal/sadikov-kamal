@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireTelegramUser } from "@/lib/telegram/request";
-import { notify } from "@/lib/telegram/notify";
+import { appButton, notify } from "@/lib/telegram/notify";
 import {
-  addStudent,
+  requestStudent,
+  requestText,
   studentInputSchema,
   StudentConflictError,
-  welcomeText,
 } from "@/lib/students/mutations";
-import { listStudents } from "@/lib/students/queries";
+import { listStudentRequests, listStudents } from "@/lib/students/queries";
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -15,11 +15,14 @@ const noStore = { "Cache-Control": "no-store" };
 export async function GET(request: Request) {
   const auth = await requireTelegramUser(request, "teacher");
   if (!auth.ok) return auth.response;
-  const students = await listStudents(auth.account.id);
-  return NextResponse.json({ students }, { headers: noStore });
+  const [students, requests] = await Promise.all([
+    listStudents(auth.account.id),
+    listStudentRequests(auth.account.id),
+  ]);
+  return NextResponse.json({ students, requests }, { headers: noStore });
 }
 
-/** Add a student by Telegram ID + name. */
+/** Ask a Telegram ID to join the group (the student confirms in the app). */
 export async function POST(request: Request) {
   const auth = await requireTelegramUser(request, "teacher");
   if (!auth.ok) return auth.response;
@@ -31,13 +34,17 @@ export async function POST(request: Request) {
     );
   }
   try {
-    await addStudent(auth.account.id, parsed.data);
+    await requestStudent(auth.account.id, parsed.data);
   } catch (e) {
     if (e instanceof StudentConflictError) {
       return NextResponse.json({ error: e.message }, { status: 409 });
     }
     throw e;
   }
-  await notify(parsed.data.telegramId, welcomeText(auth.account.fullName));
+  await notify(
+    parsed.data.telegramId,
+    requestText(auth.account.fullName),
+    appButton("Tasdiqlash", "/tg")
+  );
   return NextResponse.json({ ok: true }, { headers: noStore });
 }

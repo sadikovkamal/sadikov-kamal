@@ -18,3 +18,29 @@ math-field::part(menu-toggle) {
 math-field::part(virtual-keyboard-toggle) {
   display: none;
 }
+
+/*
+ * Grafit tokens for the MathLive field (follows dark/light automatically).
+ * Font size stays >= 16px so iOS doesn't zoom on focus.
+ */
+math-field {
+  background: transparent;
+  color: var(--g-ink);
+  font-size: 18px;
+  min-width: 3em;
+  padding: 2px 4px;
+  border: 0;
+  outline: none;
+  --caret-color: var(--g-acc-ink);
+  --primary-color: var(--g-acc);
+  --selection-background-color: var(--g-acc-soft);
+  --selection-color: var(--g-ink);
+  --contains-highlight-background-color: var(--g-s2);
+  --placeholder-color: var(--g-ink3);
+  --smart-fence-color: var(--g-ink3);
+  --highlight-text: var(--g-acc-soft);
+}
+math-field:focus,
+math-field:focus-within {
+  outline: none;
+}

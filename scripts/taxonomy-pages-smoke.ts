@@ -25,7 +25,7 @@ async function main() {
   const checks: Check[] = [
     {
       path: "/admin",
-      mustInclude: ["Dashboard — Admin", "Masalalar", "Mavzular", "Manbalar"],
+      mustInclude: ["Bosh sahifa — Admin", "Masalalar", "Mavzular", "Manbalar"],
     },
     {
       path: "/admin/topics",

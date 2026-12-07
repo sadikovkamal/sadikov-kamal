@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { tryTestAction } from "../_actions";
 
@@ -21,44 +19,71 @@ export function TryPanel({
   const [optionId, setOptionId] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [result, setResult] = useState<{ correct: boolean } | { error: string } | null>(null);
+  // Bumped on every check so the feedback motion replays.
+  const [attempt, setAttempt] = useState(0);
   const [pending, startTransition] = useTransition();
 
   function check(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      setResult(await tryTestAction(code, options ? { optionId } : { text }));
+      const res = await tryTestAction(code, options ? { optionId } : { text });
+      setResult(res);
+      setAttempt((n) => n + 1);
     });
   }
 
+  const graded = result && !("error" in result) ? result : null;
+  const correct = graded?.correct === true;
+  const wrong = graded?.correct === false;
+
   return (
-    <form onSubmit={check} className="space-y-3">
+    <form onSubmit={check} className="flex flex-col gap-3">
       {options ? (
-        <div role="radiogroup" aria-label="Javob" className="space-y-2">
-          {options.map((o, i) => (
-            <label
-              key={o.id}
-              className={cn(
-                "flex items-start gap-2 rounded-lg ring-1 ring-foreground/10 px-3 py-2 cursor-pointer text-sm",
-                optionId === o.id && "ring-[var(--accent-brand)]"
-              )}
-            >
-              <input
-                type="radio"
-                name="try-option"
-                checked={optionId === o.id}
-                onChange={() => {
-                  setOptionId(o.id);
-                  setResult(null);
-                }}
-                className="mt-1 accent-[var(--accent-brand)]"
-              />
-              <span className="font-medium shrink-0">{String.fromCharCode(65 + i)}.</span>
-              <div className="min-w-0 flex-1">{o.label}</div>
-            </label>
-          ))}
+        <div role="radiogroup" aria-label="Javob" className="flex flex-col gap-1.5">
+          {options.map((o, i) => {
+            const selected = optionId === o.id;
+            const letter = String.fromCharCode(65 + i);
+            return (
+              <label
+                key={o.id}
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[14px] transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-acc-ink",
+                  !selected && "border-line2 hover:bg-s2",
+                  selected && !graded && "border-acc bg-acc-soft",
+                  selected && correct && "border-ok bg-ok-soft",
+                  selected && wrong && "border-err bg-err-soft"
+                )}
+              >
+                <input
+                  type="radio"
+                  name="try-option"
+                  checked={selected}
+                  onChange={() => {
+                    setOptionId(o.id);
+                    setResult(null);
+                  }}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mono mt-px flex size-5 shrink-0 items-center justify-center rounded-[5px] border text-[11px]",
+                    !selected && "border-line2 text-ink3",
+                    selected && !graded && "border-acc bg-acc text-white",
+                    selected && correct && "border-ok text-ok",
+                    selected && wrong && "border-err text-err"
+                  )}
+                >
+                  {letter}
+                </span>
+                <span className="sr-only">{letter}.</span>
+                <div className="min-w-0 flex-1">{o.label}</div>
+              </label>
+            );
+          })}
         </div>
       ) : (
-        <Input
+        <input
           aria-label="Javob"
           value={text}
           onChange={(e) => {
@@ -66,22 +91,34 @@ export function TryPanel({
             setResult(null);
           }}
           placeholder="Javobni kiriting"
+          aria-invalid={wrong || undefined}
+          className={cn(
+            "inp h-11 text-base sm:h-9 md:text-sm",
+            correct && "border-ok shadow-[0_0_0_3px_var(--g-ok-soft)]"
+          )}
         />
       )}
-      <div className="flex items-center gap-3">
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Tekshirilmoqda…" : "Tekshirish"}
-        </Button>
-        <p aria-live="polite" className="text-sm">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button type="submit" className="btn max-sm:h-11 max-sm:flex-1" disabled={pending}>
+          {pending && <span className="spin" aria-hidden />}
+          {pending ? "Tekshirilmoqda" : "Tekshirish"}
+        </button>
+        <div aria-live="polite" className="min-h-[26px]">
           {result &&
             ("error" in result ? (
-              <span className="text-destructive">{result.error}</span>
+              <p className="text-[13px] text-err">{result.error}</p>
             ) : result.correct ? (
-              <span className="text-green-700 dark:text-green-400 font-medium">To&apos;g&apos;ri</span>
+              <p key={attempt} className="chip ok pulse h-[26px] [animation-iteration-count:2]">
+                <span className="dot" aria-hidden />
+                To&apos;g&apos;ri
+              </p>
             ) : (
-              <span className="text-destructive font-medium">Noto&apos;g&apos;ri</span>
+              <p key={attempt} className="chip e shake h-[26px]">
+                <span className="dot" aria-hidden />
+                Noto&apos;g&apos;ri
+              </p>
             ))}
-        </p>
+        </div>
       </div>
     </form>
   );

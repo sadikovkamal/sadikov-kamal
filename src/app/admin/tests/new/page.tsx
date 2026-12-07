@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
+import { PageHeader } from "../../_components/page-header";
 import { TestForm } from "../test-form";
 import { loadTestTaxonomy } from "../_taxonomy";
 
@@ -12,31 +11,28 @@ export default async function NewTestPage() {
   const { topicsAvailable, ageCategoriesAvailable } = await loadTestTaxonomy(ownerId);
 
   return (
-    <div className="space-y-6 max-w-5xl">
-      <header className="space-y-2 pb-5 border-b">
-        <nav aria-label="Yo'l" className="flex items-center gap-1 text-[11px] text-muted-foreground">
-          <Link href="/admin/tests" className="hover:text-foreground transition-colors">
-            Testlar
-          </Link>
-          <ChevronRight className="size-3" aria-hidden />
-          <span className="text-foreground/80">Yangi test</span>
-        </nav>
-        <h1 className="text-2xl font-semibold tracking-tight">Yangi test</h1>
-      </header>
-      <TestForm
-        readOnly={readOnly}
-        defaultValues={{
-          kind: "closed",
-          bodyMd: "",
-          explanationMd: "",
-          topicIds: [],
-          ageCategoryIds: [],
-          options: [],
-          answers: [],
-        }}
-        topicsAvailable={topicsAvailable}
-        ageCategoriesAvailable={ageCategoriesAvailable}
+    <div className="flex max-w-5xl flex-col gap-6">
+      <PageHeader
+        crumbs={[{ label: "Testlar", href: "/admin/tests" }, { label: "Yangi test" }]}
+        title="Yangi test"
+        subtitle="Yopiq (variantli) yoki ochiq (javob yoziladi) savol."
       />
+      <div className="rise d1">
+        <TestForm
+          readOnly={readOnly}
+          defaultValues={{
+            kind: "closed",
+            bodyMd: "",
+            explanationMd: "",
+            topicIds: [],
+            ageCategoryIds: [],
+            options: [],
+            answers: [],
+          }}
+          topicsAvailable={topicsAvailable}
+          ageCategoriesAvailable={ageCategoriesAvailable}
+        />
+      </div>
     </div>
   );
 }

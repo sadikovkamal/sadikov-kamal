@@ -118,8 +118,16 @@ const queueOrder = [
   asc(submissions.id),
 ];
 
+/** Queue page size (web panel and Mini App). */
+export const QUEUE_PAGE_SIZE = 100;
+
 /** 7.1.1: problem submissions of the teacher's courses, ungraded first. */
-export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
+export async function listQueue(
+  ownerId: string,
+  f: QueueFilters,
+  limit = QUEUE_PAGE_SIZE,
+  offset = 0
+) {
   return joinChain(db.select({
     id: submissions.id,
     status: submissions.status,
@@ -138,7 +146,22 @@ export async function listQueue(ownerId: string, f: QueueFilters, limit = 200) {
   }).from(submissions).$dynamic())
     .where(queueWhere(ownerId, f))
     .orderBy(...queueOrder)
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
+}
+
+/** How many submissions the queue holds under these filters (for paging). */
+export async function countQueue(ownerId: string, f: QueueFilters): Promise<number> {
+  const [row] = await joinChain(
+    db.select({ n: sql<number>`count(*)::int` }).from(submissions).$dynamic()
+  ).where(queueWhere(ownerId, f));
+  return row?.n ?? 0;
+}
+
+/** `?page=` → 1-based page number (garbage → 1). */
+export function parseQueuePage(raw: string | null | undefined): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(n) && n > 1 && n < 100000 ? n : 1;
 }
 
 /** Next waiting submission under the same filters ("Keyingisi"), or null. */
@@ -308,6 +331,7 @@ export async function gradeSubmission(
         pointTitle: coursePoints.title,
         courseTitle: courses.title,
         telegramId: students.telegramId,
+        studentId: submissions.studentId,
       })
       .from(submissions)
       .innerJoin(courseSteps, eq(courseSteps.id, submissions.stepId))
@@ -348,6 +372,17 @@ export async function gradeSubmission(
       .update(submissions)
       .set({ ...to, gradedBy: ownerId, gradedAt: new Date(), updatedAt: new Date() })
       .where(eq(submissions.id, submissionId));
+    // A graded solution finishes its step (for "passed" courses this is
+    // the moment it counts as done; for "attempt" ones it already is).
+    if (action === "grade") {
+      await tx
+        .insert(stepProgress)
+        .values({ studentId: row.studentId, stepId: row.stepId, completedAt: new Date() })
+        .onConflictDoUpdate({
+          target: [stepProgress.studentId, stepProgress.stepId],
+          set: { completedAt: sql`coalesce(${stepProgress.completedAt}, excluded.completed_at)` },
+        });
+    }
     await audit(tx, {
       actorId: ownerId,
       action: action === "grade" ? "submission.grade" : "submission.return",

@@ -4,9 +4,67 @@ import { useCallback, useMemo, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
 import { toImageRef } from "@/lib/storage/image-ref";
 import { imageSizeError } from "@/lib/storage/image-upload";
+
+/**
+ * Grafit theme for CodeMirror: every colour is a CSS variable, so the source
+ * editor follows dark/light mode automatically (no separate dark theme).
+ */
+const grafitTheme = EditorView.theme({
+  "&": {
+    backgroundColor: "var(--g-bg)",
+    color: "var(--g-ink)",
+    fontSize: "inherit",
+  },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": {
+    fontFamily: "var(--font-mono)",
+    lineHeight: "1.7",
+  },
+  ".cm-content": {
+    caretColor: "var(--g-acc-ink)",
+    padding: "16px 0",
+  },
+  ".cm-line": { padding: "0 16px" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--g-acc-ink)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
+    { backgroundColor: "var(--g-acc-soft)" },
+  ".cm-gutters": {
+    backgroundColor: "var(--g-s1)",
+    color: "var(--g-ink3)",
+    borderRight: "1px solid var(--g-line)",
+  },
+  ".cm-activeLine": { backgroundColor: "var(--g-s1)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--g-s2)" },
+  ".cm-matchingBracket, &.cm-focused .cm-matchingBracket": {
+    backgroundColor: "var(--g-acc-soft)",
+    outline: "none",
+  },
+  ".cm-placeholder": { color: "var(--g-ink3)" },
+  ".cm-tooltip": {
+    backgroundColor: "var(--g-s1)",
+    border: "1px solid var(--g-line)",
+    color: "var(--g-ink)",
+  },
+});
+
+/** Markdown token colours (board 22 · Manba rejimi). */
+const grafitHighlight = HighlightStyle.define([
+  { tag: tags.heading, color: "var(--g-acc-ink)", fontWeight: "600" },
+  { tag: tags.strong, color: "var(--g-ink)", fontWeight: "700" },
+  { tag: tags.emphasis, fontStyle: "italic" },
+  { tag: tags.strikethrough, textDecoration: "line-through" },
+  { tag: [tags.link, tags.url], color: "var(--g-acc-ink)" },
+  { tag: tags.monospace, color: "var(--g-warn)" },
+  { tag: tags.quote, color: "var(--g-ink2)" },
+  { tag: tags.list, color: "var(--g-acc-ink)" },
+  { tag: [tags.processingInstruction, tags.meta, tags.contentSeparator], color: "var(--g-ink3)" },
+  { tag: tags.comment, color: "var(--g-ink3)", fontStyle: "italic" },
+]);
 
 export interface MarkdownEditorProps {
   value: string;
@@ -83,6 +141,8 @@ export function MarkdownEditor({
   const extensions = useMemo(
     () => [
       markdown({ base: markdownLanguage }),
+      grafitTheme,
+      syntaxHighlighting(grafitHighlight),
       EditorView.lineWrapping,
       EditorView.domEventHandlers({
         drop: (event, view) => {
@@ -121,7 +181,9 @@ export function MarkdownEditor({
         basicSetup={basicSetup}
         height="auto"
         minHeight={minHeight}
-        style={{ fontSize: "14px" }}
+        theme="none"
+        // 16px on phones (no iOS focus zoom), 14px from md up.
+        className="text-base md:text-sm"
         aria-label="Masala matni (manba)"
       />
       {(uploading || uploadError) && (
@@ -129,8 +191,8 @@ export function MarkdownEditor({
           role={uploadError ? "alert" : "status"}
           className={
             uploadError
-              ? "border-t px-4 py-2 text-xs text-destructive bg-destructive/5"
-              : "border-t px-4 py-2 text-xs text-muted-foreground"
+              ? "border-t border-line bg-err-soft px-4 py-2 text-[12px] text-err"
+              : "border-t border-line px-4 py-2 text-[12px] text-ink3"
           }
         >
           {uploadError ?? "Rasm yuklanmoqda…"}

@@ -11,7 +11,6 @@ import {
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -131,6 +130,13 @@ export function SourcePicker({
       ? byId.get(value)!
       : null;
   const hasNesting = available.some((s) => s.parentId);
+  // Root-first ancestor names for the "A › B › C" path on the trigger.
+  const selectedPath = selected
+    ? [...ancestorChain]
+        .reverse()
+        .map((id) => byId.get(id)?.name)
+        .filter((n): n is string => Boolean(n))
+    : [];
 
   return (
     <Popover
@@ -142,54 +148,68 @@ export function SourcePicker({
     >
       <PopoverTrigger
         render={
-          <Button
+          <button
             id={id}
             type="button"
-            variant="outline"
-            className="w-full justify-between h-auto py-2"
+            className={cn(
+              "flex min-h-11 w-full items-center gap-2.5 rounded-[8px] border bg-bg px-2.5 py-1.5 text-left transition-[border-color,box-shadow] outline-none hover:border-ink3 focus-visible:border-acc focus-visible:shadow-[0_0_0_3px_var(--g-acc-soft)] md:min-h-9 md:py-1",
+              open
+                ? "border-acc shadow-[0_0_0_3px_var(--g-acc-soft)]"
+                : "border-line2"
+            )}
           >
             {selected ? (
-              <span className="flex items-center gap-2 min-w-0 text-left">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
                 <PickerLogo
                   name={selected.name}
                   publicUrl={selected.logoPublicUrl}
+                  size="sm"
                 />
-                <span className="block text-sm font-medium truncate text-foreground">
-                  {selected.name}
+                <span className="min-w-0 flex-1 truncate text-[13.5px] md:text-[13px]">
+                  {selectedPath.map((n, i) => (
+                    <span key={i} className="text-ink3">
+                      {n}
+                      <span aria-hidden className="mx-1">
+                        ›
+                      </span>
+                    </span>
+                  ))}
+                  <span className="font-medium text-ink">{selected.name}</span>
+                </span>
+                <span className="mono hidden shrink-0 text-[11px] text-ink3 sm:inline">
+                  {selected.code}
                 </span>
               </span>
             ) : (
-              <span className="text-sm text-muted-foreground">
+              <span className="flex-1 text-[13.5px] text-ink3 md:text-[13px]">
                 Manbani tanlang…
               </span>
             )}
-            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
+            <ChevronsUpDown className="size-4 shrink-0 text-ink3" aria-hidden />
+          </button>
         }
       />
       <PopoverContent
-        className="w-(--anchor-width) p-0"
+        className="w-[min(max(var(--anchor-width),320px),calc(100vw-16px))] gap-0 overflow-hidden p-0"
         align="start"
+        sideOffset={8}
       >
         {/* Search */}
-        <div className="flex items-center gap-2 border-b px-3 py-2">
-          <Search
-            className="size-3.5 text-muted-foreground shrink-0"
-            aria-hidden
-          />
+        <div className="flex items-center gap-2 border-b border-line px-3">
+          <Search className="size-4 shrink-0 text-ink3" aria-hidden />
           <input
             type="text"
             aria-label="Manba qidirish"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Manba qidirish…"
-            className="flex-1 bg-transparent outline-none text-sm placeholder:text-muted-foreground"
+            className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink3 md:h-10 md:text-sm"
           />
         </div>
 
         {/* Expand/collapse helpers — only show in tree mode */}
         {hasNesting && !query && (
-          <div className="flex items-center justify-end gap-2 border-b px-2 py-1 text-[10px] text-muted-foreground">
+          <div className="flex items-center justify-end gap-1 border-b border-line px-1.5 py-1">
             <button
               type="button"
               onClick={() =>
@@ -201,15 +221,14 @@ export function SourcePicker({
                   )
                 )
               }
-              className="hover:text-foreground underline underline-offset-2"
+              className="btn sm g h-8 px-2 text-[12px] max-md:h-10"
             >
               Hammasini ochish
             </button>
-            <span aria-hidden>·</span>
             <button
               type="button"
               onClick={() => setExpanded(new Set())}
-              className="hover:text-foreground underline underline-offset-2"
+              className="btn sm g h-8 px-2 text-[12px] max-md:h-10"
             >
               Yopish
             </button>
@@ -217,25 +236,24 @@ export function SourcePicker({
         )}
 
         {/* Tree rows */}
-        <div className="max-h-[320px] overflow-auto py-1">
+        <div className="max-h-[min(360px,calc(var(--available-height,60vh)-110px))] overflow-auto overscroll-contain p-1.5">
           {visible.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+            <p className="subtle px-3 py-6 text-center text-[13px]">
               Topilmadi
             </p>
           ) : (
             visible.map((node) => {
               const isSelected = value === node.id;
               const isExpanded = expanded.has(node.id);
+              const isGroup = parentSet.has(node.id);
               return (
                 <div
                   key={node.id}
                   className={cn(
-                    "group flex items-center gap-1 pr-2.5 text-sm transition-colors",
-                    isSelected
-                      ? "bg-[var(--accent-brand)]/5"
-                      : "hover:bg-muted/60"
+                    "group flex min-h-11 items-center gap-1 rounded-[6px] pr-2 text-[13.5px] transition-colors md:min-h-9 md:text-[13px]",
+                    isSelected ? "bg-acc-soft" : "hover:bg-s2"
                   )}
-                  style={{ paddingLeft: `${6 + node.depth * 14}px` }}
+                  style={{ paddingLeft: `${4 + node.depth * 18}px` }}
                 >
                   {/* Expand chevron */}
                   {node.hasChildren ? (
@@ -245,12 +263,8 @@ export function SourcePicker({
                         e.stopPropagation();
                         toggleExpand(node.id);
                       }}
-                      className="shrink-0 size-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                      aria-label={
-                        isExpanded
-                          ? `${node.name}ni yopish`
-                          : `${node.name}ni ochish`
-                      }
+                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[6px] text-ink3 hover:bg-s3 hover:text-ink md:size-6"
+                      aria-label={isExpanded ? `${node.name}ni yopish` : `${node.name}ni ochish`}
                       aria-expanded={isExpanded}
                     >
                       <ChevronRight
@@ -258,27 +272,28 @@ export function SourcePicker({
                           "size-3.5 transition-transform",
                           isExpanded && "rotate-90"
                         )}
+                        aria-hidden
                       />
                     </button>
                   ) : (
-                    <span className="shrink-0 size-5" aria-hidden />
+                    <span className="size-8 shrink-0 md:size-6" aria-hidden />
                   )}
 
-                  {/* Row body — picks this source */}
+                  {/* Row body — picks this source (groups expand instead) */}
                   <button
                     type="button"
-                    onClick={() => pick(node.id)}
-                    disabled={parentSet.has(node.id)}
-                    aria-pressed={parentSet.has(node.id) ? undefined : isSelected}
+                    onClick={() =>
+                      isGroup ? toggleExpand(node.id) : pick(node.id)
+                    }
+                    aria-pressed={isGroup ? undefined : isSelected}
                     title={
-                      parentSet.has(node.id)
+                      isGroup
                         ? "Faqat ichki manba tanlanadi — bu guruh"
                         : undefined
                     }
                     className={cn(
-                      "flex-1 min-w-0 flex items-center gap-2 py-1.5 text-left",
-                      parentSet.has(node.id) &&
-                        "cursor-default text-muted-foreground"
+                      "flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[4px] text-left outline-none focus-visible:outline-2 focus-visible:outline-acc-ink md:min-h-9",
+                      isGroup ? "text-ink2" : "text-ink"
                     )}
                   >
                     <PickerLogo
@@ -289,20 +304,20 @@ export function SourcePicker({
                     <span
                       className={cn(
                         "min-w-0 flex-1 truncate",
-                        isSelected &&
-                          "font-medium text-[var(--accent-brand-strong)]"
+                        isSelected && "font-medium text-acc-ink",
+                        isGroup && "font-medium"
                       )}
                     >
                       {node.name}
                     </span>
                     {node.hasChildren && (
-                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+                      <span className="mono shrink-0 text-[10.5px] text-ink3">
                         guruh
                       </span>
                     )}
                     {isSelected && (
                       <Check
-                        className="size-3.5 text-[var(--accent-brand-strong)] shrink-0"
+                        className="size-3.5 shrink-0 text-acc-ink"
                         aria-hidden
                         strokeWidth={2.5}
                       />
@@ -368,7 +383,7 @@ function PickerLogo({
     return (
       <div
         className={cn(
-          "relative shrink-0 rounded-md overflow-hidden ring-1 ring-foreground/10 bg-white p-0.5",
+          "relative shrink-0 overflow-hidden rounded-[6px] border border-line bg-logo p-0.5",
           sizeClass
         )}
       >
@@ -385,9 +400,8 @@ function PickerLogo({
   return (
     <div
       className={cn(
-        "shrink-0 rounded-md flex items-center justify-center",
-        "bg-[var(--accent-brand)]/8 text-[var(--accent-brand-strong)]",
-        "ring-1 ring-[var(--accent-brand)]/15",
+        "flex shrink-0 items-center justify-center rounded-[6px]",
+        "bg-acc-soft text-acc-ink",
         sizeClass
       )}
       aria-hidden

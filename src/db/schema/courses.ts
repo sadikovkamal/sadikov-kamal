@@ -36,6 +36,15 @@ export const courses = pgTable(
     })
       .notNull()
       .default("after_graded"),
+    /**
+     * When a test/problem step counts as done (and unlocks the next one in
+     * sequential mode): "attempt" = any answer or solution sent; "passed" =
+     * a correct test answer (or no attempt left / deadline passed), a
+     * problem solution once the teacher grades it.
+     */
+    completionRule: text("completion_rule", { enum: ["attempt", "passed"] })
+      .notNull()
+      .default("passed"),
     /** null = unlimited. */
     maxAttempts: integer("max_attempts"),
     /** Set once, on the first draft → published; gates the "kurs ochildi" notice. */

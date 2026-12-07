@@ -15,10 +15,9 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import dynamic from "next/dynamic";
-import { ImagePlus, Loader2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AlertCircle, ImagePlus, RefreshCw, X } from "lucide-react";
 import { uploadImageAction } from "@/app/admin/_actions/upload-image";
-import { imageSizeError } from "@/lib/storage/image-upload";
+import { IMAGE_MAX_MB, imageSizeError } from "@/lib/storage/image-upload";
 import { MetadataForm } from "@/components/metadata-form";
 import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 import { actionErrorMessage } from "@/components/action-error";
@@ -39,8 +38,16 @@ const ProblemBodyEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-xl ring-1 ring-foreground/10 bg-card p-4 min-h-[240px] text-muted-foreground text-sm">
-        Muharrir yuklanmoqda…
+      <div
+        className="card flex min-h-[300px] flex-col gap-3 p-4 sm:p-6"
+        role="status"
+        aria-label="Muharrir yuklanmoqda"
+      >
+        <div className="skel h-8 w-2/3 max-w-md" />
+        <div className="hr" />
+        <div className="skel h-4 w-full" />
+        <div className="skel h-4 w-11/12" />
+        <div className="skel h-4 w-3/5" />
       </div>
     ),
   }
@@ -160,16 +167,37 @@ export function ProblemForm({
     }
   }
 
+  const { isDirty, errors } = methods.formState;
+  const errorCount = Object.keys(errors).length;
+
   return (
     <FormProvider {...methods}>
       <form
         onSubmit={methods.handleSubmit(onSubmit, onInvalid)}
-        className="space-y-6"
+        onKeyDown={(e) => {
+          // ⌘↵ / Ctrl+↵ saves. Skip when an inner editor (CodeMirror,
+          // MathLive) already handled the keystroke.
+          if (
+            (e.metaKey || e.ctrlKey) &&
+            e.key === "Enter" &&
+            !e.nativeEvent.defaultPrevented &&
+            !isSaving
+          ) {
+            e.preventDefault();
+            e.currentTarget.requestSubmit();
+          }
+        }}
+        className="flex flex-col gap-6 sm:gap-8"
+        noValidate
       >
         {/* Metadata first — Topics lead the form, so the writer commits to
             classification before drafting the markdown body. */}
-        <section className="space-y-3">
-          <SectionLabel>Tafsilotlar</SectionLabel>
+        <section aria-labelledby="pf-meta" className="flex flex-col gap-4">
+          <SectionLabel id="pf-meta">
+            {mode === "create"
+              ? "Masala · kod saqlanganda beriladi"
+              : `Masala · ${problemId ?? ""}`}
+          </SectionLabel>
           <MetadataForm
             topicsAvailable={topicsAvailable}
             sourcesAvailable={sourcesAvailable}
@@ -178,20 +206,16 @@ export function ProblemForm({
           />
         </section>
 
-        <section className="space-y-3" data-field="bodyMd">
-          <div className="flex items-center justify-between gap-3">
-            <SectionLabel>Masala matni</SectionLabel>
-            <Controller
-              control={methods.control}
-              name="image"
-              render={({ field }) => (
-                <ImageUploadField
-                  value={field.value}
-                  onChange={field.onChange}
-                  uploadPrefix={uploadPrefix}
-                />
-              )}
-            />
+        <div className="hr" aria-hidden />
+
+        <section aria-labelledby="pf-body" className="flex flex-col gap-3" data-field="bodyMd">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <SectionLabel id="pf-body">
+              Masala sharti <span className="text-err" aria-hidden>*</span>
+            </SectionLabel>
+            <span className="subtle hidden text-[12px] sm:inline">
+              Formulalar uchun yuqoridagi asboblar paneli
+            </span>
           </div>
           <BodyEditor
             fieldName="bodyMd"
@@ -201,19 +225,36 @@ export function ProblemForm({
           />
         </section>
 
-        {/* Inline footer — actions sit at the bottom of the form. */}
-        <footer className="pt-4 border-t flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex-1" role="alert">
-            {serverError && (
-              <p className="text-sm text-destructive break-words">
-                {serverError}
-              </p>
+        <section aria-labelledby="pf-image" className="flex flex-col gap-3">
+          <SectionLabel id="pf-image">Masala rasmi · ixtiyoriy</SectionLabel>
+          <Controller
+            control={methods.control}
+            name="image"
+            render={({ field }) => (
+              <ImageUploadField
+                value={field.value}
+                onChange={field.onChange}
+                uploadPrefix={uploadPrefix}
+              />
             )}
+          />
+        </section>
+
+        {/* Save bar — sticky at the bottom of the viewport (above the phone
+            tab-bar on <640px) so the single primary action is always reachable. */}
+        <footer className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 -mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line bg-bg py-3 sm:bottom-0">
+          <div className="min-w-0 flex-1 text-[12.5px]" aria-live="polite">
+            <SaveStatus
+              isSaving={isSaving}
+              serverError={serverError}
+              isDirty={isDirty}
+              errorCount={errorCount}
+              mode={mode}
+            />
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
+          <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
+            <button
               type="button"
-              variant="ghost"
               onClick={() => {
                 if (
                   methods.formState.isDirty &&
@@ -226,16 +267,27 @@ export function ProblemForm({
                 router.back();
               }}
               disabled={isSaving}
+              className="btn g max-sm:h-11 max-sm:flex-1"
             >
               Bekor qilish
-            </Button>
-            <Button type="submit" disabled={isSaving}>
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="btn p max-sm:h-11 max-sm:flex-[2]"
+            >
+              {isSaving && <span className="spin" aria-hidden />}
               {isSaving
                 ? "Saqlanmoqda…"
                 : mode === "create"
                   ? "Yaratish"
                   : "Saqlash"}
-            </Button>
+              {!isSaving && (
+                <span className="kbd hidden h-[18px] md:inline-flex" aria-hidden>
+                  ⌘↵
+                </span>
+              )}
+            </button>
           </div>
         </footer>
       </form>
@@ -243,19 +295,83 @@ export function ProblemForm({
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  // Tight uppercase eyebrow — same pattern as MetaRow on the detail page.
+function SaveStatus({
+  isSaving,
+  serverError,
+  isDirty,
+  errorCount,
+  mode,
+}: {
+  isSaving: boolean;
+  serverError: string | null;
+  isDirty: boolean;
+  errorCount: number;
+  mode: "create" | "edit";
+}) {
+  if (isSaving) {
+    return (
+      <span className="muted flex items-center gap-2">
+        <span className="spin" aria-hidden />
+        Saqlanmoqda…
+      </span>
+    );
+  }
+  if (serverError) {
+    return (
+      <span role="alert" className="flex min-w-0 items-center gap-2 text-err">
+        <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">
+          {"Saqlab bo'lmadi: "}
+          {serverError}
+        </span>
+      </span>
+    );
+  }
+  if (errorCount > 0) {
+    return (
+      <span className="flex items-center gap-2 text-err">
+        <span className="dot" aria-hidden />
+        {"Majburiy maydonlarni to'ldiring"}
+      </span>
+    );
+  }
+  if (isDirty) {
+    return (
+      <span className="flex items-center gap-2 text-warn">
+        <span className="dot" aria-hidden />
+        {"Saqlanmagan o'zgarishlar"}
+      </span>
+    );
+  }
   return (
-    <h3 className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
+    <span className="subtle">
+      {mode === "create" ? "Yangi masala · qoralama" : "O'zgarish yo'q"}
+    </span>
+  );
+}
+
+function SectionLabel({
+  id,
+  children,
+}: {
+  id?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 id={id} className="cap">
       {children}
-    </h3>
+    </h2>
   );
 }
 
 function FieldHint({ message }: { message?: unknown }) {
   if (typeof message !== "string" || !message) return null;
   return (
-    <p role="alert" className="text-destructive text-xs mt-2">
+    <p
+      role="alert"
+      className="mt-2 flex items-center gap-1.5 text-[12.5px] text-err"
+    >
+      <AlertCircle className="size-3.5 shrink-0" aria-hidden />
       {message}
     </p>
   );
@@ -312,66 +428,132 @@ function ImageUploadField({
     }
   }
 
+  const [dragOver, setDragOver] = useState(false);
+  const pick = () => inputRef.current?.click();
+
   return (
-    <div className="flex items-center gap-2 shrink-0">
+    <div className="flex flex-col gap-2">
       <input
         ref={inputRef}
         type="file"
         accept={IMAGE_ACCEPT}
         className="sr-only"
-        aria-label="Masala rasmi fayli"
         tabIndex={-1}
+        aria-hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) handleFile(f);
         }}
       />
       {value ? (
-        <div className="flex items-center gap-2 rounded-md ring-1 ring-foreground/10 bg-card pl-1 pr-2 py-1">
-          <div className="relative h-6 w-6 overflow-hidden rounded-sm bg-muted shrink-0">
+        <div className="card flex items-center gap-3 p-2.5 sm:p-3">
+          <div className="relative size-14 shrink-0 overflow-hidden rounded-[8px] border border-line bg-s2 sm:size-16">
             <Image
               src={value.publicUrl}
               alt={value.originalFilename}
               fill
-              sizes="24px"
-              className="object-cover"
+              sizes="64px"
+              className="object-contain"
             />
           </div>
-          <span className="text-xs max-w-[140px] truncate">
-            {value.originalFilename}
-          </span>
-          <button
-            type="button"
-            aria-label="Rasmni o'chirish"
-            onClick={() => onChange(null)}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13.5px] font-medium text-ink">
+              {value.originalFilename}
+            </p>
+            <p className="subtle mono text-[11.5px] tnum">
+              {formatBytes(value.sizeBytes)}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              className="btn sm g max-sm:h-11 max-sm:w-11 max-sm:p-0"
+              onClick={pick}
+              disabled={uploading}
+              title="Rasmni almashtirish"
+              aria-label="Rasmni almashtirish"
+            >
+              {uploading ? <span className="spin" aria-hidden /> : <RefreshCw aria-hidden />}
+              <span className="hidden sm:inline">Almashtirish</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Rasmni o'chirish"
+              title="Rasmni o'chirish"
+              onClick={() => onChange(null)}
+              className="btn sm g ic max-sm:h-11 max-sm:w-11 hover:text-err"
+            >
+              <X aria-hidden />
+            </button>
+          </div>
         </div>
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
+        <div
+          onDragOver={(e) => {
+            if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            const f = Array.from(e.dataTransfer.files).find((x) =>
+              x.type.startsWith("image/")
+            );
+            if (f) handleFile(f);
+          }}
+          className={
+            "flex flex-col items-start gap-3 rounded-[12px] border border-dashed p-4 transition-colors sm:flex-row sm:items-center sm:gap-4 sm:p-[18px] " +
+            (dragOver
+              ? "border-acc bg-acc-soft"
+              : error
+                ? "border-err bg-err-soft"
+                : "border-line2 bg-s1")
+          }
         >
-          {uploading ? (
-            <Loader2 data-icon="inline-start" className="animate-spin" />
-          ) : (
-            <ImagePlus data-icon="inline-start" />
-          )}
-          {uploading ? "Yuklanmoqda…" : "Rasm yuklash"}
-        </Button>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-s3 text-ink2">
+            {uploading ? (
+              <span className="spin" aria-hidden />
+            ) : (
+              <ImagePlus className="size-[18px]" aria-hidden />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-medium text-ink">
+              {uploading
+                ? "Yuklanmoqda…"
+                : "Rasmni shu yerga tashlang yoki fayl tanlang"}
+            </p>
+            <p className="subtle text-[12.5px]">
+              PNG, JPG, WEBP · {IMAGE_MAX_MB} MB gacha · chizma va grafiklar uchun
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn sm max-sm:h-11 max-sm:w-full"
+            onClick={pick}
+            disabled={uploading}
+          >
+            Fayl tanlash
+          </button>
+        </div>
       )}
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="flex items-center gap-1.5 text-[12.5px] text-err">
+          <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+          {"Yuklab bo'lmadi: "}
           {error}
         </p>
       )}
     </div>
   );
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**

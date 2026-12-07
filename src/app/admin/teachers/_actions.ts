@@ -35,11 +35,15 @@ const teacherSchema = z.object({
 });
 
 export type TeacherActionResult = { error: string } | { success: true };
-/** `path` is `/set-password?token=…`, shown once; the client prefixes its origin. */
+/**
+ * `path` is `/set-password#token=…`, shown once; the client prefixes its
+ * origin. The token sits in the fragment, which browsers never send to a
+ * server (no access logs, proxies or Referer headers).
+ */
 export type LinkActionResult = { error: string } | { success: true; path: string };
 
 const linkPath = (token: string) =>
-  `/set-password?token=${encodeURIComponent(token)}`;
+  `/set-password#token=${encodeURIComponent(token)}`;
 
 /** 4.3.6: the bot also delivers the link when the teacher has a Telegram ID. */
 async function sendLinkViaBot(telegramId: number | null, path: string) {
@@ -47,7 +51,7 @@ async function sendLinkViaBot(telegramId: number | null, path: string) {
   if (!telegramId || !appUrl) return;
   await notify(
     telegramId,
-    `Sadikov Kamal platformasida parol o'rnatish havolasi (48 soat amal qiladi, ` +
+    `Sadikov Kamal platformasida parol o'rnatish havolasi (24 soat amal qiladi, ` +
       `bir marta ishlaydi):\n${appUrl}${path}`
   );
 }
@@ -93,7 +97,7 @@ export async function updateTeacherAction(
   return { success: true };
 }
 
-/** "Parolni tiklash": a fresh 48h link; older links stop working. */
+/** "Parolni tiklash": a fresh 24h link; older links stop working. */
 export async function resetTeacherPasswordAction(id: string): Promise<LinkActionResult> {
   const admin = await requireAdminWrite();
   if (!idSchema.safeParse(id).success) return { error: "Noto'g'ri identifikator" };

@@ -187,7 +187,12 @@ async function main() {
       { kind: "test", testQuestionId: open.id },
       { kind: "problem", problemId },
     ]);
-    await updateCourse(A, C, { status: "published", sequentialUnlock: true, solutionVisibility: "never" });
+    await updateCourse(A, C, {
+      status: "published",
+      sequentialUnlock: true,
+      solutionVisibility: "never",
+      completionRule: "attempt",
+    });
     // Draft course D and B's published course E.
     const D = await createCourse(A, "Qoralama");
     await addSteps(A, await addNode(A, "point", await addNode(A, "stage", await addNode(A, "chapter", D, "b"), "s"), "p"), null, [
@@ -252,19 +257,20 @@ async function main() {
     console.log("[2] sequential locks on the server; progress %");
 
     // ---- [3] test answers + max_attempts + visibility ---------------------------
-    await updateCourse(A, C, { maxAttempts: 2, solutionVisibility: "after_submit" });
+    await updateCourse(A, C, { maxAttempts: 2, solutionVisibility: "after_submit", completionRule: "passed" });
     assert((await call(answerRoute, s1, sClosed!, { json: { optionId: "x" } })).status === 400, "unknown option → 400");
     const a1 = await call(answerRoute, s1, sClosed!, { json: { optionId: wrongOpt } });
     assert(a1.status === 200 && a1.body.isCorrect === false, "wrong answer graded false");
     let view = (await call(stepRoute, s1, sClosed!)).body;
     assert(view.submissions.length === 1 && view.submissions[0].score === 0 && view.submissions[0].status === "graded", "graded at once, 0 points");
     assert(view.attempts.used === 1 && view.attempts.canSubmit && view.solution === null, "after_submit: hidden while attempts remain");
-    assert(view.nextLocked === false, "answered (even wrong) → next unlocked");
+    assert(view.nextLocked === true, "passed: a wrong answer with tries left keeps the next step locked");
     const a2 = await call(answerRoute, s1, sClosed!, { json: { optionId: rightOpt } });
     assert(a2.body.isCorrect === checkAnswer({ kind: "closed", options: qc.options }, { optionId: rightOpt }), "same verdict as checkAnswer");
     view = (await call(stepRoute, s1, sClosed!)).body;
     assert(view.submissions[1].score === 1 && view.attempts.reason === "Javobingiz to'g'ri", "correct → max points, closed");
     assert(view.solution?.correctOptionId === rightOpt && /bo'linadi/.test(view.solution.explanationMd), "after_submit: shown once settled");
+    assert(view.nextLocked === false, "passed: the correct answer unlocks the next step");
     const a3 = await call(answerRoute, s1, sClosed!, { json: { optionId: rightOpt } });
     assert(a3.status === 409, "no answer after a correct one");
     // Open test: two wrong numeric answers use up max_attempts = 2.
@@ -281,6 +287,8 @@ async function main() {
     assert(exhausted.status === 409 && exhausted.body.error === "Urinishlar tugadi", "max_attempts enforced");
     view = (await call(stepRoute, s1, sOpen!)).body;
     assert(view.solution?.answers.join() === "1/2", "after_graded: shown when attempts are used up");
+    assert(view.nextLocked === false, "passed: no tries left also finishes the step");
+    await updateCourse(A, C, { completionRule: "attempt" });
     console.log("[3] checkAnswer grading, max_attempts, visibility never/after_submit/after_graded/always");
 
     // ---- [4] due_at -------------------------------------------------------------

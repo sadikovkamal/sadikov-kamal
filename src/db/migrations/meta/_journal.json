@@ -225,6 +225,20 @@
       "when": 1781395200000,
       "tag": "0031_course-first-published",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1781481600000,
+      "tag": "0032_course-completion-rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1781568000000,
+      "tag": "0033_student-requests",
+      "breakpoints": true
     }
   ]
 }

@@ -2,15 +2,7 @@ import type { Metadata } from "next";
 import { formatDateTime } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import {
-  CalendarDays,
-  ChevronRight,
-  Hash,
-  Library,
-  Pencil,
-  Tags,
-  Wrench,
-} from "lucide-react";
+import { Pencil } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getProblemByCode } from "@/lib/problems/queries";
 import { getPublicUrl, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
@@ -19,7 +11,9 @@ import {
   bodyReferencesStorageKey,
 } from "@/lib/storage/image-ref";
 import { MarkdownPreview } from "@/components/markdown-preview";
-import { Button } from "@/components/ui/button";
+import { StatusChip } from "@/components/grafit";
+import { cn } from "@/lib/utils";
+import { PageHeader } from "../../_components/page-header";
 import { DeleteProblemButton } from "./delete-button";
 import { AddSolutionButton, SolutionCardActions } from "./solutions";
 import { listSolutions } from "@/lib/problems/solutions";
@@ -65,224 +59,215 @@ export default async function ProblemDetailPage({
     r2PublicUrl: r2Base,
   };
 
+  const bodyImgCls =
+    "[&_img]:mx-auto [&_img]:my-6 [&_img]:block [&_img]:max-w-full sm:[&_img]:max-w-[560px]";
+
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Yo'l"
-        className="flex items-center gap-1 text-xs text-muted-foreground"
-      >
-        <Link
-          href="/admin/problems"
-          className="hover:text-foreground transition-colors"
-        >
-          Masalalar
-        </Link>
-        <ChevronRight className="size-3" aria-hidden />
-        <span className="font-mono tabular-nums text-foreground/80">
-          {p.code}
-        </span>
-        {p.source?.name && (
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 sm:gap-8">
+      <PageHeader
+        crumbs={[
+          { label: "Masalalar", href: "/admin/problems" },
+          { label: p.code },
+        ]}
+        title={
+          <span className="mono font-medium tracking-[-0.02em]">{p.code}</span>
+        }
+        meta={
           <>
-            <ChevronRight className="size-3" aria-hidden />
-            <span className="truncate">{p.source.name}</span>
+            {p.source?.name && (
+              <span className="muted max-w-full truncate text-[13px]">
+                {p.source.name}
+              </span>
+            )}
+            <StatusChip tone={solutions.length > 0 ? "ok" : "neutral"}>
+              {solutions.length > 0
+                ? `${solutions.length} ta yechim`
+                : "Yechimsiz"}
+            </StatusChip>
           </>
-        )}
-      </nav>
+        }
+        actions={
+          <>
+            <Link
+              href={`/admin/problems/${p.code}/edit`}
+              className="btn p h-11 flex-1 sm:h-9 sm:flex-none"
+            >
+              <Pencil aria-hidden />
+              Tahrirlash
+            </Link>
+            <DeleteProblemButton code={p.code} />
+          </>
+        }
+      />
 
-      {/* Title + actions */}
-      <header className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <code className="font-mono text-xs tabular-nums text-muted-foreground bg-muted/60 rounded px-2 py-1 shrink-0">
-            {p.code}
-          </code>
-          <h1 className="text-2xl font-semibold tracking-tight min-w-0 break-words">
-            {p.source?.name ?? "Masala"}
-          </h1>
-        </div>
-        <div className="flex gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={
-              <Link href={`/admin/problems/${p.code}/edit`}>
-                <Pencil data-icon="inline-start" />
-                Tahrirlash
-              </Link>
-            }
-          />
-          <DeleteProblemButton code={p.code} />
-        </div>
-      </header>
-
-      {/* Two-column body */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-6">
-        <article className="min-w-0">
-          {/* Body — editorial reading surface. The card is a single
-              padded panel with no header label (the breadcrumb already
-              names the section as "shart"). Images inside the markdown
-              are capped at ~640px and centered so a 1200×800 photo
-              doesn't dominate the column. Two image surfaces coexist:
-              import-pipeline images are inlined inside bodyMd and render
-              through MarkdownPreview; form-uploaded images live only in
-              the `images` row and render below as standalone figures. */}
-          <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm px-6 py-6 md:px-8 md:py-7">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-0">
+        <div className="flex min-w-0 flex-col gap-8 lg:pr-10">
+          {/* Statement — reading column (.read 16/27, 68ch). Two image
+              surfaces coexist: import-pipeline images are inlined inside
+              bodyMd and render through MarkdownPreview; form-uploaded
+              images live only in the `images` row and render below as
+              standalone figures. */}
+          <section className="rise d1 flex flex-col gap-3" aria-labelledby="statement-heading">
+            <h2 id="statement-heading" className="cap">
+              Shart
+            </h2>
             <MarkdownPreview
               source={resolveImageRefs(p.bodyMd, r2Base)}
-              className="[&_img]:max-w-[640px] [&_img]:mx-auto [&_img]:block [&_img]:my-6"
+              className={cn("read", bodyImgCls)}
             />
             {standaloneImages.length > 0 && (
-              <div className="mt-6 space-y-6">
+              <div className="mt-2 flex flex-col gap-4">
                 {standaloneImages.map((img) => (
                   <a
                     key={img.id}
                     href={img.publicUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="block max-w-[640px] mx-auto"
+                    className="dots block w-full max-w-[68ch] rounded-[12px] border border-line p-3 sm:p-4"
+                    aria-label={`${img.altText ?? img.originalFilename} — yangi oynada ochish`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={img.publicUrl}
                       alt={img.altText ?? img.originalFilename}
-                      className="block max-w-full rounded-md border"
+                      className="mx-auto block max-h-[480px] max-w-full rounded-[6px]"
                     />
                   </a>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <section className="mt-6 space-y-3" aria-labelledby="solutions-heading">
-            <div className="flex items-center justify-between gap-3">
+          <section
+            className="rise d2 flex flex-col gap-3"
+            aria-labelledby="solutions-heading"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
               <h2
                 id="solutions-heading"
-                className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground"
+                className="text-[16px] font-semibold text-ink"
               >
-                Yechimlar{solutions.length > 0 && ` (${solutions.length})`}
+                Yechimlar
               </h2>
-              <AddSolutionButton {...editorTarget} />
+              <span className="chip mono">{solutions.length}</span>
+              <div className="ml-auto">
+                <AddSolutionButton {...editorTarget} />
+              </div>
             </div>
             {solutions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {"Hali yechim qo'shilmagan."}
-              </p>
+              <div className="card flex items-center gap-3 border-dashed p-4">
+                <span className="math subtle text-[22px] leading-none" aria-hidden>
+                  ∅
+                </span>
+                <p className="muted text-[13.5px]">
+                  Hali yechim qo&apos;shilmagan.
+                </p>
+              </div>
             ) : (
               solutions.map((s, i) => (
-                <div
-                  key={s.id}
-                  className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-3 px-4 py-2 border-b">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {i + 1}-yechim
+                <article key={s.id} className="card overflow-hidden">
+                  <header className="flex min-h-12 items-center gap-2.5 border-b border-line py-1.5 pr-1.5 pl-4">
+                    <span className="mono subtle w-6 text-[12px]">
+                      {toRoman(i + 1)}
                     </span>
-                    <SolutionCardActions
-                      {...editorTarget}
-                      solutionId={s.id}
-                      bodyMd={s.bodyMd}
-                      orderedIds={solutions.map((x) => x.id)}
-                    />
-                  </div>
-                  <div className="px-6 py-5">
+                    <h3 className="text-[13.5px] font-semibold text-ink">
+                      {i + 1}-yechim
+                    </h3>
+                    <div className="ml-auto">
+                      <SolutionCardActions
+                        {...editorTarget}
+                        solutionId={s.id}
+                        bodyMd={s.bodyMd}
+                        orderedIds={solutions.map((x) => x.id)}
+                      />
+                    </div>
+                  </header>
+                  <div className="px-4 py-4 sm:px-5">
                     <MarkdownPreview
                       source={resolveImageRefs(s.bodyMd, r2Base)}
-                      className="[&_img]:max-w-[640px] [&_img]:mx-auto [&_img]:block [&_img]:my-6"
+                      className={cn("read text-[15px]", bodyImgCls)}
                     />
                   </div>
-                </div>
+                </article>
               ))
             )}
           </section>
-        </article>
+        </div>
 
-        {/* Sticky metadata sidebar. Every taxonomy entry is a chip-link
-            into the matching filter so the admin can pivot from one
-            problem into the related set with a single click. URLs use
-            taxonomy codes (T###### / S###### / A######) — matches the
-            list URL contract. */}
-        <aside className="lg:sticky lg:top-6 self-start">
-          <div className="rounded-xl ring-1 ring-foreground/10 bg-card shadow-sm overflow-hidden">
-            <div className="px-5 py-3 border-b">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                Tafsilotlar
-              </span>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              {p.source && (
-                <MetaRow label="Manba" icon={Library}>
+        {/* Metadata rail. Every taxonomy entry is a chip-link into the
+            matching filter so the admin can pivot from one problem into
+            the related set with a single click. URLs use taxonomy codes. */}
+        <aside className="rise d3 self-start border-t border-line pt-6 lg:sticky lg:top-6 lg:border-t-0 lg:border-l lg:pt-1 lg:pl-6">
+          <dl className="flex flex-col gap-5 text-[13px]">
+            {p.ageCategories.length > 0 && (
+              <MetaRow label="Yosh toifasi">
+                {p.ageCategories.map((c) => (
                   <Link
-                    href={`/admin/problems?source=${p.source.code}`}
-                    title={`Faqat ${p.source.name} manbasi`}
-                    className="inline-flex items-center gap-1 rounded-md ring-1 ring-foreground/10 bg-muted/40 hover:bg-muted hover:ring-foreground/25 px-1.5 py-0.5 text-[11px] font-medium text-foreground/85 transition-colors max-w-full"
+                    key={c.id}
+                    href={`/admin/problems?ageCategory=${c.code}`}
+                    title={`Faqat ${c.name}`}
+                    className="chip o hover:text-ink"
                   >
-                    <span className="truncate">{p.source.name}</span>
+                    {c.name}
                   </Link>
-                </MetaRow>
-              )}
-
-              <MetaRow label="Qo&apos;shilgan" icon={CalendarDays}>
-                <time
-                  dateTime={p.createdAt.toISOString()}
-                  className="tabular-nums text-xs text-foreground/80"
-                >
-                  {formatDateTime(p.createdAt)}
-                </time>
+                ))}
               </MetaRow>
-
-              {p.ageCategories.length > 0 && (
-                <MetaRow label="Yosh toifasi" icon={Hash}>
-                  <div className="flex flex-wrap gap-1">
-                    {p.ageCategories.map((c) => (
-                      <Link
-                        key={c.id}
-                        href={`/admin/problems?ageCategory=${c.code}`}
-                        title={`Faqat ${c.name}`}
-                        className="inline-flex items-center rounded-md ring-1 ring-foreground/10 bg-muted/40 hover:bg-muted hover:ring-foreground/25 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        {c.name}
-                      </Link>
-                    ))}
-                  </div>
-                </MetaRow>
+            )}
+            <MetaRow label="Manba">
+              {p.source ? (
+                <Link
+                  href={`/admin/problems?source=${p.source.code}`}
+                  title={`Faqat ${p.source.name} manbasi`}
+                  className="text-acc-ink hover:underline"
+                >
+                  {p.source.name}
+                </Link>
+              ) : (
+                <span className="subtle italic">ko&apos;rsatilmagan</span>
               )}
-
-              {p.topics.length > 0 && (
-                <MetaRow label="Mavzular" icon={Tags}>
-                  <div className="flex flex-wrap gap-1">
-                    {p.topics.map((t) => (
-                      <Link
-                        key={t.id}
-                        href={`/admin/problems?topic=${t.code}`}
-                        title={`Faqat ${t.name} mavzusi`}
-                        className="inline-flex items-center gap-1 rounded-md ring-1 ring-foreground/10 bg-muted/30 hover:bg-muted hover:ring-foreground/25 px-1.5 py-0.5 text-[11px] text-foreground/85 transition-colors"
-                      >
-                        <span className="truncate">{t.name}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </MetaRow>
-              )}
-
-              {p.methods.length > 0 && (
-                <MetaRow label="Metodlar" icon={Wrench}>
-                  <div className="flex flex-wrap gap-1">
-                    {p.methods.map((m) => (
-                      <Link
-                        key={m.id}
-                        href={`/admin/problems?method=${m.code}`}
-                        title={`Faqat ${m.name} metodi`}
-                        className="inline-flex items-center gap-1 rounded-md ring-1 ring-foreground/10 bg-muted/30 hover:bg-muted hover:ring-foreground/25 px-1.5 py-0.5 text-[11px] text-foreground/85 transition-colors"
-                      >
-                        <span className="truncate">{m.name}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </MetaRow>
-              )}
-            </div>
-          </div>
+            </MetaRow>
+            {p.topics.length > 0 && (
+              <MetaRow label="Mavzular">
+                {p.topics.map((t) => (
+                  <Link
+                    key={t.id}
+                    href={`/admin/problems?topic=${t.code}`}
+                    title={`Faqat ${t.name} mavzusi`}
+                    className="chip hover:text-ink"
+                  >
+                    {t.name}
+                  </Link>
+                ))}
+              </MetaRow>
+            )}
+            {p.methods.length > 0 && (
+              <MetaRow label="Metodlar">
+                {p.methods.map((m) => (
+                  <Link
+                    key={m.id}
+                    href={`/admin/problems?method=${m.code}`}
+                    title={`Faqat ${m.name} metodi`}
+                    className="chip hover:text-ink"
+                  >
+                    {m.name}
+                  </Link>
+                ))}
+              </MetaRow>
+            )}
+          </dl>
+          <div className="hr my-5" />
+          <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+            <dt className="subtle">Kod</dt>
+            <dd className="mono acc">{p.code}</dd>
+            <dt className="subtle">Qo&apos;shilgan</dt>
+            <dd>
+              <time dateTime={p.createdAt.toISOString()} className="tnum text-ink">
+                {formatDateTime(p.createdAt)}
+              </time>
+            </dd>
+            <dt className="subtle">Yechimlar</dt>
+            <dd className="tnum text-ink">{solutions.length} ta</dd>
+          </dl>
         </aside>
       </div>
     </div>
@@ -291,20 +276,30 @@ export default async function ProblemDetailPage({
 
 function MetaRow({
   label,
-  icon: Icon,
   children,
 }: {
   label: string;
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-        <Icon className="size-3" aria-hidden />
-        <span>{label}</span>
-      </div>
-      <div className="text-[13px]">{children}</div>
+    <div className="flex flex-col gap-2">
+      <dt className="cap">{label}</dt>
+      <dd className="flex flex-wrap gap-1.5">{children}</dd>
     </div>
   );
+}
+
+function toRoman(n: number): string {
+  const map: Array<[number, string]> = [
+    [1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"],
+    [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"],
+  ];
+  let out = "";
+  for (const [v, r] of map) {
+    while (n >= v) {
+      out += r;
+      n -= v;
+    }
+  }
+  return out;
 }

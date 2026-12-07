@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import {
   previewTestsImportAction,
   executeTestsImportAction,
@@ -29,6 +30,7 @@ export function TestImportButton() {
   const [report, setReport] = useState<Report | null>(null);
   const [created, setCreated] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [pending, start] = useTransition();
 
   function reset() {
@@ -37,6 +39,12 @@ export function TestImportButton() {
     setCreated(null);
     setError(null);
     if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function pick(f: File | null) {
+    setFile(f);
+    setReport(null);
+    setError(null);
   }
 
   function run(kind: "preview" | "execute") {
@@ -62,13 +70,14 @@ export function TestImportButton() {
   }
 
   const clean = !!report && !report.bundleErrors.length && !report.errorCount && report.okCount > 0;
+  const step = created ? 3 : report ? 2 : 1;
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        <FileSpreadsheet data-icon="inline-start" />
+      <button type="button" className="btn sm max-sm:h-11 max-sm:flex-1" onClick={() => setOpen(true)}>
+        <FileSpreadsheet aria-hidden />
         XLSX import
-      </Button>
+      </button>
       <Dialog
         open={open}
         onOpenChange={(o) => {
@@ -77,112 +86,255 @@ export function TestImportButton() {
           setOpen(o);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" aria-busy={pending}>
           <DialogHeader>
-            <DialogTitle>Testlarni XLSX dan import qilish</DialogTitle>
-            <DialogDescription>
-              Har bir qator — bitta savol. Ustunlar: <code>turi</code> (yopiq/ochiq), <code>savol</code>,{" "}
-              <code>a</code>…<code>h</code>, <code>javob</code> (yopiqda harf, ochiqda <code>;</code> bilan ajratilgan
-              javoblar), <code>rejim</code> (matn/son), <code>xatolik</code>, <code>izoh</code>, <code>mavzular</code>,{" "}
-              <code>yosh</code>. Biror qatorda xato bo&apos;lsa, hech narsa qo&apos;shilmaydi.
-            </DialogDescription>
+            <div className="flex items-baseline justify-between gap-3 pr-8">
+              <DialogTitle className="pr-0">
+                {step === 3 ? "Tayyor" : step === 2 ? "Tekshiruv" : "Testlarni XLSX dan import qilish"}
+              </DialogTitle>
+              <span className="mono shrink-0 text-[12px] text-ink3">{step}/3</span>
+            </div>
+            {step === 2 && file && (
+              <p className="mono truncate text-[12px] text-ink3">
+                {file.name} · {report!.rows.length} qator
+              </p>
+            )}
+            <ImportSteps step={step} done={step === 3} />
+            {step === 1 && (
+              <DialogDescription>
+                Har bir qator — bitta savol. Ustunlar: <Col>turi</Col> (yopiq/ochiq), <Col>savol</Col>,{" "}
+                <Col>a</Col>…<Col>h</Col>, <Col>javob</Col> (yopiqda harf, ochiqda <Col>;</Col> bilan
+                ajratilgan javoblar), <Col>rejim</Col> (matn/son), <Col>xatolik</Col>, <Col>izoh</Col>,{" "}
+                <Col>mavzular</Col>, <Col>yosh</Col>. Biror qatorda xato bo&apos;lsa, hech narsa
+                qo&apos;shilmaydi.
+              </DialogDescription>
+            )}
           </DialogHeader>
 
           {created ? (
-            <div className="space-y-2 text-sm">
-              <p className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />
-                {created.length} ta test qo&apos;shildi
+            <div className="flex flex-col items-center gap-2 py-4 text-center">
+              <SuccessMark />
+              <p className="disp mt-2 text-[22px] text-ink">{created.length} ta test qo&apos;shildi</p>
+              <p className="mono max-h-28 overflow-auto text-[12px] break-words text-ink3">
+                {created.join(", ")}
               </p>
-              <p className="text-xs text-muted-foreground font-mono break-words">{created.join(", ")}</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              <a
-                href="/api/tests-import-template"
-                className="text-xs text-primary hover:underline inline-flex items-center gap-1"
-              >
-                <FileSpreadsheet className="size-3.5" aria-hidden />
-                Namuna XLSX yuklab olish
-              </a>
+            <div className="flex flex-col gap-3">
               <input
                 ref={inputRef}
                 type="file"
-        aria-label="XLSX fayl"
-        tabIndex={-1}
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
+                tabIndex={-1}
+                aria-hidden
                 disabled={pending}
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  setReport(null);
-                  setError(null);
-                }}
+                onChange={(e) => pick(e.target.files?.[0] ?? null)}
               />
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f && f.name.toLowerCase().endsWith(".xlsx")) pick(f);
+                }}
                 disabled={pending}
-                className="w-full flex flex-col items-center gap-1.5 rounded-lg ring-1 ring-dashed ring-foreground/15 bg-card/40 hover:bg-card px-4 py-5 text-center disabled:opacity-50"
+                className={cn(
+                  "flex w-full flex-col items-center gap-2 rounded-[12px] border-[1.5px] border-dashed px-4 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink disabled:opacity-50",
+                  report ? "py-3" : "py-7",
+                  dragOver || file
+                    ? "border-acc bg-acc-soft"
+                    : "border-line2 bg-bg hover:border-ink3 hover:bg-s2"
+                )}
               >
-                <Upload className="size-4 text-muted-foreground" aria-hidden />
-                <span className="text-sm font-medium">{file ? file.name : "Faylni tanlang"}</span>
-                <span className="text-xs text-muted-foreground">.xlsx</span>
+                {!report && (
+                  <span
+                    className={cn(
+                      "flex size-11 items-center justify-center rounded-[10px] border border-line2 bg-s1 text-acc-ink",
+                      dragOver && "float"
+                    )}
+                    aria-hidden
+                  >
+                    <Upload className="size-5" />
+                  </span>
+                )}
+                <span className="text-[14px] font-semibold text-ink">
+                  {file ? file.name : "Faylni shu yerga tashlang"}
+                </span>
+                <span className="text-[12.5px] text-ink3">
+                  {file ? (
+                    <>
+                      boshqasini <span className="acc">tanlash</span>
+                    </>
+                  ) : (
+                    <>
+                      yoki <span className="acc">tanlang</span> · .xlsx
+                    </>
+                  )}
+                </span>
               </button>
+              {!report && (
+                <a
+                  href="/api/tests-import-template"
+                  className="inline-flex items-center gap-1.5 self-start text-[12.5px] text-acc-ink hover:underline"
+                >
+                  <Download className="size-3.5" aria-hidden />
+                  Namuna XLSX yuklab olish
+                </a>
+              )}
 
               {report && (
-                <div className="space-y-2 text-xs">
-                  <p>
-                    Jami {report.rows.length} ta qator · <span className="text-emerald-700">{report.okCount} to&apos;g&apos;ri</span>
-                    {report.errorCount > 0 && <span className="text-destructive"> · {report.errorCount} xato</span>}
-                  </p>
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="chip">
+                      Jami <span className="mono">{report.rows.length}</span>
+                    </span>
+                    <span className="chip ok">
+                      <span className="dot" aria-hidden />
+                      {report.okCount} to&apos;g&apos;ri
+                    </span>
+                    {report.errorCount > 0 && (
+                      <span className="chip e">
+                        <span className="dot" aria-hidden />
+                        {report.errorCount} xato
+                      </span>
+                    )}
+                  </div>
                   {report.bundleErrors.map((e) => (
-                    <p key={e} className="text-destructive">
+                    <p
+                      key={e}
+                      role="alert"
+                      className="rounded-lg border border-err/30 bg-err-soft px-3 py-2 text-[13px] text-err"
+                    >
                       {e}
                     </p>
                   ))}
-                  <div className="max-h-64 space-y-1.5 overflow-auto">
-                    {report.rows
-                      .filter((r) => r.status === "error")
-                      .map((r) => (
-                        <div key={r.excelRow} className="rounded-md ring-1 ring-destructive/30 bg-destructive/5 p-2">
-                          <p className="font-mono text-[10px] text-muted-foreground">
-                            qator {r.excelRow}
-                            {r.preview ? ` — ${r.preview}` : ""}
-                          </p>
-                          <ul className="mt-1 text-destructive/90">
-                            {r.errors.map((e, i) => (
-                              <li key={i}>• {e}</li>
+                  {report.errorCount > 0 && (
+                    <div className="max-h-64 overflow-auto rounded-lg border border-line">
+                      <table className="tbl text-[12.5px]">
+                        <thead>
+                          <tr>
+                            <th className="w-14">#</th>
+                            <th>Xato</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {report.rows
+                            .filter((r) => r.status === "error")
+                            .map((r) => (
+                              <tr key={r.excelRow} className="bg-err-soft hover:bg-err-soft!">
+                                <td className="mono align-top text-ink3">{r.excelRow}</td>
+                                <td>
+                                  {r.preview && (
+                                    <p className="truncate text-ink2">{r.preview}</p>
+                                  )}
+                                  <ul className="text-[12px] text-err">
+                                    {r.errors.map((e, i) => (
+                                      <li key={i}>{e}</li>
+                                    ))}
+                                  </ul>
+                                </td>
+                              </tr>
                             ))}
-                          </ul>
-                        </div>
-                      ))}
-                  </div>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
-              {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-[13px] text-err">
+                  {error}
+                </p>
+              )}
             </div>
           )}
 
           <DialogFooter>
             {created ? (
-              <Button variant="outline" onClick={reset}>
-                Yana yuklash
-              </Button>
+              <>
+                <Button variant="outline" onClick={reset}>
+                  Yana import
+                </Button>
+                <Button
+                  onClick={() => {
+                    reset();
+                    setOpen(false);
+                  }}
+                >
+                  Ro&apos;yxatni ko&apos;rish
+                </Button>
+              </>
             ) : clean ? (
-              <Button onClick={() => run("execute")} disabled={pending}>
-                {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
-                {report!.okCount} ta testni qo&apos;shish
-              </Button>
+              <>
+                <Button variant="ghost" className="sm:mr-auto" onClick={() => setReport(null)} disabled={pending}>
+                  Orqaga
+                </Button>
+                <Button onClick={() => run("execute")} disabled={pending} className="min-w-40">
+                  {pending && <span className="spin border-white/35 border-t-white" aria-hidden />}
+                  {pending ? "Qo'shilmoqda" : `${report!.okCount} ta testni qo'shish`}
+                </Button>
+              </>
             ) : (
-              <Button onClick={() => run("preview")} disabled={!file || pending}>
-                {pending && <Loader2 data-icon="inline-start" className="animate-spin" />}
-                Tekshirish
+              <Button onClick={() => run("preview")} disabled={!file || pending} className="min-w-32">
+                {pending && <span className="spin border-white/35 border-t-white" aria-hidden />}
+                {pending ? "Tekshirilmoqda" : report ? "Qayta tekshirish" : "Tekshirish"}
               </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function Col({ children }: { children: React.ReactNode }) {
+  return <code className="mono rounded bg-s3 px-1 text-[12px] text-ink">{children}</code>;
+}
+
+/** 3-segment progress: Fayl → Tekshiruv → Natija. */
+function ImportSteps({ step, done }: { step: number; done: boolean }) {
+  return (
+    <div className="flex gap-1" role="img" aria-label={`${step}-bosqich, jami 3`}>
+      {[1, 2, 3].map((s) => (
+        <span key={s} className="bar flex-1">
+          {s <= step && <i className={cn(done && "bg-ok")} />}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function SuccessMark() {
+  return (
+    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden className="popin text-ok">
+      <circle
+        cx="28"
+        cy="28"
+        r="26"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        className="draw"
+        style={{ "--len": 170 } as React.CSSProperties}
+      />
+      <path
+        d="M18 29l7 7 13-15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="draw"
+        style={{ "--len": 40 } as React.CSSProperties}
+      />
+    </svg>
   );
 }

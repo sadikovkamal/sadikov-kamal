@@ -3,19 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Archive, Copy, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/components/use-action";
 import { useConfirm } from "@/components/confirm-dialog";
+import { StatusChip, type Tone } from "@/components/grafit";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import {
   addNodeAction,
   createCourseAction,
@@ -29,17 +31,22 @@ import {
 export { useAction };
 
 export function ErrorText({ error }: { error: string | null }) {
-  return error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null;
+  return error ? (
+    <p role="alert" className="flex items-center gap-1.5 text-[13px] text-err">
+      <span className="dot" aria-hidden />
+      {error}
+    </p>
+  ) : null;
 }
 
-const STATUS = {
-  draft: { label: "Qoralama", variant: "outline" },
-  published: { label: "Nashr etilgan", variant: "default" },
-  archived: { label: "Arxiv", variant: "secondary" },
-} as const;
+const STATUS: Record<"draft" | "published" | "archived", { label: string; tone: Tone }> = {
+  draft: { label: "Qoralama", tone: "neutral" },
+  published: { label: "Nashr etilgan", tone: "ok" },
+  archived: { label: "Arxiv", tone: "warn" },
+};
 
 export function StatusBadge({ status }: { status: keyof typeof STATUS }) {
-  return <Badge variant={STATUS[status].variant}>{STATUS[status].label}</Badge>;
+  return <StatusChip tone={STATUS[status].tone}>{STATUS[status].label}</StatusChip>;
 }
 
 export function NewCourseButton() {
@@ -48,30 +55,39 @@ export function NewCourseButton() {
   const { error, isPending, run } = useAction();
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button onClick={() => setOpen(true)} className="max-sm:h-11 max-sm:flex-1">
         <Plus data-icon="inline-start" />
         Yangi kurs
       </Button>
       {open && (
         <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
-          <DialogContent>
+          <DialogContent className="sm:max-w-[480px]">
             <DialogHeader>
               <DialogTitle>Yangi kurs</DialogTitle>
+              <DialogDescription>
+                Yaratilgach kurs quruvchisi ochiladi — boblar va qadamlarni o&apos;sha yerda
+                qo&apos;shasiz.
+              </DialogDescription>
             </DialogHeader>
             <form
               id="course-form"
-              className="space-y-2"
+              className="flex flex-col gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 // Redirects to the editor on success.
                 run(() => createCourseAction(title));
               }}
             >
+              <label className="lbl" htmlFor="course-title">
+                Nomi
+              </label>
               <Input
+                id="course-title"
                 aria-label="Kurs nomi"
-                placeholder="Kurs nomi"
+                placeholder="Masalan: Kombinatorika — boshlang'ich"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                className="max-sm:h-11"
                 autoFocus
               />
               <ErrorText error={error} />
@@ -81,7 +97,7 @@ export function NewCourseButton() {
                 Bekor qilish
               </Button>
               <Button type="submit" form="course-form" disabled={isPending || !title.trim()}>
-                {isPending ? "Yaratilmoqda…" : "Yaratish"}
+                {isPending ? "Yaratilmoqda…" : "Yaratish va ochish"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -107,36 +123,19 @@ export function StatusActions({
       null,
       `Kurs holati: ${STATUS[next].label}`
     );
+  const touch = "max-sm:h-11 max-sm:px-3.5";
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end">
       {error && (
-        <span role="alert" className="text-xs text-destructive">
+        <span role="alert" className="basis-full text-[12.5px] text-err sm:basis-auto">
           {error}
         </span>
       )}
-      {status !== "published" && (
-        <Button size="sm" disabled={isPending} onClick={() => set("published")}>
-          Nashr etish
-        </Button>
-      )}
-      {status === "published" && (
-        <Button size="sm" variant="outline" disabled={isPending} onClick={() => set("draft")}>
-          Qoralamaga qaytarish
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={isPending}
-        title="Tuzilma va sozlamalar nusxalanadi; o'quvchilar va muddatlar nusxalanmaydi"
-        onClick={() => run(() => copyCourseAction(courseId))}
-      >
-        Nusxa olish
-      </Button>
       {status !== "archived" && (
         <Button
           size="sm"
           variant="ghost"
+          className={touch}
           disabled={isPending}
           onClick={async () => {
             const ok = await confirm({
@@ -147,10 +146,32 @@ export function StatusActions({
             if (ok) set("archived");
           }}
         >
+          <Archive data-icon="inline-start" />
           Arxivlash
         </Button>
       )}
       {confirmDialog}
+      <Button
+        size="sm"
+        variant="outline"
+        className={touch}
+        disabled={isPending}
+        title="Tuzilma va sozlamalar nusxalanadi; o'quvchilar va muddatlar nusxalanmaydi"
+        onClick={() => run(() => copyCourseAction(courseId), null, "Nusxa olindi")}
+      >
+        <Copy data-icon="inline-start" />
+        Nusxa olish
+      </Button>
+      {status === "published" ? (
+        <Button size="sm" variant="outline" className={touch} disabled={isPending} onClick={() => set("draft")}>
+          <Undo2 data-icon="inline-start" />
+          Qoralamaga qaytarish
+        </Button>
+      ) : (
+        <Button size="sm" className={cn(touch, "max-sm:flex-1")} disabled={isPending} onClick={() => set("published")}>
+          Nashr etish
+        </Button>
+      )}
     </div>
   );
 }
@@ -175,22 +196,36 @@ export function NodeHeader({
   const { error, isPending, run } = useAction();
   const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
+  const dirty = value.trim() !== title;
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2 sm:flex-nowrap"
         onSubmit={(e) => {
           e.preventDefault();
           run(() => renameNodeAction({ level, id, title: value }), null, "Saqlandi");
         }}
       >
-        <Input aria-label="Nomi" value={value} onChange={(e) => setValue(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={isPending || value.trim() === title}>
+        <Input
+          aria-label="Nomi"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="disp h-11 text-[18px] tracking-[-0.02em] sm:h-10 sm:text-[18px]"
+        />
+        <Button
+          type="submit"
+          variant={dirty ? "default" : "outline"}
+          className="h-11 flex-1 sm:h-10 sm:flex-none"
+          disabled={isPending || !dirty}
+        >
           Saqlash
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="destructive"
+          className="size-11 sm:size-10"
+          aria-label="O'chirish"
+          title="O'chirish"
           disabled={isPending}
           onClick={async () => {
             const ok = await confirm({
@@ -205,7 +240,7 @@ export function NodeHeader({
             );
           }}
         >
-          {isPending ? "Bajarilmoqda…" : "O'chirish"}
+          <Trash2 />
         </Button>
       </form>
       {confirmDialog}
@@ -242,23 +277,41 @@ export function ChildrenList({
     [next[index], next[index + delta]] = [next[index + delta]!, next[index]!];
     run(() => reorderAction({ parentLevel, parentId, ids: next }));
   }
-  if (items.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
+  if (items.length === 0)
+    return (
+      <p className="rounded-[10px] border border-dashed border-line2 px-4 py-6 text-center text-[13px] text-ink3">
+        {empty}
+      </p>
+    );
   return (
-    <div className="space-y-1">
-      <ol className="divide-y rounded-lg ring-1 ring-foreground/10">
+    <div className="flex flex-col gap-2">
+      <ol
+        className={cn(
+          "overflow-hidden rounded-[10px] border border-line bg-bg transition-opacity",
+          isPending && "opacity-70"
+        )}
+        aria-busy={isPending || undefined}
+      >
         {items.map((item, i) => (
-          <li key={item.id} className="flex items-center gap-2 px-2 py-1.5 text-sm">
-            <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>
+          <li
+            key={item.id}
+            className="row-h flex min-h-11 items-center gap-1 border-b border-line py-1 pr-1 pl-3 text-[13.5px] last:border-b-0"
+          >
+            <span className="mono w-6 shrink-0 text-[12px] text-ink3 tabular-nums">{i + 1}</span>
             <Link
               href={item.href}
-              className={`min-w-0 flex-1 truncate hover:underline ${item.muted ? "text-muted-foreground line-through" : ""}`}
+              className={cn(
+                "flex min-h-9 min-w-0 flex-1 items-center truncate rounded-[6px] text-ink no-underline! hover:text-acc-ink",
+                item.muted && "text-ink3 line-through"
+              )}
             >
-              {item.label}
+              <span className="truncate">{item.label}</span>
             </Link>
             {item.extra}
             <Button
               variant="ghost"
               size="icon-sm"
+              className="max-sm:size-11"
               aria-label="Yuqoriga"
               disabled={isPending || i === 0}
               onClick={() => move(i, -1)}
@@ -268,6 +321,7 @@ export function ChildrenList({
             <Button
               variant="ghost"
               size="icon-sm"
+              className="max-sm:size-11"
               aria-label="Pastga"
               disabled={isPending || i === items.length - 1}
               onClick={() => move(i, 1)}
@@ -294,21 +348,23 @@ export function CourseTabs({ courseId }: { courseId: string }) {
     { href: `${base}/preview`, label: "O'quvchi ko'zi bilan" },
   ];
   return (
-    <nav aria-label="Kurs bo'limlari" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b text-sm">
-      {tabs.map((t) => {
-        const active = pathname === t.href;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 ${active ? "border-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <nav aria-label="Kurs bo'limlari" className="seg max-w-none overflow-visible">
+        {tabs.map((t) => {
+          const active = pathname === t.href;
+          return (
+            <Link
+              key={t.href}
+              href={t.href}
+              aria-current={active ? "page" : undefined}
+              className="max-sm:h-10! max-sm:px-3.5!"
+            >
+              {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
@@ -326,15 +382,21 @@ export function AddChildForm({
   const { error, isPending, run } = useAction();
   return (
     <form
-      className="space-y-1"
+      className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         run(() => addNodeAction({ level, parentId, title }), () => setTitle(""));
       }}
     >
       <div className="flex gap-2">
-        <Input aria-label={label} placeholder={label} value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={isPending || !title.trim()}>
+        <Input
+          aria-label={label}
+          placeholder={label}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="max-sm:h-11"
+        />
+        <Button type="submit" variant="outline" className="max-sm:h-11" disabled={isPending || !title.trim()}>
           <Plus data-icon="inline-start" />
           Qo&apos;shish
         </Button>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Camera, CircleAlert, ImagePlus, RotateCw, X } from "lucide-react";
+import { StatusChip, type Tone } from "@/components/grafit";
 import { formatDue } from "@/lib/courses/due";
+import { cn } from "@/lib/utils";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { postErrorText, publicError, type PostResult } from "../../tg-load";
@@ -123,19 +125,21 @@ export function SubmissionImage({
           setFailed(false);
           setAttempt((n) => n + 1);
         }}
-        className={`flex shrink-0 items-center justify-center rounded-lg bg-muted p-1 text-center text-xs text-muted-foreground ${thumbClass}`}
+        aria-label="Rasm yuklanmadi. Qayta urinish"
+        className={`flex shrink-0 flex-col items-center justify-center gap-1 rounded-[10px] border border-line bg-s2 p-1 text-center text-[11px] text-ink3 ${thumbClass}`}
       >
-        Yuklanmadi. Qayta urinish
+        <RotateCw className="size-4" aria-hidden />
+        Qayta
       </button>
     );
   }
   return <ImageViewer src={src} alt={alt} thumbClass={thumbClass} />;
 }
 
-const STATUS: Record<SubmissionRow["status"], string> = {
-  submitted: "Tekshirilmoqda",
-  graded: "Baholandi",
-  returned: "Qaytarildi — qayta yuboring",
+const STATUS: Record<SubmissionRow["status"], { tone: Tone; text: string }> = {
+  submitted: { tone: "warn", text: "Tekshirilmoqda" },
+  graded: { tone: "ok", text: "Baholandi" },
+  returned: { tone: "err", text: "Qaytarildi — qayta yuboring" },
 };
 
 interface Picked {
@@ -287,110 +291,156 @@ export function ProblemPanel({
     if (res.status === 409) onDone();
   }
 
-  const pick =
-    "flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-secondary px-3 py-3 text-center text-sm font-medium focus-within:ring-2 focus-within:ring-primary aria-disabled:opacity-40";
+  const pick = cn(
+    "flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line2 bg-s1 text-[13px] font-medium text-ink2 transition-colors hover:border-ink3 hover:text-ink",
+    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-acc-ink",
+    "has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 [&_svg]:size-5"
+  );
   const full = picked.length >= MAX_FILES;
   return (
-    <section className="space-y-3 rounded-xl bg-card p-3">
-      {submissions.map((s) => (
-        <div key={s.id} className="space-y-2 border-b border-border pb-3 text-sm last:border-b-0">
-          <p className="font-medium">
-            {s.attemptNo}-urinish · {STATUS[s.status]}
-            {s.status === "graded" && ` · ${s.score ?? 0}${maxPoints !== null ? ` / ${maxPoints}` : ""} ball`}
-          </p>
-          {s.createdAt && <p className="text-xs text-muted-foreground">Yuborilgan: {formatDue(s.createdAt)}</p>}
-          {s.comment && <p className="text-muted-foreground">O&apos;qituvchi: {s.comment}</p>}
-          <div className="flex flex-wrap gap-2">
-            {s.images?.map((img, i) => (
-              <SubmissionImage
-                key={img.id}
-                id={img.id}
-                alt={`${s.attemptNo}-urinish, rasm ${i + 1}/${s.images!.length}`}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
+    <section className="rise d2 flex flex-col gap-3" aria-label="Yechim yuborish">
+      {submissions.length > 0 && (
+        <ul className="card overflow-hidden">
+          {submissions.map((s) => (
+            <li key={s.id} className="flex flex-col gap-2 border-b border-line px-3.5 py-3 text-[13px] last:border-b-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="subtle">
+                  <span className="mono">{s.attemptNo}</span>-urinish
+                  {s.createdAt && (
+                    <>
+                      {" · "}
+                      <span className="mono">{formatDue(s.createdAt)}</span>
+                    </>
+                  )}
+                </span>
+                <StatusChip tone={STATUS[s.status].tone}>
+                  {s.status === "graded" ? (
+                    <span className="mono">
+                      {s.score ?? 0}
+                      {maxPoints !== null ? ` / ${maxPoints}` : ""} ball
+                    </span>
+                  ) : (
+                    STATUS[s.status].text
+                  )}
+                </StatusChip>
+              </div>
+              {s.comment && (
+                <p className="muted">
+                  <span className="text-ink">O&apos;qituvchi:</span> {s.comment}
+                </p>
+              )}
+              {s.images && s.images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {s.images.map((img, i) => (
+                    <SubmissionImage
+                      key={img.id}
+                      id={img.id}
+                      alt={`${s.attemptNo}-urinish, rasm ${i + 1}/${s.images!.length}`}
+                      thumbClass="size-16"
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {sent && (
-        <p role="status" className="rounded-lg bg-muted px-3 py-2 text-sm">
+        <p role="status" className="rise flex items-center gap-2.5 rounded-[10px] bg-ok-soft px-3 py-2.5 text-[13px] text-ok">
           Yechim yuborildi. O&apos;qituvchi tekshirgach, bahosi shu yerda ko&apos;rinadi.
         </p>
       )}
-      <AttemptsLine attempts={attempts} />
+
       {attempts.canSubmit && (
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <label className={pick} aria-disabled={busy || full}>
-              Kamera
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                onChange={onPick}
-                disabled={busy || full}
-              />
-            </label>
-            <label className={pick} aria-disabled={busy || full}>
-              Galereya
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy || full} />
-            </label>
-          </div>
-          {picked.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label="Tanlangan rasmlar">
-              {picked.map((p, i) => (
-                <li key={p.key} className="relative">
-                  {p.status === "ready" ? (
-                    <ImageViewer src={p.url!} alt={`Tanlangan rasm ${i + 1}/${picked.length}`} thumbClass="size-20" />
-                  ) : p.status === "processing" ? (
-                    <span
-                      className="block size-20 animate-pulse rounded-lg bg-muted"
-                      role="status"
-                      aria-label={`Rasm ${i + 1} tayyorlanmoqda`}
-                    />
-                  ) : (
-                    <span
-                      role="alert"
-                      className="flex size-20 items-center justify-center rounded-lg bg-destructive/10 p-1 text-center text-xs text-destructive"
-                    >
-                      O&apos;qib bo&apos;lmadi
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[13px] font-medium text-ink">
+            Yechim rasmlari{" "}
+            <span className="subtle mono font-normal">
+              · {picked.length} / {MAX_FILES}
+            </span>
+          </p>
+          <ul className="grid grid-cols-3 gap-2" aria-label="Tanlangan rasmlar">
+            {picked.map((p, i) => (
+              <li
+                key={p.key}
+                className="popin relative aspect-[3/4] overflow-hidden rounded-[10px] border border-line bg-s2"
+              >
+                {p.status === "ready" ? (
+                  <ImageViewer
+                    src={p.url!}
+                    alt={`Tanlangan rasm ${i + 1}/${picked.length}`}
+                    thumbClass="size-full rounded-none border-0"
+                  />
+                ) : p.status === "processing" ? (
+                  <span className="skel block size-full rounded-none" role="status" aria-label={`Rasm ${i + 1} tayyorlanmoqda`} />
+                ) : (
+                  <span
+                    role="alert"
+                    className="flex size-full items-center justify-center bg-err-soft p-1 text-center text-[12px] text-err"
+                  >
+                    O&apos;qib bo&apos;lmadi
+                  </span>
+                )}
+                {!busy && (
+                  <button
+                    type="button"
+                    onClick={() => remove(p.key)}
+                    aria-label={`${i + 1}-rasmni olib tashlash`}
+                    className="absolute top-0 right-0 flex size-11 items-center justify-center"
+                  >
+                    <span className="flex size-7 items-center justify-center rounded-full border border-line2 bg-s1 text-ink">
+                      <X className="size-3.5" aria-hidden />
                     </span>
-                  )}
-                  {!busy && (
-                    <button
-                      type="button"
-                      onClick={() => remove(p.key)}
-                      aria-label={`Rasm ${i + 1} ni olib tashlash`}
-                      // The visible chip is small; the padding makes the touch target 44 px.
-                      className="absolute -right-3 -top-3 p-2"
-                    >
-                      <span className="flex size-7 items-center justify-center rounded-full bg-foreground text-background">
-                        <X className="size-4" aria-hidden />
-                      </span>
-                    </button>
-                  )}
+                  </button>
+                )}
+              </li>
+            ))}
+            {!full && (
+              <>
+                <li>
+                  <label className={pick}>
+                    <Camera aria-hidden />
+                    Kamera
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="sr-only"
+                      onChange={onPick}
+                      disabled={busy}
+                    />
+                  </label>
                 </li>
-              ))}
-            </ul>
-          )}
+                <li>
+                  <label className={pick}>
+                    <ImagePlus aria-hidden />
+                    Galereya
+                    <input type="file" accept="image/*" multiple className="sr-only" onChange={onPick} disabled={busy} />
+                  </label>
+                </li>
+              </>
+            )}
+          </ul>
           {picked.some((p) => p.status === "error") && (
-            <p className="text-sm text-destructive">
+            <p className="text-[13px] text-err">
               Belgilangan rasmni o&apos;qib bo&apos;lmadi — uni olib tashlab, boshqasini tanlang (JPEG yoki PNG).
             </p>
           )}
           {busy && (
-            <div role="status" className="space-y-1 text-sm text-muted-foreground">
+            <div role="status" className="flex flex-col gap-1.5 text-[13px] text-ink2">
               <p>
-                Yuborilmoqda: {ready.length} ta rasm · {percent}%
+                Yuborilmoqda: <span className="mono">{ready.length}</span> ta rasm ·{" "}
+                <span className="mono">{percent}%</span>
               </p>
-              <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
-                <span className="block h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+              <span className="block h-1.5 overflow-hidden rounded-full bg-s3">
+                <span className="block h-full bg-acc transition-[width]" style={{ width: `${percent}%` }} />
               </span>
             </div>
           )}
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="shake flex items-center gap-2 text-[13px] text-err">
+              <CircleAlert className="size-4 shrink-0" aria-hidden />
               {error}
             </p>
           )}
@@ -402,12 +452,13 @@ export function ProblemPanel({
           />
         </div>
       )}
+      <AttemptsLine attempts={attempts} />
 
       {solutions && solutions.length > 0 && (
-        <div className="space-y-2 border-t border-border pt-3">
-          <p className="text-sm font-medium">Yechim</p>
+        <div className="card flex flex-col gap-2 px-3.5 py-3">
+          <p className="cap">Yechim</p>
           {solutions.map((s, i) => (
-            <TgMarkdown key={i} source={s} className="text-sm" />
+            <TgMarkdown key={i} source={s} className="read [&>:first-child]:mt-0" />
           ))}
         </div>
       )}

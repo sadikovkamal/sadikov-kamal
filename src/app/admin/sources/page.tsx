@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { listSourcesWithCounts } from "@/lib/taxonomy/queries";
 import { SourcesExplorer } from "./sources-explorer";
-import { PageHeader } from "../_components/page-header";
 
 export const metadata: Metadata = {
   title: "Manbalar — Admin",
@@ -13,13 +12,7 @@ export default async function SourcesPage() {
   const { ownerId } = await getOwnerScope();
   const sources = await listSourcesWithCounts(ownerId);
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Manbalar"
-        subtitle="Olimpiadalar, kitoblar va kurslar."
-      />
-      <SourcesExplorer sources={sources} />
-    </div>
-  );
+  // Header lives in the (client) explorer: its title and crumbs follow
+  // the `?parent=<code>` folder the user is in.
+  return <SourcesExplorer sources={sources} />;
 }

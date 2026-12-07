@@ -124,7 +124,12 @@ export async function createCourse(ownerId: string, title: string): Promise<stri
 
 export type CourseSettings = Pick<
   Course,
-  "title" | "descriptionMd" | "sequentialUnlock" | "solutionVisibility" | "maxAttempts"
+  | "title"
+  | "descriptionMd"
+  | "sequentialUnlock"
+  | "solutionVisibility"
+  | "completionRule"
+  | "maxAttempts"
 >;
 
 export async function updateCourse(
@@ -511,6 +516,7 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
         descriptionMd: src.descriptionMd,
         sequentialUnlock: src.sequentialUnlock,
         solutionVisibility: src.solutionVisibility,
+        completionRule: src.completionRule,
         maxAttempts: src.maxAttempts,
       })
       .returning({ id: courses.id });
