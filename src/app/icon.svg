@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="136 136 752 752">
+  <style>
+    .a{stop-color:#4c63e8}.b{stop-color:#22308f}.s{stroke:#4c63e8}.k{stroke:#14151a}
+    @media (prefers-color-scheme:dark){.a{stop-color:#93a8ff}.b{stop-color:#4c63e8}.s{stroke:#93a8ff}.k{stroke:#f4f6ff}}
+  </style>
+  <defs><linearGradient id="g" x1="144" y1="144" x2="880" y2="880" gradientUnits="userSpaceOnUse"><stop offset="0" class="a"/><stop offset="1" class="b"/></linearGradient></defs>
+  <circle cx="512" cy="512" r="344" fill="none" stroke="url(#g)" stroke-width="48"/>
+  <path class="s" d="M472 392C452 360 428 352 400 352C360 352 328 372 328 407C328 446 372 466 412 492C455 520 476 546 476 592C476 642 444 672 400 672C364 672 334 655 320 626" fill="none" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="k" fill="none" stroke-width="60" stroke-linecap="round"><path d="M568 343V680"/><path d="M699 343L586 500"/><path d="M626 484L703 680"/></g>
+</svg>

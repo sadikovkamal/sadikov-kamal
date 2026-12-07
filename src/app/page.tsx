@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowRight, BookOpen, Check, ListChecks, PenLine } from "lucide-react";
@@ -274,13 +273,7 @@ export default async function Home() {
               className="dots relative mx-auto flex aspect-[4/5] w-full max-w-[300px] flex-col items-center justify-center gap-4 rounded-[14px] border border-line2 bg-bg md:max-w-[420px]"
               aria-hidden
             >
-              <Image
-                src="/brand/sk-logo.webp"
-                alt=""
-                width={120}
-                height={120}
-                className="size-24 sm:size-28"
-              />
+              <BrandMark size={112} className="size-24 sm:size-28" />
               <p className="math text-[22px] text-acc-ink sm:text-[26px]">
                 ∀ masala ∃ yechim
               </p>

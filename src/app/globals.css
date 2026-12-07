@@ -113,6 +113,11 @@
   --g-ink2: #4b5264;
   --g-ink3: #646c80;
   --g-acc: #4e53de;
+  /* Logo: ring gradient (from → to), "S", "K". */
+  --g-logo-ring-a: #4c63e8;
+  --g-logo-ring-b: #22308f;
+  --g-logo-s: #4c63e8;
+  --g-logo-k: #14151a;
   --g-acc-h: #4146d0;
   --g-acc-ink: #3d42c6;
   --g-acc-soft: rgba(78, 83, 222, 0.09);
@@ -144,6 +149,10 @@
   --g-ink2: #a6adbd;
   --g-ink3: #7f879a;
   --g-acc: #5e63ea;
+  --g-logo-ring-a: #93a8ff;
+  --g-logo-ring-b: #4c63e8;
+  --g-logo-s: #93a8ff;
+  --g-logo-k: #f4f6ff;
   --g-acc-h: #6c71f2;
   --g-acc-ink: #aeb2ff;
   --g-acc-soft: rgba(110, 115, 246, 0.15);
