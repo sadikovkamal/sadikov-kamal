@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getTestByCode } from "@/lib/tests/queries";
 import { MarkdownPreview } from "@/components/markdown-preview";
+import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { Code } from "@/components/grafit";
 import { PageHeader } from "../../_components/page-header";
 import { TestForm } from "../test-form";
@@ -31,6 +33,9 @@ export default async function EditTestPage({
     loadTestTaxonomy(ownerId),
   ]);
   if (!q) notFound();
+  // Imported questions may hold `r2:` image refs (tests ZIP import).
+  const r2Base = getR2PublicUrlOrEmpty();
+  const md = (s: string) => resolveImageRefs(s, r2Base);
 
   return (
     <div className="flex flex-col gap-6">
@@ -80,15 +85,47 @@ export default async function EditTestPage({
             </p>
           </div>
           <div className="rounded-lg border border-line bg-bg p-3">
-            <MarkdownPreview source={q.bodyMd} className="text-[14px]" />
+            <MarkdownPreview source={md(q.bodyMd)} className="text-[14px]" />
           </div>
+          {(q.source || q.level !== null || q.externalId) && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+              {q.source && (
+                <>
+                  <dt className="subtle">Manba</dt>
+                  <dd className="text-ink2">
+                    <span className="mono">{q.source.code}</span> · {q.source.name}
+                  </dd>
+                </>
+              )}
+              {q.level !== null && (
+                <>
+                  <dt className="subtle">Daraja</dt>
+                  <dd className="mono text-ink2">{q.level}</dd>
+                </>
+              )}
+              {q.externalId && (
+                <>
+                  <dt className="subtle">Tashqi ID</dt>
+                  <dd className="mono break-all text-ink2">{q.externalId}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          {q.originalMd && (
+            <details className="rounded-lg border border-line px-3 py-2">
+              <summary className="cap cursor-pointer select-none">
+                Asl matn{q.originalLang && <span className="mono ml-2 normal-case text-ink3">{q.originalLang}</span>}
+              </summary>
+              <MarkdownPreview source={md(q.originalMd)} className="mt-2 text-[14px]" />
+            </details>
+          )}
           <TryPanel
             code={q.code}
             options={
               q.kind === "closed"
                 ? q.options.map((o) => ({
                     id: o.id,
-                    label: <MarkdownPreview source={o.bodyMd} className="text-sm [&_p]:my-0" />,
+                    label: <MarkdownPreview source={md(o.bodyMd)} className="text-sm [&_p]:my-0" />,
                   }))
                 : null
             }

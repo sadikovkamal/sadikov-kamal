@@ -411,6 +411,8 @@ async function loadQuestion(questionId: string) {
         kind: testQuestions.kind,
         bodyMd: testQuestions.bodyMd,
         explanationMd: testQuestions.explanationMd,
+        originalMd: testQuestions.originalMd,
+        originalLang: testQuestions.originalLang,
       })
       .from(testQuestions)
       .where(eq(testQuestions.id, questionId)),
@@ -472,6 +474,7 @@ export async function openStep(studentId: string, stepId: string) {
     return {
       ...base,
       bodyMd: md(q.bodyMd),
+      original: q.originalMd ? { md: md(q.originalMd), lang: q.originalLang } : null,
       test: {
         kind: q.kind,
         options: q.options.map((o) => ({ id: o.id, bodyMd: md(o.bodyMd) })),
@@ -493,7 +496,15 @@ export async function openStep(studentId: string, stepId: string) {
   // One pipelined batch; solutions are read ahead and dropped unless revealed.
   const [subs, [p], images, solutions] = await Promise.all([
     attemptsOf(db, studentId, step.id),
-    db.select({ bodyMd: problems.bodyMd }).from(problems).where(eq(problems.id, step.problemId!)),
+    db
+      .select({
+        bodyMd: problems.bodyMd,
+        answerMd: problems.answerMd,
+        originalMd: problems.originalMd,
+        originalLang: problems.originalLang,
+      })
+      .from(problems)
+      .where(eq(problems.id, step.problemId!)),
     db
       .select({ id: submissionImages.id, submissionId: submissionImages.submissionId })
       .from(submissionImages)
@@ -513,6 +524,9 @@ export async function openStep(studentId: string, stepId: string) {
       images: images.filter((i) => i.submissionId === s.id).map((i) => ({ id: i.id })),
     })),
     solutions: reveal ? solutions.map((s) => md(s.bodyMd)) : null,
+    // `# Javob` follows the same visibility rule as the worked solutions.
+    answerMd: reveal && p?.answerMd ? md(p.answerMd) : null,
+    original: p?.originalMd ? { md: md(p.originalMd), lang: p.originalLang } : null,
   };
 }
 

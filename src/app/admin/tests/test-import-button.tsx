@@ -61,6 +61,11 @@ export function TestImportButton() {
   function run(kind: "preview" | "execute") {
     if (!file) return;
     setError(null);
+    // The upload goes through a 4 MB server action (see tests-xlsx.ts).
+    if (file.size > 3.5 * 1024 * 1024) {
+      setError("Fayl juda katta (maksimum 3.5 MB)");
+      return;
+    }
     start(async () => {
       const fd = new FormData();
       fd.append("file", file);
@@ -125,7 +130,10 @@ export function TestImportButton() {
                 <Col>a</Col>…<Col>h</Col>, <Col>javob</Col> (yopiqda harf, ochiqda <Col>;</Col> bilan
                 ajratilgan javoblar), <Col>rejim</Col> (matn/son), <Col>xatolik</Col>, <Col>izoh</Col>,{" "}
                 <Col>mavzular</Col>, <Col>yosh</Col> (kod yoki slug), <Col>daraja</Col> (0–5),{" "}
-                <Col>external_id</Col> (bazada bor bo&apos;lsa, o&apos;sha test yangilanadi). Odatda
+                <Col>external_id</Col> (bazada bor bo&apos;lsa, o&apos;sha test yangilanadi),{" "}
+                <Col>manba</Col> (kod yoki slug), <Col>asl_matn</Col>, <Col>asl_til</Col>,{" "}
+                <Col>rasm</Col> (fayl nomi). Rasmli testlar uchun <Col>tests.xlsx</Col> va{" "}
+                <Col>images/</Col> papkasini bitta .zip qilib yuklang. Odatda
                 biror qatorda xato bo&apos;lsa, hech narsa qo&apos;shilmaydi; tekshiruvdan keyin
                 xatolilarini o&apos;tkazib yuborishni tanlash mumkin. Maksimum 500 qator.
               </DialogDescription>
@@ -152,7 +160,7 @@ export function TestImportButton() {
               <input
                 ref={inputRef}
                 type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                accept=".xlsx,.zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip"
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden
@@ -171,7 +179,7 @@ export function TestImportButton() {
                   e.preventDefault();
                   setDragOver(false);
                   const f = e.dataTransfer.files?.[0];
-                  if (f && f.name.toLowerCase().endsWith(".xlsx")) pick(f);
+                  if (f && /\.(xlsx|zip)$/i.test(f.name)) pick(f);
                 }}
                 disabled={pending}
                 className={cn(
@@ -203,7 +211,7 @@ export function TestImportButton() {
                     </>
                   ) : (
                     <>
-                      yoki <span className="acc">tanlang</span> · .xlsx
+                      yoki <span className="acc">tanlang</span> · .xlsx yoki .zip
                     </>
                   )}
                 </span>

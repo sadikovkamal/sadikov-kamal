@@ -38,7 +38,8 @@ export async function hasAttachments(
       ? sql`SELECT (EXISTS (SELECT 1 FROM problem_topics WHERE topic_id = ${id})
                  OR EXISTS (SELECT 1 FROM test_question_topics WHERE topic_id = ${id})) AS used`
       : table === sources
-        ? sql`SELECT EXISTS (SELECT 1 FROM problems WHERE source_id = ${id}) AS used`
+        ? sql`SELECT (EXISTS (SELECT 1 FROM problems WHERE source_id = ${id})
+                   OR EXISTS (SELECT 1 FROM test_questions WHERE source_id = ${id})) AS used`
         : sql`SELECT EXISTS (SELECT 1 FROM problem_methods WHERE method_id = ${id}) AS used`;
   const rows = (await tx.execute(q)) as unknown as Array<{ used: boolean }>;
   return rows[0]?.used === true;

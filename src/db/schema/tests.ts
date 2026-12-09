@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
-import { topics, ageCategories } from "./taxonomy";
+import { topics, ageCategories, sources } from "./taxonomy";
 
 /**
  * Test question (roadmap Phase 3). `closed` has 2–8 `test_options` with
@@ -38,6 +38,11 @@ export const testQuestions = pgTable(
     level: integer("level"),
     /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
     importBatchId: uuid("import_batch_id"),
+    /** Optional source (leaf), like problems (migration 0036, ON DELETE RESTRICT). */
+    sourceId: uuid("source_id").references(() => sources.id, { onDelete: "restrict" }),
+    /** The question in its original language (`asl_matn`) and its tag (`asl_til`). */
+    originalMd: text("original_md"),
+    originalLang: text("original_lang"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -10,7 +10,10 @@ import { deleteFile } from "@/lib/storage/r2";
  * `.webp` stays for rows stored before WEBP was dropped.
  */
 export const PROBLEM_IMAGE_KEY_RE =
-  /^problems\/(?:imported\/\d+|[A-Za-z0-9_-]+)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp)$/;
+  /^problems\/(?:imported\/\d+|[A-Za-z0-9_-]+)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|webp|svg)$/;
+
+/** Images the tests importer stores: `tests/imported/<ts>/<nanoid>.<ext>`. */
+export const TEST_IMAGE_KEY_RE = /^tests\/imported\/\d+\/[A-Za-z0-9_-]+\.(?:png|jpe?g|gif|svg)$/;
 
 /**
  * Best-effort R2 cleanup. Runs after the DB transaction commits so a
@@ -23,7 +26,7 @@ export async function cleanupOrphans(keys: string[]) {
   await Promise.allSettled(
     keys.map(async (key) => {
       // Rows written before key validation may hold arbitrary keys.
-      if (!PROBLEM_IMAGE_KEY_RE.test(key)) {
+      if (!PROBLEM_IMAGE_KEY_RE.test(key) && !TEST_IMAGE_KEY_RE.test(key)) {
         console.warn(`[orphan-cleanup] refusing to delete unexpected key ${key}`);
         return;
       }

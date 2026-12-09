@@ -63,6 +63,8 @@ const r2Uploader: ImageUploader = (bytes, prefix) =>
     // Same per-image cap as the editor (the validator already
     // rejected anything larger): print embeds these in memory.
     maxBytes: BUNDLE_LIMITS.maxImageBytes,
+    // SVG arrives already sanitized by parseBundle (v3).
+    allowSvg: true,
   });
 
 /** Every `r2:<key>` an markdown text references. */
@@ -196,7 +198,11 @@ export async function executeImport(params: {
     // anyway would persist an unresolved `images/foo.png` body ref (a
     // permanently broken `<img>`) with no `images` row. Skip it and log
     // the failure so the admin sees it instead of a silently broken row.
-    const missingImages = [...parsed.imageRefs, ...parsed.solutionImageRefs].filter(
+    const missingImages = [
+      ...parsed.imageRefs,
+      ...parsed.solutionImageRefs,
+      ...parsed.extraImageRefs,
+    ].filter(
       (ref) => !imageUrlByFilename.has(ref)
     );
     if (missingImages.length > 0) {
@@ -226,6 +232,9 @@ export async function executeImport(params: {
 
     const level = v.frontmatter?.level ?? null;
     const bodyMd = rewrite(parsed.bodyMd);
+    const answerMd = parsed.answerMd ? rewrite(parsed.answerMd) : null;
+    const originalMd = parsed.originalMd ? rewrite(parsed.originalMd) : null;
+    const originalLang = originalMd ? (v.frontmatter?.original_lang ?? null) : null;
     const solutionRows = parsed.solutionsMd.map((md, position) => ({
       bodyMd: rewrite(md),
       position,
@@ -234,6 +243,8 @@ export async function executeImport(params: {
     // cleanup look at). Solution images are not listed in
     // solution_images: that table only tracks `problems/<id>/` keys, and
     // an untracked key is never auto-deleted while some body uses it.
+    // `# Javob` / `# Asl matn` images, like solution images, are tracked
+    // only through their `r2:` refs (unreferencedKeys scans those columns).
     const imageRows = parsed.imageRefs.flatMap((ref) => {
       const img = imageUrlByFilename.get(ref);
       return img
@@ -254,7 +265,11 @@ export async function executeImport(params: {
         const target = v.existing;
         const orphans = await db.transaction(async (tx) => {
           const [current] = await tx
-            .select({ bodyMd: problems.bodyMd })
+            .select({
+              bodyMd: problems.bodyMd,
+              answerMd: problems.answerMd,
+              originalMd: problems.originalMd,
+            })
             .from(problems)
             .where(and(eq(problems.id, target.id), eq(problems.createdBy, uploadedBy)))
             .for("update");
@@ -270,12 +285,22 @@ export async function executeImport(params: {
           const oldKeys = [
             ...oldImages.map((r) => r.storageKey),
             ...r2Keys(current.bodyMd),
+            ...r2Keys(current.answerMd),
+            ...r2Keys(current.originalMd),
             ...oldSolutions.flatMap((r) => r2Keys(r.bodyMd)),
           ];
 
           await tx
             .update(problems)
-            .set({ bodyMd, sourceId, level, updatedAt: new Date() })
+            .set({
+              bodyMd,
+              answerMd,
+              originalMd,
+              originalLang,
+              sourceId,
+              level,
+              updatedAt: new Date(),
+            })
             .where(eq(problems.id, target.id));
           await tx.delete(problemTopics).where(eq(problemTopics.problemId, target.id));
           await tx
@@ -351,6 +376,9 @@ export async function executeImport(params: {
             externalId: v.externalId,
             level,
             importBatchId,
+            answerMd,
+            originalMd,
+            originalLang,
           })
           .returning({ id: problems.id });
 

@@ -243,7 +243,8 @@ async function busyNodes(kind: TaxonomyKind, ids: string[]): Promise<Set<string>
     kind === "topics"
       ? sql`SELECT topic_id::text AS id FROM problem_topics WHERE topic_id IN (${list})
             UNION SELECT topic_id::text AS id FROM test_question_topics WHERE topic_id IN (${list})`
-      : sql`SELECT source_id::text AS id FROM problems WHERE source_id IN (${list})`;
+      : sql`SELECT source_id::text AS id FROM problems WHERE source_id IN (${list})
+            UNION SELECT source_id::text FROM test_questions WHERE source_id IN (${list})`;
   const rows = (await db.execute(q)) as unknown as Array<{ id: string }>;
   return new Set(rows.map((r) => r.id));
 }

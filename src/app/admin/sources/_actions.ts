@@ -79,7 +79,7 @@ export async function deleteSourceAction(id: string): Promise<ActionResult> {
     return {
       error: friendly(
         e,
-        "O'chirib bo'lmadi: bu manbadagi masalalar bor. Avval ularni boshqa manbaga ko'chiring."
+        "O'chirib bo'lmadi: bu manbada masala yoki testlar bor. Avval ularni boshqa manbaga ko'chiring."
       ),
     };
   }

@@ -49,6 +49,7 @@ PLAIN=(
   "cron-smoke.ts"
   "telegram-smoke.ts"
   "check-answer-smoke.ts"
+  "svg-sanitize-smoke.ts"
 )
 
 SERVER_ONLY=(
@@ -66,6 +67,7 @@ SERVER_ONLY=(
   "taxonomy-xlsx-v3-smoke.ts"
   "import-v3-smoke.ts"
   "import-batches-smoke.ts"
+  "import-v3-content-smoke.ts"
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
   "solutions-smoke.ts"

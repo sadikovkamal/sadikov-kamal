@@ -1,10 +1,13 @@
 import "server-only";
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { zipUnpacksWithin } from "@/lib/import/zip-guard";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ageCategories, testQuestions, topics } from "@/db/schema";
+import { ageCategories, sources, testQuestions, topics } from "@/db/schema";
+import { readImages } from "@/lib/import/parse";
+import { BUNDLE_LIMITS, langSchema } from "@/lib/import/schema";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 import { buildRefIndex, resolveRef, splitRefs } from "@/lib/taxonomy/refs";
 import { validateBodyMath } from "@/lib/import/validate-math";
@@ -27,8 +30,18 @@ import { testInputSchema, type TestInputRaw } from "./validate";
  *   external_id  id in an outside bank (optional): a known one updates
  *            that test instead of creating a new one
  *   daraja   difficulty 0–5 (optional)
+ *   manba    source code or slug (optional, leaves only)
+ *   rasm     image file names from images/, ";" separated (ZIP only);
+ *            shown under the question. `![](images/x.png)` inside savol,
+ *            variants, izoh or asl_matn works too. ≤ 10 per row.
+ *   asl_matn the question in its original language (optional)
+ *   asl_til  its language: ru, en, uz-Cyrl… (optional)
  *
  * Taxonomy values are looked up code first, then slug.
+ *
+ * Input: a plain .xlsx (≤ 2 MB), or a .zip holding `tests.xlsx` and
+ * `images/` (≤ 3.5 MB, under the 4 MB server-action body cap). Images
+ * follow the problem importer's rules (PNG/JPEG/GIF, or sanitized SVG).
  */
 
 export const MAX_ROWS = 500;
@@ -36,6 +49,9 @@ export const MAX_ROWS = 500;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
 const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
+/** tests.xlsx + images/ — the upload goes through a 4 MB server action. */
+export const MAX_ZIP_BYTES = 3.5 * 1024 * 1024;
+const MAX_IMAGES_PER_ROW = BUNDLE_LIMITS.maxImagesPerProblem;
 const OPTION_COLUMNS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 export const REQUIRED_HEADERS = ["turi", "savol", "javob"] as const;
 const OPTIONAL_HEADERS = [
@@ -46,6 +62,10 @@ const OPTIONAL_HEADERS = [
   "yosh",
   "external_id",
   "daraja",
+  "manba",
+  "rasm",
+  "asl_matn",
+  "asl_til",
   ...OPTION_COLUMNS,
 ] as const;
 
@@ -69,6 +89,8 @@ export interface TestImportItem {
   input: TestInputRaw;
   externalId: string | null;
   existing: { id: string; code: string } | null;
+  /** images/ file names the row uses (already appended / inline in its texts). */
+  imageRefs: string[];
 }
 
 export interface TestsXlsxReport {
@@ -80,11 +102,14 @@ export interface TestsXlsxReport {
   inputs: TestInputRaw[];
   /** Every ok row, whatever the others are (partial import). */
   items: TestImportItem[];
+  /** ZIP input: referenced images (SVG sanitized), by file name. Server-only. */
+  images: Map<string, Uint8Array>;
 }
 
 type Cells = Partial<Record<Header, string>> & { excelRow: number };
 
 async function readRows(bytes: Uint8Array): Promise<{ rows: Cells[]; bundleErrors: string[] }> {
+  // Plain .xlsx only; a tests.xlsx inside a ZIP is read by readUpload.
   if (bytes.byteLength > MAX_FILE_BYTES) {
     return { rows: [], bundleErrors: [`Fayl juda katta (maksimum ${MAX_FILE_BYTES / 1024 / 1024} MB)`] };
   }
@@ -133,22 +158,86 @@ async function readRows(bytes: Uint8Array): Promise<{ rows: Cells[]; bundleError
   return { rows, bundleErrors };
 }
 
-/** Parse and validate the sheet against `ownerId`'s taxonomy and tests. No writes. */
+interface ImageCtx {
+  zip: boolean;
+  images: Map<string, Uint8Array>;
+  imageErrors: Map<string, string>;
+}
+
+const IMAGE_REF = /!\[[^\]]*\]\(images\/([^)\s]+)\)/g;
+
+function rowImageRefs(c: Cells): { rasm: string[]; inline: string[] } {
+  const rasm = (c.rasm ?? "")
+    .split(/[;,]/)
+    .map((s) => s.trim().replace(/^images\//, ""))
+    .filter(Boolean);
+  const texts = [c.savol, c.izoh, c.asl_matn, ...OPTION_COLUMNS.map((l) => c[l])];
+  const inline = texts.flatMap((t) => [...(t ?? "").matchAll(IMAGE_REF)].map((m) => m[1]!));
+  return { rasm, inline };
+}
+
+/** Is this upload a bundle ZIP (tests.xlsx + images/) rather than an .xlsx? */
+async function openBundle(bytes: Uint8Array): Promise<JSZip | null> {
+  try {
+    const zip = await JSZip.loadAsync(bytes);
+    return zip.file("tests.xlsx") ? zip : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readUpload(
+  bytes: Uint8Array
+): Promise<{ rows: Cells[]; bundleErrors: string[]; ctx: ImageCtx }> {
+  const ctx: ImageCtx = { zip: false, images: new Map(), imageErrors: new Map() };
+  if (bytes.byteLength > MAX_ZIP_BYTES) {
+    return { rows: [], bundleErrors: [`Fayl juda katta (maksimum ${MAX_ZIP_BYTES / 1024 / 1024} MB)`], ctx };
+  }
+  const zip = (await zipUnpacksWithin(bytes, BUNDLE_LIMITS.maxUncompressedBytes, BUNDLE_LIMITS.maxEntries))
+    ? await openBundle(bytes)
+    : null;
+  if (!zip) {
+    const read = await readRows(bytes);
+    return { ...read, ctx };
+  }
+  ctx.zip = true;
+  const sheet = new Uint8Array(await zip.file("tests.xlsx")!.async("uint8array"));
+  const read = await readRows(sheet);
+  if (read.bundleErrors.length) return { ...read, ctx };
+  const refs = new Set(read.rows.flatMap((c) => {
+    const r = rowImageRefs(c);
+    return [...r.rasm, ...r.inline];
+  }));
+  const bundleErrors: string[] = [];
+  try {
+    await readImages(zip, refs, { left: BUNDLE_LIMITS.maxUncompressedBytes }, ctx.images, ctx.imageErrors, bundleErrors);
+  } catch (e) {
+    bundleErrors.push(e instanceof Error ? e.message : "ZIP ichidagi rasmni o'qib bo'lmadi");
+  }
+  return { rows: read.rows, bundleErrors, ctx };
+}
+
+/**
+ * Parse and validate an upload — a plain .xlsx or a ZIP with
+ * `tests.xlsx` + `images/` — against `ownerId`'s taxonomy and tests.
+ * No writes.
+ */
 export async function validateTestsXlsx(bytes: Uint8Array, ownerId: string): Promise<TestsXlsxReport> {
-  const { rows, bundleErrors } = await readRows(bytes);
-  return validateTestRows(rows, bundleErrors, ownerId);
+  const { rows, bundleErrors, ctx } = await readUpload(bytes);
+  return validateTestRows(rows, bundleErrors, ownerId, ctx);
 }
 
 async function validateTestRows(
   rows: Cells[],
   bundleErrors: string[],
-  ownerId: string
+  ownerId: string,
+  ctx: ImageCtx
 ): Promise<TestsXlsxReport> {
   if (bundleErrors.length) {
-    return { bundleErrors, rows: [], okCount: 0, errorCount: 0, inputs: [], items: [] };
+    return { bundleErrors, rows: [], okCount: 0, errorCount: 0, inputs: [], items: [], images: new Map() };
   }
 
-  const [topicRows, ageRows] = await Promise.all([
+  const [topicRows, ageRows, sourceRows] = await Promise.all([
     db
       .select({ id: topics.id, code: topics.code, slug: topics.slug, parentId: topics.parentId })
       .from(topics)
@@ -157,7 +246,13 @@ async function validateTestRows(
       .select({ id: ageCategories.id, code: ageCategories.code, slug: ageCategories.slug })
       .from(ageCategories)
       .where(eq(ageCategories.ownerId, ownerId)),
+    db
+      .select({ id: sources.id, code: sources.code, slug: sources.slug, parentId: sources.parentId })
+      .from(sources)
+      .where(eq(sources.ownerId, ownerId)),
   ]);
+  const sourceRefs = buildRefIndex(sourceRows);
+  const sourceParents = parentIdSet(sourceRows);
   const topicRefs = buildRefIndex(topicRows);
   const parents = parentIdSet(topicRows);
   const ageRefs = buildRefIndex(ageRows);
@@ -217,13 +312,49 @@ async function validateTestRows(
       else ageCategoryIds.push(id);
     }
 
+    let sourceId: string | null = null;
+    if (c.manba) {
+      const id = resolveRef(sourceRefs, c.manba);
+      if (!id) errors.push(`Manba topilmadi: ${c.manba}`);
+      else if (sourceParents.has(id)) errors.push(`Manba parent guruh: ${c.manba} (faqat ichki manba tanlanadi)`);
+      else sourceId = id;
+    }
+
+    let originalLang: string | null = null;
+    if (c.asl_til) {
+      const r = langSchema.safeParse(c.asl_til);
+      if (r.success) originalLang = r.data;
+      else errors.push("asl_til noto'g'ri (masalan ru, en, uz-Cyrl)");
+      if (!c.asl_matn) errors.push("asl_til berilgan, lekin asl_matn bo'sh");
+    }
+
+    // Images: `rasm` names go under the question; inline refs stay put.
+    const { rasm, inline } = rowImageRefs(c);
+    const imageRefs = [...new Set([...rasm, ...inline])];
+    if (imageRefs.length && !ctx.zip) {
+      errors.push("Rasmlar faqat ZIP ichida ishlaydi (tests.xlsx + images/)");
+    } else {
+      for (const ref of imageRefs) {
+        const bad = ctx.imageErrors.get(ref);
+        if (bad) errors.push(`images/${ref}: ${bad}`);
+        else if (!ctx.images.has(ref)) errors.push(`Rasm arxivda yo'q: images/${ref}`);
+      }
+    }
+    if (imageRefs.length > MAX_IMAGES_PER_ROW) {
+      errors.push(`Bir qatorda eng ko'pi bilan ${MAX_IMAGES_PER_ROW} ta rasm (topildi: ${imageRefs.length})`);
+    }
+    const body = [c.savol ?? "", ...rasm.map((r) => `![](images/${r})`)].filter(Boolean).join("\n\n");
+
     let raw: TestInputRaw | null = null;
     const common = {
-      bodyMd: c.savol ?? "",
+      bodyMd: c.savol ? body : "",
       explanationMd: c.izoh ?? null,
       topicIds: [...new Set(topicIds)],
       ageCategoryIds: [...new Set(ageCategoryIds)],
       level,
+      sourceId,
+      originalMd: c.asl_matn ?? null,
+      originalLang,
     };
     if (kind === "closed") {
       const letters = OPTION_COLUMNS.filter((l) => c[l]);
@@ -259,7 +390,12 @@ async function validateTestRows(
     if (raw) {
       const parsed = testInputSchema.safeParse(raw);
       if (!parsed.success) errors.push(...new Set(parsed.error.issues.map((i) => i.message)));
-      const texts = [raw.bodyMd, raw.explanationMd ?? "", ...(raw.kind === "closed" ? raw.options.map((o) => o.bodyMd) : [])];
+      const texts = [
+        raw.bodyMd,
+        raw.explanationMd ?? "",
+        raw.originalMd ?? "",
+        ...(raw.kind === "closed" ? raw.options.map((o) => o.bodyMd) : []),
+      ];
       for (const t of texts) {
         for (const m of validateBodyMath(t)) {
           errors.push(`Formula xato: "${m.latex.length > 40 ? `${m.latex.slice(0, 40)}…` : m.latex}" (${m.message})`);
@@ -277,7 +413,7 @@ async function validateTestRows(
       action: existing ? "update" : "create",
       existing,
     });
-    if (!errors.length && raw) items.push({ excelRow: c.excelRow, input: raw, externalId, existing });
+    if (!errors.length && raw) items.push({ excelRow: c.excelRow, input: raw, externalId, existing, imageRefs });
   }
 
   // The same external_id on two rows: which one wins is ambiguous.
@@ -305,6 +441,7 @@ async function validateTestRows(
     errorCount,
     inputs: errorCount ? [] : okItems.map((i) => i.input),
     items: okItems,
+    images: ctx.images,
   };
 }
 
@@ -324,6 +461,10 @@ export async function testsTemplateXlsx(): Promise<Uint8Array> {
     { header: "yosh", key: "yosh", width: 12 },
     { header: "external_id", key: "external_id", width: 16 },
     { header: "daraja", key: "daraja", width: 8 },
+    { header: "manba", key: "manba", width: 12 },
+    { header: "rasm", key: "rasm", width: 14 },
+    { header: "asl_matn", key: "asl_matn", width: 30 },
+    { header: "asl_til", key: "asl_til", width: 8 },
   ];
   sheet.addRow({ turi: "yopiq", savol: "$2+3$ nechaga teng?", a: "4", b: "5", c: "6", javob: "B", izoh: "$2+3=5$" });
   sheet.addRow({ turi: "ochiq", savol: "$\\frac{1}{2}$ ni o'nli kasrda yozing", javob: "0.5; 1/2", rejim: "son" });

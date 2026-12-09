@@ -131,6 +131,9 @@ export async function unreferencedKeys(
   const rows = (await tx.execute(sql`
     WITH bodies(md) AS (
       SELECT body_md FROM problems WHERE body_md LIKE '%r2:%'
+      UNION ALL SELECT answer_md FROM problems WHERE answer_md LIKE '%r2:%'
+      UNION ALL SELECT original_md FROM problems WHERE original_md LIKE '%r2:%'
+      UNION ALL SELECT original_md FROM test_questions WHERE original_md LIKE '%r2:%'
       UNION ALL SELECT body_md FROM problem_solutions WHERE body_md LIKE '%r2:%'
       UNION ALL SELECT body_md FROM course_steps WHERE body_md LIKE '%r2:%'
       UNION ALL SELECT description_md FROM courses WHERE description_md LIKE '%r2:%'

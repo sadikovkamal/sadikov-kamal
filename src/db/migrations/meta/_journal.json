@@ -253,6 +253,13 @@
       "when": 1781740800000,
       "tag": "0035_import-batches",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1781827200000,
+      "tag": "0036_import-v3-content",
+      "breakpoints": true
     }
   ]
 }

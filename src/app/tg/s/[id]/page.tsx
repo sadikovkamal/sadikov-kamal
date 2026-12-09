@@ -39,6 +39,8 @@ interface StepView {
   submissions?: SubmissionRow[];
   solution?: { correctOptionId: string | null; answers: string[]; explanationMd: string | null } | null;
   solutions?: string[] | null;
+  answerMd?: string | null;
+  original?: { md: string; lang: string | null } | null;
 }
 
 const KIND_LABEL = { text: "Matn", video: "Video", test: "Test", problem: "Masala" } as const;
@@ -135,6 +137,14 @@ export default function StudentStepPage() {
               className={cn("read rise d1", !isText && "[&>:first-child]:mt-0")}
             />
           ))}
+        {v.original && (
+          <details className="card rise d1 px-3.5 py-2.5">
+            <summary className="cap cursor-pointer select-none">
+              Asl matn{v.original.lang && <span className="mono ml-2 normal-case">{v.original.lang}</span>}
+            </summary>
+            <TgMarkdown source={v.original.md} className="read mt-2 [&>:first-child]:mt-0" />
+          </details>
+        )}
         {v.step.kind === "video" &&
           (v.videoId ? (
             <div className="rise d1 overflow-hidden rounded-[12px] border border-line bg-s1" data-no-swipe>
@@ -163,6 +173,7 @@ export default function StudentStepPage() {
             attempts={v.attempts}
             submissions={v.submissions ?? []}
             solutions={v.solutions ?? null}
+            answerMd={v.answerMd ?? null}
             onDone={reload}
             onDraft={onDraft}
           />

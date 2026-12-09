@@ -159,6 +159,7 @@ export function ProblemPanel({
   attempts,
   submissions,
   solutions,
+  answerMd = null,
   onDone,
   onDraft,
 }: {
@@ -167,6 +168,7 @@ export function ProblemPanel({
   attempts: Attempts;
   submissions: SubmissionRow[];
   solutions: string[] | null;
+  answerMd?: string | null;
   onDone: () => void;
   onDraft: (d: Draft) => void;
 }) {
@@ -489,6 +491,12 @@ export function ProblemPanel({
       )}
       <AttemptsLine attempts={attempts} />
 
+      {answerMd && (
+        <div className="card flex flex-col gap-2 px-3.5 py-3">
+          <p className="cap">Javob</p>
+          <TgMarkdown source={answerMd} className="read [&>:first-child]:mt-0 [&>:last-child]:mb-0" />
+        </div>
+      )}
       {solutions && solutions.length > 0 && (
         <div className="card flex flex-col gap-2 px-3.5 py-3">
           <p className="cap">Yechim</p>

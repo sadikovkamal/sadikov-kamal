@@ -1,6 +1,7 @@
 import { AwsClient } from "aws4fetch";
 import { nanoid } from "nanoid";
 import { IMAGE_MAX_BYTES } from "./image-upload";
+import { looksLikeSvg, sanitizeSvg } from "@/lib/import/svg-sanitize";
 import {
   IMAGE_EXTENSION,
   IMAGE_MIME_TYPES,
@@ -105,7 +106,7 @@ export interface UploadResult {
   storageKey: string;
   publicUrl: string;
   sizeBytes: number;
-  mimeType: ImageMime;
+  mimeType: ImageMime | "image/svg+xml";
 }
 
 /**
@@ -120,21 +121,34 @@ export async function uploadFile(params: {
   file: Uint8Array;
   prefix: string;
   maxBytes?: number;
+  /**
+   * Bulk import only: also accept SVG that `sanitizeSvg` already cleaned.
+   * It is re-sanitized here (idempotent) so no caller can slip raw SVG
+   * in, and served as an attachment so opening the URL directly never
+   * renders it as a document. Pages show it only through <img>.
+   */
+  allowSvg?: boolean;
 }): Promise<UploadResult> {
-  const { file, prefix, maxBytes = MAX_SIZE_BYTES } = params;
+  const { prefix, maxBytes = MAX_SIZE_BYTES, allowSvg = false } = params;
+  let file = params.file;
 
   if (file.byteLength > maxBytes) {
     throw new Error(
       `File too large: ${file.byteLength} bytes (max ${maxBytes})`
     );
   }
-  const mimeType = sniffImageMime(file);
+  let mimeType: UploadResult["mimeType"] | null = sniffImageMime(file);
+  if (!mimeType && allowSvg && looksLikeSvg(file)) {
+    file = sanitizeSvg(file);
+    mimeType = "image/svg+xml";
+  }
   if (!mimeType) {
     throw new Error("File type not allowed: only PNG, JPEG or GIF images");
   }
 
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
-  const storageKey = `${cleanPrefix}/${nanoid(16)}${IMAGE_EXTENSION[mimeType]}`;
+  const ext = mimeType === "image/svg+xml" ? ".svg" : IMAGE_EXTENSION[mimeType];
+  const storageKey = `${cleanPrefix}/${nanoid(16)}${ext}`;
 
   await r2Fetch(storageKey, {
     method: "PUT",
@@ -144,6 +158,9 @@ export async function uploadFile(params: {
       "Content-Type": mimeType,
       // Keys are random, so contents are immutable.
       "Cache-Control": "public, max-age=31536000, immutable",
+      ...(mimeType === "image/svg+xml"
+        ? { "Content-Disposition": 'attachment; filename="image.svg"' }
+        : {}),
     },
   });
 

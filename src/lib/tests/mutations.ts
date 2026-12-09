@@ -147,6 +147,7 @@ export async function insertTestsBulk(
   await assertOwnLeaves(tx, ownerId, {
     topicIds: [...new Set(inputs.flatMap((i) => i.topicIds))],
     ageCategoryIds: [...new Set(inputs.flatMap((i) => i.ageCategoryIds))],
+    sourceIds: [...new Set(inputs.flatMap((i) => (i.sourceId ? [i.sourceId] : [])))],
   });
   const first = await nextTestSeq(tx);
   const codes = inputs.map((_, i) => formatTestCode(first + i));
@@ -160,6 +161,9 @@ export async function insertTestsBulk(
         bodyMd: input.bodyMd,
         explanationMd: input.explanationMd,
         level: input.level ?? null,
+        sourceId: input.sourceId ?? null,
+        originalMd: input.originalMd ?? null,
+        originalLang: input.originalMd ? (input.originalLang ?? null) : null,
         externalId: extras[i]?.externalId ?? null,
         importBatchId: extras[i]?.importBatchId ?? null,
       }))
@@ -220,6 +224,7 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
   await assertOwnLeaves(tx, ownerId, {
     topicIds: input.topicIds,
     ageCategoryIds: input.ageCategoryIds,
+    sourceIds: input.sourceId ? [input.sourceId] : [],
   });
   const code = formatTestCode(await nextTestSeq(tx));
 
@@ -232,6 +237,9 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
       bodyMd: input.bodyMd,
       explanationMd: input.explanationMd,
       level: input.level ?? null,
+      sourceId: input.sourceId ?? null,
+      originalMd: input.originalMd ?? null,
+      originalLang: input.originalMd ? (input.originalLang ?? null) : null,
     })
     .returning({ id: testQuestions.id });
   if (!created) throw new Error("Test insert returned no rows");
@@ -387,6 +395,10 @@ export async function updateTestInTx(
       bodyMd: input.bodyMd,
       explanationMd: input.explanationMd,
       ...(input.level !== undefined ? { level: input.level } : {}),
+      ...(input.sourceId !== undefined ? { sourceId: input.sourceId } : {}),
+      ...(input.originalMd !== undefined
+        ? { originalMd: input.originalMd, originalLang: input.originalMd ? (input.originalLang ?? null) : null }
+        : {}),
       updatedAt: new Date(),
     })
     .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
@@ -395,6 +407,7 @@ export async function updateTestInTx(
   await assertOwnLeaves(tx, ownerId, {
     topicIds: input.topicIds,
     ageCategoryIds: input.ageCategoryIds,
+    sourceIds: input.sourceId ? [input.sourceId] : [],
   });
   await tx.delete(testOpenAnswers).where(eq(testOpenAnswers.questionId, id));
   await tx.delete(testQuestionTopics).where(eq(testQuestionTopics.questionId, id));

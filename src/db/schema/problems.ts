@@ -47,6 +47,12 @@ export const problems = pgTable(
     level: integer("level"),
     /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
     importBatchId: uuid("import_batch_id"),
+    /** Short final answer, kept apart from the worked solutions (`# Javob`, migration 0036). */
+    answerMd: text("answer_md"),
+    /** The problem in its original language (`# Asl matn`). */
+    originalMd: text("original_md"),
+    /** BCP-47-ish language tag of `originalMd`, e.g. "ru", "en" (CHECK in 0036). */
+    originalLang: text("original_lang"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -138,6 +138,30 @@ export default async function ProblemDetailPage({
             )}
           </section>
 
+          {p.answerMd && (
+            <section className="rise d2 flex flex-col gap-3" aria-labelledby="answer-heading">
+              <h2 id="answer-heading" className="cap">
+                Javob
+              </h2>
+              <MarkdownPreview
+                source={resolveImageRefs(p.answerMd, r2Base)}
+                className={cn("read rounded-[12px] border border-line bg-bg px-4 py-3", bodyImgCls)}
+              />
+            </section>
+          )}
+
+          {p.originalMd && (
+            <details className="rise d2 group rounded-[12px] border border-line px-4 py-3">
+              <summary className="cap cursor-pointer select-none">
+                Asl matn{p.originalLang && <span className="mono ml-2 normal-case text-ink3">{p.originalLang}</span>}
+              </summary>
+              <MarkdownPreview
+                source={resolveImageRefs(p.originalMd, r2Base)}
+                className={cn("read mt-3", bodyImgCls)}
+              />
+            </details>
+          )}
+
           <section
             className="rise d2 flex flex-col gap-3"
             aria-labelledby="solutions-heading"

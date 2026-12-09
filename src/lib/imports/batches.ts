@@ -11,6 +11,7 @@ import {
   problemSolutions,
   solutionImages,
   sources,
+  testOptions,
   testQuestions,
   topics,
   type ImportBatch,
@@ -246,7 +247,7 @@ async function taxonomyUsage(
       : kind === "sources"
         ? sql`SELECT t.id,
                 (SELECT count(*) FROM problems x WHERE x.source_id = t.id)::int AS problems,
-                0 AS tests
+                (SELECT count(*) FROM test_questions x WHERE x.source_id = t.id)::int AS tests
               FROM sources t WHERE t.id IN (${list})`
         : sql`SELECT t.id,
                 (SELECT count(*) FROM problem_age_categories x WHERE x.age_category_id = t.id)::int AS problems,
@@ -373,7 +374,7 @@ export async function undoBatch(
           orphanKeys = await deleteProblems(tx, ids);
           break;
         case "tests":
-          await tx.delete(testQuestions).where(inArray(testQuestions.id, ids));
+          orphanKeys = await deleteTests(tx, ids);
           break;
         case "topics":
           await tx.delete(topics).where(inArray(topics.id, ids));
@@ -407,6 +408,21 @@ export async function undoBatch(
   return result;
 }
 
+/** Delete test questions; returns imported-image keys nothing uses any more. */
+async function deleteTests(tx: Tx, ids: string[]): Promise<string[]> {
+  const qs = await tx
+    .select({ b: testQuestions.bodyMd, e: testQuestions.explanationMd, o: testQuestions.originalMd })
+    .from(testQuestions)
+    .where(inArray(testQuestions.id, ids));
+  const opts = await tx
+    .select({ b: testOptions.bodyMd })
+    .from(testOptions)
+    .where(inArray(testOptions.questionId, ids));
+  const keys = [...qs.flatMap((q) => [...r2Refs(q.b), ...r2Refs(q.e), ...r2Refs(q.o)]), ...opts.flatMap((o) => r2Refs(o.b))];
+  await tx.delete(testQuestions).where(inArray(testQuestions.id, ids));
+  return unreferencedKeys(tx, [...new Set(keys)]);
+}
+
 function r2Refs(md: string | null): string[] {
   if (!md) return [];
   return [...md.matchAll(/\]\(\s*r2:([^)\s]+)/g)].map((m) => m[1]!);
@@ -414,7 +430,10 @@ function r2Refs(md: string | null): string[] {
 
 /** Delete problems; returns R2 keys nothing references any more. */
 async function deleteProblems(tx: Tx, ids: string[]): Promise<string[]> {
-  const bodies = await tx.select({ bodyMd: problems.bodyMd }).from(problems).where(inArray(problems.id, ids));
+  const bodies = await tx
+    .select({ bodyMd: problems.bodyMd, answerMd: problems.answerMd, originalMd: problems.originalMd })
+    .from(problems)
+    .where(inArray(problems.id, ids));
   const imgs = await tx.select({ k: images.storageKey }).from(images).where(inArray(images.problemId, ids));
   const sols = await tx
     .select({ bodyMd: problemSolutions.bodyMd })
@@ -428,7 +447,7 @@ async function deleteProblems(tx: Tx, ids: string[]): Promise<string[]> {
   const keys = [
     ...imgs.map((r) => r.k),
     ...solImgs.map((r) => r.k),
-    ...bodies.flatMap((r) => r2Refs(r.bodyMd)),
+    ...bodies.flatMap((r) => [...r2Refs(r.bodyMd), ...r2Refs(r.answerMd), ...r2Refs(r.originalMd)]),
     ...sols.flatMap((r) => r2Refs(r.bodyMd)),
   ];
   await tx.delete(problems).where(inArray(problems.id, ids));

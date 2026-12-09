@@ -36,6 +36,20 @@ const common = {
     .min(0, "Daraja 0 dan 5 gacha butun son bo'lishi kerak")
     .max(5, "Daraja 0 dan 5 gacha butun son bo'lishi kerak")
     .nullish(),
+  /**
+   * Import v3 (migration 0036). The form doesn't send these: undefined
+   * leaves the stored value; the importer sends null to clear.
+   */
+  sourceId: z.uuid().nullish(),
+  originalMd: z
+    .string()
+    .max(MAX_TEXT, `Asl matn juda uzun (ko'pi bilan ${MAX_TEXT.toLocaleString("ru-RU")} belgi)`)
+    .nullish()
+    .transform((s) => (s === undefined ? undefined : s?.trim() ? s : null)),
+  originalLang: z
+    .string()
+    .regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/, "asl_til noto'g'ri (masalan ru, en, uz-Cyrl)")
+    .nullish(),
 };
 
 const closedSchema = z.object({

@@ -57,6 +57,7 @@ export async function validateBundle(
   ownerId: string
 ): Promise<ValidationReport> {
   const imageNames = new Set(bundle.images.keys());
+  const imageErrors = bundle.imageErrors ?? new Map<string, string>();
 
   const [allSources, allTopics, allAgeCategories] = await Promise.all([
     db
@@ -110,7 +111,7 @@ export async function validateBundle(
   }
 
   const result: ProblemValidation[] = bundle.problems.map((p) =>
-    validateProblem(p, refs, imageNames, existingByExternalId)
+    validateProblem(p, refs, imageNames, imageErrors, existingByExternalId)
   );
 
   // The same external_id twice in one file: which one wins is ambiguous.
@@ -151,6 +152,7 @@ function validateProblem(
   parsed: ParsedProblem,
   refs: Refs,
   imageNames: Set<string>,
+  imageErrors: Map<string, string>,
   existingByExternalId: Map<string, { id: string; code: string }>
 ): ProblemValidation {
   const errors: string[] = [];
@@ -203,34 +205,49 @@ function validateProblem(
     }
   }
 
-  // 3. Image count and existence.
-  if (parsed.imageRefs.length > BUNDLE_LIMITS.maxImagesPerProblem) {
+  // 2b. v3 sections: order, `# Javob`, `# Asl matn` + original_lang.
+  errors.push(...parsed.sectionErrors);
+  const mathIn = (label: string, md: string | null) => {
+    for (const mathErr of validateBodyMath(md ?? "")) {
+      const preview = mathErr.latex.length > 60 ? `${mathErr.latex.slice(0, 60)}…` : mathErr.latex;
+      errors.push(`${label}: formula xato: "${preview}" (${mathErr.message})`);
+    }
+  };
+  mathIn("Javob", parsed.answerMd);
+  mathIn("Asl matn", parsed.originalMd);
+  if (fm.original_lang && !parsed.originalMd) {
+    errors.push("original_lang berilgan, lekin # Asl matn bo'limi yo'q");
+  }
+
+  // 3. Images: at most N distinct per problem across every section, each
+  //    present in images/ and usable (PNG/JPEG/GIF, or an SVG that passed
+  //    the sanitizer).
+  const allRefs = [
+    ...new Set([...parsed.imageRefs, ...parsed.solutionImageRefs, ...parsed.extraImageRefs]),
+  ];
+  if (allRefs.length > BUNDLE_LIMITS.maxImagesPerProblem) {
     errors.push(
-      `Har bir masalada eng ko'pi bilan ${BUNDLE_LIMITS.maxImagesPerProblem} ta rasm bo'lishi mumkin (topildi: ${parsed.imageRefs.length})`
+      `Har bir masalada eng ko'pi bilan ${BUNDLE_LIMITS.maxImagesPerProblem} ta rasm bo'lishi mumkin (topildi: ${allRefs.length})`
     );
   }
-  for (const ref of parsed.imageRefs) {
-    if (!imageNames.has(ref)) {
-      errors.push(`Rasm arxivda yo'q: images/${ref}`);
+  const checkRefs = (label: string | null, md: string | null) => {
+    for (const ref of [...(md ?? "").matchAll(/!\[[^\]]*\]\(images\/([^)]+)\)/g)].map((m) => m[1]!)) {
+      const bad = imageErrors.get(ref);
+      if (bad) errors.push(label ? `${label}: images/${ref}: ${bad}` : `images/${ref}: ${bad}`);
+      else if (!imageNames.has(ref)) {
+        errors.push(label ? `${label}: rasm arxivda yo'q: images/${ref}` : `Rasm arxivda yo'q: images/${ref}`);
+      }
     }
-  }
+  };
+  checkRefs(null, parsed.bodyMd);
+  checkRefs("Javob", parsed.answerMd);
+  checkRefs("Asl matn", parsed.originalMd);
 
   // 3a. `# Yechim` sections (roadmap 2.2.5): same math and image rules.
   parsed.solutionsMd.forEach((md, i) => {
     const label = parsed.solutionsMd.length > 1 ? `${i + 1}-yechim` : "Yechim";
-    for (const mathErr of validateBodyMath(md)) {
-      const preview = mathErr.latex.length > 60 ? `${mathErr.latex.slice(0, 60)}…` : mathErr.latex;
-      errors.push(`${label}: formula xato: "${preview}" (${mathErr.message})`);
-    }
-    const refs = [...md.matchAll(/!\[[^\]]*\]\(images\/([^)]+)\)/g)].map((m) => m[1]!);
-    if (refs.length > BUNDLE_LIMITS.maxImagesPerProblem) {
-      errors.push(
-        `${label}: eng ko'pi bilan ${BUNDLE_LIMITS.maxImagesPerProblem} ta rasm bo'lishi mumkin (topildi: ${refs.length})`
-      );
-    }
-    for (const ref of refs) {
-      if (!imageNames.has(ref)) errors.push(`${label}: rasm arxivda yo'q: images/${ref}`);
-    }
+    mathIn(label, md);
+    checkRefs(label, md);
   });
 
   // 4. Resolve codes / slugs to UUIDs (code first, then slug), then

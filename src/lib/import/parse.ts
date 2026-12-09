@@ -1,6 +1,8 @@
 import JSZip from "jszip";
 import matter from "gray-matter";
 import { BUNDLE_LIMITS } from "./schema";
+import { sniffImageMime } from "@/lib/storage/image-mime";
+import { looksLikeSvg, sanitizeSvg, SvgSanitizeError } from "./svg-sanitize";
 
 export interface ParsedProblem {
   /** 1-indexed position in the batch — used for error reporting. */
@@ -17,12 +19,22 @@ export interface ParsedProblem {
   solutionsMd: string[];
   /** Image filenames referenced in the solutions, relative to images/. */
   solutionImageRefs: string[];
+  /** `# Javob` section (v3), null when absent. */
+  answerMd: string | null;
+  /** `# Asl matn` section (v3), null when absent. */
+  originalMd: string | null;
+  /** Image refs in `# Javob` and `# Asl matn`. */
+  extraImageRefs: string[];
+  /** Section-order problems (duplicate `# Javob`, `# Javob` after `# Yechim`…). */
+  sectionErrors: string[];
 }
 
 export interface ParsedBundle {
   problems: ParsedProblem[];
-  /** Entries under images/ referenced by some problem (filename → bytes). */
+  /** Entries under images/ referenced by some problem (filename → bytes; SVG already sanitized). */
   images: Map<string, Uint8Array>;
+  /** Referenced images that can't be used (format, SVG content), by filename. */
+  imageErrors: Map<string, string>;
   /** Errors at the bundle level, before per-problem validation. */
   bundleErrors: string[];
 }
@@ -90,11 +102,12 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     bundleErrors.push(
       "ZIP ichida ham problems.md, ham problems/*.md bor — bittasini qoldiring"
     );
-    return { problems: [], images: new Map(), bundleErrors };
+    return { problems: [], images: new Map(), imageErrors: new Map(), bundleErrors };
   }
 
   const problems: ParsedProblem[] = [];
   const images = new Map<string, Uint8Array>();
+  const imageErrors = new Map<string, string>();
 
   try {
     if (singleFile) {
@@ -124,21 +137,10 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
 
     // 2. Images — under images/ at the root, no subdirectories. Only the
     //    ones some problem references are inflated; the rest are ignored.
-    const refs = new Set(problems.flatMap((p) => [...p.imageRefs, ...p.solutionImageRefs]));
-    for (const entry of zip.file(/^images\/[^/]+$/)) {
-      const filename = entry.name.replace(/^images\//, "");
-      if (!refs.has(filename)) continue;
-      const bytes = await readCapped(entry, budget);
-      if (bytes.byteLength > BUNDLE_LIMITS.maxImageBytes) {
-        bundleErrors.push(
-          `images/${filename}: rasm ${
-            BUNDLE_LIMITS.maxImageBytes / 1024 / 1024
-          } MB dan katta`
-        );
-        continue;
-      }
-      images.set(filename, bytes);
-    }
+    const refs = new Set(
+      problems.flatMap((p) => [...p.imageRefs, ...p.solutionImageRefs, ...p.extraImageRefs])
+    );
+    await readImages(zip, refs, budget, images, imageErrors, bundleErrors);
   } catch (e) {
     return emptyBundle([
       e instanceof Error ? e.message : "ZIP ichidagi faylni o'qib bo'lmadi",
@@ -151,11 +153,51 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     );
   }
 
-  return { problems, images, bundleErrors };
+  return { problems, images, imageErrors, bundleErrors };
+}
+
+/**
+ * Inflate the referenced `images/*` entries (no subdirectories; the rest
+ * are ignored). PNG/JPEG/GIF are taken as they are (size cap as in the
+ * editor); SVG is sanitized here, so only the cleaned bytes ever reach
+ * storage; anything else is reported against the problems using it.
+ * Shared with the tests ZIP importer.
+ */
+export async function readImages(
+  zip: JSZip,
+  refs: Set<string>,
+  budget: { left: number },
+  images: Map<string, Uint8Array>,
+  imageErrors: Map<string, string>,
+  bundleErrors: string[]
+): Promise<void> {
+  for (const entry of zip.file(/^images\/[^/]+$/)) {
+    const filename = entry.name.replace(/^images\//, "");
+    if (!refs.has(filename)) continue;
+    const bytes = await readCapped(entry, budget);
+    if (sniffImageMime(bytes)) {
+      if (bytes.byteLength > BUNDLE_LIMITS.maxImageBytes) {
+        bundleErrors.push(
+          `images/${filename}: rasm ${BUNDLE_LIMITS.maxImageBytes / 1024 / 1024} MB dan katta`
+        );
+        continue;
+      }
+      images.set(filename, bytes);
+    } else if (looksLikeSvg(bytes)) {
+      try {
+        images.set(filename, sanitizeSvg(bytes));
+      } catch (e) {
+        if (!(e instanceof SvgSanitizeError)) throw e;
+        imageErrors.set(filename, e.message);
+      }
+    } else {
+      imageErrors.set(filename, "rasm formati qo'llanmaydi (PNG, JPEG, GIF yoki SVG)");
+    }
+  }
 }
 
 function emptyBundle(bundleErrors: string[]): ParsedBundle {
-  return { problems: [], images: new Map(), bundleErrors };
+  return { problems: [], images: new Map(), imageErrors: new Map(), bundleErrors };
 }
 
 const UNPACKED_TOO_LARGE = `ZIP ochilganda ${
@@ -273,6 +315,10 @@ function parseProblemMarkdown(
       imageRefs: [],
       solutionsMd: [],
       solutionImageRefs: [],
+      answerMd: null,
+      originalMd: null,
+      extraImageRefs: [],
+      sectionErrors: [],
     };
   }
 
@@ -281,35 +327,61 @@ function parseProblemMarkdown(
       ? (parsed.data as Record<string, unknown>)
       : null;
 
-  const { body: bodyMd, solutions: solutionsMd } = splitSections(parsed.content);
+  const s = splitSections(parsed.content);
 
   return {
     index,
     sourcePath,
     rawFrontmatter,
-    bodyMd,
-    imageRefs: extractImageRefs(bodyMd),
-    solutionsMd,
-    solutionImageRefs: solutionsMd.flatMap(extractImageRefs),
+    bodyMd: s.body,
+    imageRefs: extractImageRefs(s.body),
+    solutionsMd: s.solutions,
+    solutionImageRefs: s.solutions.flatMap(extractImageRefs),
+    answerMd: s.answer,
+    originalMd: s.original,
+    extraImageRefs: [s.answer ?? "", s.original ?? ""].flatMap(extractImageRefs),
+    sectionErrors: s.errors,
   };
 }
 
+// Same loose match as v2 (`# Yechim 2`, `# Yechim (usul)` are solutions).
 const SHART = /^#\s+Shart\b/i;
 const YECHIM = /^#\s+Yechim\b/i;
+const JAVOB = /^#\s+Javob\b/i;
+const ASL = /^#\s+Asl\s+matn\b/i;
+
+export interface ProblemSections {
+  body: string;
+  solutions: string[];
+  /** `# Javob`, null when absent or empty. */
+  answer: string | null;
+  /** `# Asl matn`, null when absent or empty. */
+  original: string | null;
+  errors: string[];
+}
 
 /**
- * Split a problem document at its top-level headings: the `# Shart`
- * body (text above it is ignored) and one solution per `# Yechim`
- * section after it (roadmap 2.2.5). Headings inside fenced code blocks
- * don't count. A missing `# Shart` gives an empty body, which the
- * validator reports.
+ * Split a problem document at its top-level headings (v3 order):
+ * `# Shart` (text above it is ignored), optional `# Javob`, then
+ * `# Yechim`, `# Yechim 2`, … and an optional `# Asl matn` anywhere
+ * after `# Shart`. Headings inside fenced code blocks don't count. A
+ * missing `# Shart` gives an empty body, which the validator reports.
+ *
+ * v2 compatibility: `# Shart` / `# Yechim` behave exactly as before; only
+ * a top-level `# Javob` or `# Asl matn` line, which v2 kept as body
+ * text, now starts its own section.
  */
-export function splitSections(content: string): { body: string; solutions: string[] } {
+export function splitSections(content: string): ProblemSections {
   const lines = content.split(/\r?\n/);
   let inFence = false;
-  let section: "before" | "body" | "solution" = "before";
+  let section: "before" | "body" | "answer" | "solution" | "original" = "before";
   const body: string[] = [];
+  const answer: string[] = [];
+  const original: string[] = [];
   const solutions: string[][] = [];
+  const errors: string[] = [];
+  let sawAnswer = false;
+  let sawOriginal = false;
   for (const line of lines) {
     const t = line.trim();
     if (/^(```|~~~)/.test(t)) inFence = !inFence;
@@ -317,17 +389,38 @@ export function splitSections(content: string): { body: string; solutions: strin
       section = "body";
       continue;
     }
-    if (!inFence && section !== "before" && YECHIM.test(t)) {
-      section = "solution";
-      solutions.push([]);
-      continue;
+    if (!inFence && section !== "before") {
+      if (YECHIM.test(t)) {
+        section = "solution";
+        solutions.push([]);
+        continue;
+      }
+      if (JAVOB.test(t)) {
+        if (sawAnswer) errors.push("# Javob bir martadan ortiq");
+        else if (solutions.length) errors.push("# Javob # Yechim dan oldin bo'lishi kerak");
+        sawAnswer = true;
+        section = "answer";
+        continue;
+      }
+      if (ASL.test(t)) {
+        if (sawOriginal) errors.push("# Asl matn bir martadan ortiq");
+        sawOriginal = true;
+        section = "original";
+        continue;
+      }
     }
     if (section === "body") body.push(line);
+    else if (section === "answer") answer.push(line);
+    else if (section === "original") original.push(line);
     else if (section === "solution") solutions.at(-1)!.push(line);
   }
+  const text = (l: string[]) => l.join("\n").trim() || null;
   return {
     body: body.join("\n").trim(),
     solutions: solutions.map((l) => l.join("\n").trim()).filter(Boolean),
+    answer: text(answer),
+    original: text(original),
+    errors,
   };
 }
 

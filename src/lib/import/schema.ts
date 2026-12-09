@@ -53,9 +53,16 @@ export const levelSchema = z
       .max(5, "level 0 dan 5 gacha butun son bo'lishi kerak")
   );
 
+/** Language of `# Asl matn` / `asl_til`: "ru", "en", "uz-Cyrl"… (CHECK in migration 0036). */
+export const LANG_REGEX = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+export const langSchema = text.pipe(
+  z.string().regex(LANG_REGEX, "til kodi noto'g'ri (masalan ru, en, uz-Cyrl)")
+);
+
 export const problemFrontmatterSchema = z.object({
   external_id: externalIdSchema.nullish(),
   level: levelSchema.nullish(),
+  original_lang: langSchema.nullish(),
   source: ref("source"),
   age_categories: z
     .array(ref("age_categories"))
@@ -75,6 +82,6 @@ export const BUNDLE_LIMITS = {
   maxImageBytes: IMAGE_MAX_BYTES,
   maxEntries: 2000,
   maxProblems: 500,
-  /** Each problem carries at most one image (mirrors the single-problem form). */
-  maxImagesPerProblem: 1,
+  /** Distinct images per problem, across all its sections (v3; v2 allowed 1). */
+  maxImagesPerProblem: 10,
 } as const;

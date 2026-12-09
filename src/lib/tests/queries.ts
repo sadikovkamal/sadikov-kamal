@@ -10,6 +10,7 @@ import {
   testQuestionAgeCategories,
   topics,
   ageCategories,
+  sources,
 } from "@/db/schema";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
 import { courseUsage } from "@/lib/courses/usage";
@@ -28,7 +29,7 @@ export async function getTestByCode(ownerId: string, code: string) {
     .where(and(eq(testQuestions.code, code), eq(testQuestions.ownerId, ownerId)))
     .limit(1);
   if (!q) return null;
-  const [options, answers, topicRows, ageRows] = await Promise.all([
+  const [options, answers, topicRows, ageRows, sourceRows] = await Promise.all([
     db
       .select()
       .from(testOptions)
@@ -47,6 +48,9 @@ export async function getTestByCode(ownerId: string, code: string) {
       .select({ id: testQuestionAgeCategories.ageCategoryId })
       .from(testQuestionAgeCategories)
       .where(eq(testQuestionAgeCategories.questionId, q.id)),
+    q.sourceId
+      ? db.select({ code: sources.code, name: sources.name }).from(sources).where(eq(sources.id, q.sourceId))
+      : Promise.resolve([]),
   ]);
   return {
     ...q,
@@ -54,6 +58,7 @@ export async function getTestByCode(ownerId: string, code: string) {
     answers,
     topicIds: topicRows.map((r) => r.id),
     ageCategoryIds: ageRows.map((r) => r.id),
+    source: sourceRows[0] ?? null,
   };
 }
 

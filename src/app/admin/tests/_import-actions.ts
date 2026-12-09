@@ -9,7 +9,7 @@ import { validateTestsXlsx, type TestsXlsxReport } from "@/lib/tests/tests-xlsx"
 import { discardBatch, finishBatch, parseImportMode, startBatch } from "@/lib/imports/batches";
 
 export type TestsPreviewResult =
-  | { success: true; filename: string; report: Omit<TestsXlsxReport, "inputs" | "items"> }
+  | { success: true; filename: string; report: Omit<TestsXlsxReport, "inputs" | "items" | "images"> }
   | { error: string };
 export type TestsImportResult =
   | {
@@ -34,7 +34,7 @@ export async function previewTestsImportAction(formData: FormData): Promise<Test
   const file = formData.get("file");
   if (!bytes || !(file instanceof File)) return { error: "Fayl yuklanmadi" };
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { inputs, items, ...report } = await validateTestsXlsx(bytes, ownerId);
+  const { inputs, items, images, ...report } = await validateTestsXlsx(bytes, ownerId);
   return { success: true, filename: file.name, report };
 }
 
@@ -60,6 +60,7 @@ export async function executeTestsImportAction(formData: FormData): Promise<Test
     const written = await executeTestsImport(report.items, ownerId, {
       skipFailed: mode === "skip",
       importBatchId: batchId,
+      images: report.images,
     });
     const invalid: TestImportRow[] = report.rows
       .filter((r) => r.status === "error")
