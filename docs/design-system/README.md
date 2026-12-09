@@ -1,3 +1,7 @@
+> **Eskirgan (arxiv).** Bu papka loyihaning avvalgi nomi "Provia" davridagi
+> dizayn tizimi. Amaldagi dizayn — **Grafit**: [`/DESIGN.md`](../../DESIGN.md).
+> `assets/` papkasida logo manba fayllari saqlanadi.
+
 # Provia Design System
 
 > **Provia** — *"prove" + "via"* — **the path to proof.**

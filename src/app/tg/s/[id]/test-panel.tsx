@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { invalidateTg, useTgPost } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
+import { clearAnswerDraft, loadAnswerDraft, saveAnswerDraft } from "../../draft-store";
 
 export interface Attempts {
   used: number;
@@ -81,8 +82,18 @@ export function TestPanel({
   const post = useTgPost();
   const { haptic } = useTelegram();
   const last = submissions.at(-1);
-  const [optionId, setOptionId] = useState<string | null>(null);
-  const [text, setText] = useState("");
+  // The panel mounts only after the step loaded on the client, so the
+  // saved draft can seed the initial state directly.
+  const [draft] = useState(() =>
+    attempts.canSubmit && typeof window !== "undefined" ? loadAnswerDraft(stepId) : null
+  );
+  const [optionId, setOptionId] = useState<string | null>(() =>
+    draft?.optionId && test.options.some((o) => o.id === draft.optionId) ? draft.optionId : null
+  );
+  const [text, setText] = useState(() => (test.kind === "open" ? (draft?.text ?? "") : ""));
+  useEffect(() => {
+    if (attempts.canSubmit) saveAnswerDraft(stepId, { optionId, text });
+  }, [attempts.canSubmit, stepId, optionId, text]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chosen = attempts.canSubmit ? optionId : (last?.optionId ?? null);
@@ -100,6 +111,7 @@ export function TestPanel({
     );
     setBusy(false);
     if (res.ok) {
+      clearAnswerDraft(stepId);
       haptic(res.data?.isCorrect ? "success" : "error");
       invalidateProgress();
       return onDone();

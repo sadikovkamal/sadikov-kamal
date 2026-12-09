@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireTelegramUser } from "@/lib/telegram/request";
+import { rateLimited, requireTelegramUser } from "@/lib/telegram/request";
 import { appButton, notify } from "@/lib/telegram/notify";
 import {
   requestStudent,
@@ -33,6 +33,10 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  // Same budget as the web panel: every request makes the bot message
+  // that Telegram account.
+  const limited = await rateLimited("addStudent", auth.account.id);
+  if (limited) return limited;
   try {
     await requestStudent(auth.account.id, parsed.data);
   } catch (e) {

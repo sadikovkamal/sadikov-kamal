@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, Download, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, tashkentDayKey } from "@/lib/utils";
 import {
   Dialog,
   DialogClose,
@@ -228,7 +228,7 @@ export function PrintDialog({ open, onOpenChange }: PrintDialogProps) {
         const filename =
           response.headers.get("x-print-filename") ??
           extractFilenameFromHeader(response.headers.get("content-disposition")) ??
-          `masalalar-${new Date().toISOString().slice(0, 10)}.docx`;
+          `masalalar-${tashkentDayKey(new Date())}.docx`;
 
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");

@@ -96,7 +96,7 @@ export function TestForm({
   const [cleanSnapshot, setCleanSnapshot] = useState(snapshot);
   const dirty = snapshot !== cleanSnapshot;
   // Creating ends in a redirect; stand down while that save is in flight.
-  useUnsavedGuard(dirty && !readOnly && !saving);
+  const { guardDialog, confirmLeave } = useUnsavedGuard(dirty && !readOnly && !saving);
 
   const patchOption = (key: string, patch: Partial<OptionRow>) =>
     setOptions((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -379,14 +379,8 @@ export function TestForm({
           <button
             type="button"
             className="btn g max-sm:h-11 max-sm:flex-1"
-            onClick={() => {
-              if (
-                dirty &&
-                !readOnly &&
-                !window.confirm("Saqlanmagan o'zgarishlar bor. Sahifadan chiqilsinmi?")
-              ) {
-                return;
-              }
+            onClick={async () => {
+              if (!readOnly && !(await confirmLeave())) return;
               router.back();
             }}
             disabled={saving}
@@ -403,6 +397,7 @@ export function TestForm({
           </button>
         </div>
       </footer>
+      {guardDialog}
     </form>
   );
 }

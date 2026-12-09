@@ -29,7 +29,8 @@ export async function listStudents(ownerId: string): Promise<StudentRow[]> {
     .from(teacherStudents)
     .innerJoin(students, eq(students.id, teacherStudents.studentId))
     .where(and(eq(teacherStudents.teacherId, ownerId), isNull(teacherStudents.removedAt)))
-    .orderBy(asc(teacherStudents.fullName));
+    // id breaks ties: same-name students must not swap between pages.
+    .orderBy(asc(teacherStudents.fullName), asc(students.id));
 }
 
 /** Requests the teacher sent that the student hasn't answered yet. */

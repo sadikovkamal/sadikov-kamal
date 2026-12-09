@@ -144,10 +144,15 @@ async function orderedSteps(studentId: string, course: ActiveCourse) {
       asc(courseSteps.position),
       asc(courseSteps.id)
     );
+  // A step whose deadline has passed no longer blocks the ones after it:
+  // the student can't submit to it any more, so waiting for it to be
+  // "completed" would lock the rest of a sequential course for good.
+  const now = Date.now();
   let blocked = false;
   return rows.map((r) => {
     const locked = course.sequentialUnlock && blocked;
-    if (!r.completed) blocked = true;
+    const pastDue = !!r.dueAt && r.dueAt.getTime() <= now;
+    if (!r.completed && !pastDue) blocked = true;
     return { ...r, locked };
   });
 }

@@ -8,16 +8,27 @@ import { parseNumber } from "./check-answer";
  * skip it. Messages are shown to the teacher as-is.
  */
 
-const md = (msg: string) => z.string().refine((s) => s.trim() !== "", msg);
+const MAX_TEXT = 100_000;
+const MAX_OPTION = 20_000;
+/** Students may type at most 200 characters (answerTest), so a longer key could never match. */
+const MAX_ANSWER = 200;
+const MAX_TAGS = 50;
+
+const md = (msg: string, max = MAX_TEXT) =>
+  z
+    .string()
+    .max(max, `Matn juda uzun (ko'pi bilan ${max.toLocaleString("ru-RU")} belgi)`)
+    .refine((s) => s.trim() !== "", msg);
 
 const common = {
   bodyMd: md("Savol matni bo'sh bo'lmasligi kerak"),
   explanationMd: z
     .string()
+    .max(MAX_TEXT, `Izoh juda uzun (ko'pi bilan ${MAX_TEXT.toLocaleString("ru-RU")} belgi)`)
     .nullish()
     .transform((s) => (s?.trim() ? s : null)),
-  topicIds: z.array(z.uuid()).default([]),
-  ageCategoryIds: z.array(z.uuid()).default([]),
+  topicIds: z.array(z.uuid()).max(MAX_TAGS, "Mavzular juda ko'p").default([]),
+  ageCategoryIds: z.array(z.uuid()).max(MAX_TAGS, "Yosh toifalari juda ko'p").default([]),
 };
 
 const closedSchema = z.object({
@@ -28,7 +39,7 @@ const closedSchema = z.object({
       z.object({
         /** Existing option being edited (kept so submissions stay linked). */
         id: z.uuid().optional(),
-        bodyMd: md("Variant matni bo'sh bo'lmasligi kerak"),
+        bodyMd: md("Variant matni bo'sh bo'lmasligi kerak", MAX_OPTION),
         isCorrect: z.boolean(),
       })
     )
@@ -47,7 +58,7 @@ const openSchema = z.object({
     .array(
       z
         .object({
-          text: md("Javob bo'sh bo'lmasligi kerak").transform((s) => s.trim()),
+          text: md("Javob bo'sh bo'lmasligi kerak", MAX_ANSWER).transform((s) => s.trim()),
           matchMode: z.enum(["text", "number"]),
           tolerance: z
             .number({ error: "Xatolik son bo'lishi kerak" })
@@ -65,7 +76,8 @@ const openSchema = z.object({
           tolerance: a.matchMode === "number" ? (a.tolerance ?? null) : null,
         }))
     )
-    .min(1, "Kamida bitta to'g'ri javob kiriting"),
+    .min(1, "Kamida bitta to'g'ri javob kiriting")
+    .max(20, "Ko'pi bilan 20 ta to'g'ri javob bo'lishi mumkin"),
 });
 
 export const testInputSchema = z.discriminatedUnion("kind", [

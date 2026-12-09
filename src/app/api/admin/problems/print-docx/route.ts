@@ -7,6 +7,7 @@ import { fetchImageBytesBatch } from "@/lib/print/r2-fetch";
 import { printConfigSchema } from "@/lib/print/types";
 import { sniffImageMime } from "@/lib/storage/image-mime";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { tashkentDayKey } from "@/lib/utils";
 import { PROBLEM_IMAGE_KEY_RE } from "@/lib/problems/orphans";
 import { getProblemsForPrint } from "@/lib/problems/queries";
 
@@ -146,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const doc = buildDocx(problems, parsed.data.config, imagesByUrl);
     const body = await Packer.toArrayBuffer(doc);
-    const filename = `masalalar-${new Date().toISOString().slice(0, 10)}.docx`;
+    const filename = `masalalar-${tashkentDayKey(new Date())}.docx`;
 
     return new Response(body, {
       status: 200,

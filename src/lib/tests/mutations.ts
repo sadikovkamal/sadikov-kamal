@@ -269,6 +269,37 @@ async function regradeSubmissions(
       DO UPDATE SET completed_at = coalesce(step_progress.completed_at, excluded.completed_at)
     `);
   }
+  // An answer that became wrong reopens its step in "passed" courses when
+  // the student has no correct answer left and still has a try — the same
+  // rule insertAttempt applies (no try left still counts as done).
+  const nowWrong = flipped.filter((f) => !f.ok).map((f) => sql`${f.id}::uuid`);
+  if (nowWrong.length > 0) {
+    await tx.execute(sql`
+      UPDATE step_progress sp
+      SET completed_at = NULL
+      FROM (
+        SELECT DISTINCT sub.student_id, sub.step_id
+        FROM submissions sub
+        WHERE sub.id IN (${sql.join(nowWrong, sql`, `)})
+      ) AS t, course_steps s, course_points p, course_stages st, course_chapters ch, courses c
+      WHERE sp.student_id = t.student_id AND sp.step_id = t.step_id
+        AND s.id = t.step_id AND p.id = s.point_id AND st.id = p.stage_id
+        AND ch.id = st.chapter_id AND c.id = ch.course_id
+        AND c.completion_rule = 'passed'
+        AND sp.completed_at IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM submissions o
+          WHERE o.student_id = t.student_id AND o.step_id = t.step_id
+            AND o.kind = 'test' AND o.is_correct
+        )
+        AND (
+          c.max_attempts IS NULL
+          OR (SELECT count(*) FROM submissions o
+              WHERE o.student_id = t.student_id AND o.step_id = t.step_id
+                AND o.status <> 'returned') < c.max_attempts
+        )
+    `);
+  }
   return flipped.length;
 }
 

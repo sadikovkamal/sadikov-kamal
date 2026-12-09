@@ -157,7 +157,7 @@ GOOD-1: valid content, no images.
   for (let i = 0; i < 2000; i++) many.file(`junk/${i}.txt`, "");
   const manyB = await parseBundle(await many.generateAsync({ type: "uint8array" }));
   assert(
-    manyB.bundleErrors.some((e) => e.includes("files, max")),
+    manyB.bundleErrors.some((e) => e.includes("ta fayl bor")),
     `entry cap not enforced: ${manyB.bundleErrors.join("; ")}`
   );
   console.log(`[7] entry-count cap enforced`);
@@ -173,7 +173,7 @@ GOOD-1: valid content, no images.
   const bombBytes = await bomb.generateAsync({ type: "uint8array", compression: "DEFLATE" });
   const honest = await parseBundle(bombBytes);
   assert(
-    honest.bundleErrors.some((e) => e.includes("unpacks to more than")),
+    honest.bundleErrors.some((e) => e.includes("MB dan oshib ketadi")),
     `declared-size cap not enforced: ${honest.bundleErrors.join("; ")}`
   );
   const view = new DataView(bombBytes.buffer, bombBytes.byteOffset, bombBytes.byteLength);
@@ -184,7 +184,7 @@ GOOD-1: valid content, no images.
   }
   const lying = await parseBundle(bombBytes);
   assert(
-    lying.bundleErrors.some((e) => e.includes("unpacks to more than")),
+    lying.bundleErrors.some((e) => e.includes("MB dan oshib ketadi")),
     `streaming cap not enforced: ${lying.bundleErrors.join("; ")}`
   );
   console.log(`[8] uncompressed-size cap enforced (declared + lying headers)`);

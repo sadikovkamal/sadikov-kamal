@@ -462,6 +462,65 @@ async function main() {
     assert(limited && typeof limited.body.error === "string", "answers past the limit → 429");
     assert((await call(gradesRoute, s2)).status === 200, "other routes still answer");
     console.log(`[8] rate limit: answers capped at ${LIMITS.answer.max}/min per student`);
+
+    // ---- [9] "passed" courses never lock for good ------------------------------
+    // S3 (another teacher's student so far) joins A's group; fresh course F:
+    // sequential, "passed", 3 tries — a closed test, then a text step.
+    const S3a = await addStudent(A, { telegramId: tg(14), fullName: "S3a" });
+    const s3a = tg(14);
+    tgIds.push(s3a);
+    const q9 = await createTestTx(
+      {
+        kind: "closed",
+        bodyMd: "2+2?",
+        ...tax,
+        options: [
+          { bodyMd: "4", isCorrect: true },
+          { bodyMd: "5", isCorrect: false },
+        ],
+      },
+      A
+    );
+    const q9opts = (await getTestByCode(A, q9.code))!.options;
+    const [o4, o5] = [q9opts[0]!.id, q9opts[1]!.id];
+    const F = await createCourse(A, "Passed kurs");
+    const pF = await addNode(A, "point", await addNode(A, "stage", await addNode(A, "chapter", F, "b"), "s"), "p");
+    const [fTest, fText] = await addSteps(A, pF, null, [
+      { kind: "test", testQuestionId: q9.id },
+      { kind: "text", bodyMd: "keyin" },
+    ]);
+    await updateCourse(A, F, { status: "published", sequentialUnlock: true, completionRule: "passed", maxAttempts: 3 });
+    await updateStep(A, fTest!, { dueAt: new Date(Date.now() + 3_600_000) });
+    await enrollStudents(A, F, [S3a]);
+    const locksF = async () =>
+      (await call(courseRoute, s3a, F)).body.chapters[0].stages[0].points[0].steps
+        .map((x: { locked: boolean }) => x.locked)
+        .join();
+    assert((await call(answerRoute, s3a, fTest!, { json: { optionId: o5 } })).status === 200, "wrong answer accepted");
+    assert((await locksF()) === "false,true", "wrong answer with tries left → next locked");
+    // Deadline passes with tries left: the student can't answer any more,
+    // so the step must stop blocking the rest of the course.
+    await updateStep(A, fTest!, { dueAt: new Date(Date.now() - 1000) });
+    assert((await locksF()) === "false,false", `past-due step no longer blocks (${await locksF()})`);
+    assert((await call(stepRoute, s3a, fText!)).status === 200, "step after a past-due one opens");
+    await updateStep(A, fTest!, { dueAt: null });
+    assert((await locksF()) === "false,true", "deadline removed → locked again");
+    // Re-grading works both ways: correct → step done; key moved away →
+    // step reopened (a correct answer no longer exists, tries are left).
+    const rekey9 = (correctId: string) =>
+      updateTestTx(
+        q9.id,
+        { kind: "closed", bodyMd: "2+2?", explanationMd: null, ...tax, options: q9opts.map((o) => ({ id: o.id, bodyMd: o.bodyMd, isCorrect: o.id === correctId })) },
+        A
+      );
+    await rekey9(o5);
+    assert((await locksF()) === "false,false", "answer became correct → step done");
+    await rekey9(o4);
+    assert((await locksF()) === "false,true", `answer became wrong → step reopened (${await locksF()})`);
+    // "passed" → "attempt": what was already answered now counts as done.
+    await updateCourse(A, F, { completionRule: "attempt" });
+    assert((await locksF()) === "false,false", "switch to 'attempt' completes answered steps");
+    console.log("[9] passed courses: deadline unblocks, re-grade both ways, rule switch");
   } finally {
     if (tgIds.length) {
       const sids = (await db.select({ id: students.id }).from(students).where(inArray(students.telegramId, tgIds))).map((r) => r.id);

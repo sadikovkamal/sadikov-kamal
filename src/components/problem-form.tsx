@@ -118,7 +118,9 @@ export function ProblemForm({
   const [serverError, setServerError] = useState<string | null>(null);
   // Saving ends in a redirect, so the guard must stand down while it runs.
   const [submitted, setSubmitted] = useState(false);
-  useUnsavedGuard(methods.formState.isDirty && !submitted);
+  const { guardDialog, confirmLeave } = useUnsavedGuard(
+    methods.formState.isDirty && !submitted
+  );
 
   // Validation failed: bring the first offending field into view — on a
   // long form the message would otherwise sit above the fold, unseen.
@@ -255,15 +257,8 @@ export function ProblemForm({
           <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
             <button
               type="button"
-              onClick={() => {
-                if (
-                  methods.formState.isDirty &&
-                  !window.confirm(
-                    "Saqlanmagan o'zgarishlar bor. Sahifadan chiqilsinmi?"
-                  )
-                ) {
-                  return;
-                }
+              onClick={async () => {
+                if (!(await confirmLeave())) return;
                 router.back();
               }}
               disabled={isSaving}
@@ -290,6 +285,7 @@ export function ProblemForm({
             </button>
           </div>
         </footer>
+        {guardDialog}
       </form>
     </FormProvider>
   );

@@ -80,6 +80,9 @@ async function assertValidParent(
       );
     }
   }
+  // Lock the parent before looking for attachments: a problem/test being
+  // linked to it right now holds FOR SHARE (assertOwnLeaves) until commit.
+  await tx.select({ id: table.id }).from(table).where(eq(table.id, parentId)).for("update");
   if (await hasAttachments(tx, table, parentId)) {
     throw new TaxonomyRuleError(
       `Tanlangan ota-${noun}ga masala yoki test biriktirilgan. Avval ularni boshqa ${noun}ga ko'chiring.`

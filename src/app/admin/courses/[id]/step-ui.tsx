@@ -70,9 +70,10 @@ export function TextStepForm({
   const [saved, setSaved] = useState(bodyMd);
   const { error, isPending, run } = useAction();
   const dirty = value !== saved;
-  useUnsavedGuard(dirty);
+  const { guardDialog } = useUnsavedGuard(dirty);
   return (
     <div className="flex flex-col gap-3">
+      {guardDialog}
       <ProblemBodyEditor
         value={value}
         onChange={setValue}

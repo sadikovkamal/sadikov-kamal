@@ -9,7 +9,7 @@ name: Weekly submissions backup
 #   R2_BACKUP_BUCKET_NAME                 private backup bucket (same as the DB dumps)
 #   R2_SUBMISSIONS_BACKUP_ACCESS_KEY_ID   R2 token: read sadikov-kamal-submissions,
 #   R2_SUBMISSIONS_BACKUP_SECRET_ACCESS_KEY   write the backup bucket
-# Unlike db-backup.yml there is no fallback to the public uploads bucket:
+# Like db-backup.yml there is no fallback to the public uploads bucket:
 # student photos must never land there.
 
 on:

@@ -9,6 +9,7 @@ import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { ImageViewer } from "@/components/image-viewer";
 import { postErrorText, publicError, type PostResult } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
+import { clearPhotoDraft, loadPhotoDraft, savePhotoDraft } from "../../draft-store";
 import {
   AttemptsLine,
   invalidateProgress,
@@ -198,8 +199,41 @@ export function ProblemPanel({
     }
   }, []);
 
+  // Restore photos picked before the app was closed or reloaded.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!attempts.canSubmit) return;
+    void loadPhotoDraft(stepId).then((photos) => {
+      if (!live.current || photos.length === 0) return;
+      const items = photos.slice(0, MAX_FILES).map((p): Picked => {
+        const url = URL.createObjectURL(p.blob);
+        urls.current.add(url);
+        return { key: nextKey.current++, sig: p.sig, status: "ready", blob: p.blob, url };
+      });
+      setPicked((xs) => {
+        const have = new Set(xs.map((x) => x.sig));
+        const add = items.filter((i) => !have.has(i.sig)).slice(0, MAX_FILES - xs.length);
+        release(items.filter((i) => !add.includes(i)));
+        return [...add, ...xs];
+      });
+    }).finally(() => {
+      restored.current = true;
+    });
+  }, [attempts.canSubmit, stepId, release]);
+
   const processing = picked.some((p) => p.status === "processing");
   const ready = picked.filter((p) => p.status === "ready");
+  // Keep the draft in step with the ready photos (after the restore, so
+  // an empty first render can't wipe what is being restored).
+  const readySigs = ready.map((p) => p.sig).join("|");
+  useEffect(() => {
+    if (!restored.current || !attempts.canSubmit) return;
+    void savePhotoDraft(
+      stepId,
+      picked.filter((p) => p.status === "ready").map((p) => ({ sig: p.sig, blob: p.blob! }))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the ready set
+  }, [readySigs, attempts.canSubmit, stepId]);
   useReportDraft(busy ? "busy" : picked.length > 0 ? "dirty" : "none", onDraft);
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -277,6 +311,7 @@ export function ProblemPanel({
     if (!live.current) return;
     setBusy(false);
     if (res.ok) {
+      void clearPhotoDraft(stepId);
       haptic("success");
       release(picked);
       setPicked([]);

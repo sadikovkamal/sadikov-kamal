@@ -94,3 +94,21 @@ ro'yxatiga kiritiladi: o'quvchini ID bo'yicha qo'shishda rozilik, yechimni
 ko'rsatish qoidasi, "bajarildi" belgisining ma'nosi, parol havolasidagi token,
 Hyperdrive'ni majburiy qilish, importni takrorlashdan himoya, rasm
 kichraytirish (thumbnail), daraxt komponentlarini birlashtirish.
+
+## Qayta tekshiruv (2026-12-09)
+Har bir band kod bo'yicha qayta tekshirildi; topilgan kamchiliklar tuzatildi:
+- "Passed" kursda muddati o'tgan qadam keyingilarni endi to'smaydi (avval
+  noto'g'ri javobdan keyin muddat o'tsa, kurs butunlay qulflanib qolardi).
+- Qayta baholash ikki tomonlama: javob noto'g'ri bo'lib qolsa (to'g'ri javob
+  yo'q, urinish qolgan) qadam qayta ochiladi. "passed" → "attempt" almashtirilganda
+  javob berilgan qadamlar bajarilgan hisoblanadi.
+- Test matnlariga uzunlik chegaralari; Mini App'dan o'quvchi qo'shishga rate limit;
+  o'quvchilar ro'yxatida tie-breaker; `invites_course_id_idx` TS sxemada.
+- Mavzu/manba/metodga bola qo'shish va masala biriktirish poygasi qulf bilan yopildi.
+- Qolgan `window.confirm`lar dizayndagi dialogga almashtirildi (havolalar ham).
+- ZIP import xatolari o'zbekcha; DOCX fayl nomidagi sana Toshkent vaqti bilan.
+- Mini App: tanlangan rasmlar (IndexedDB) va yozilgan javob (localStorage)
+  ilova yopilsa ham saqlanadi.
+Tekshiruv: `tsc`, `eslint`, OpenNext build, toza bazada 0000–0033 migratsiyalar,
+31/31 smoke (yangi [9] bo'lim bilan), brauzerda tasdiqlash dialogi.
+Haqiqiy Telegram qurilmasida sinash va prod migratsiyalari hali qo'lda qoladi.

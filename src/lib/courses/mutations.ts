@@ -143,6 +143,7 @@ export async function updateCourse(
         status: courses.status,
         title: courses.title,
         firstPublishedAt: courses.firstPublishedAt,
+        completionRule: courses.completionRule,
       })
       .from(courses)
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
@@ -159,6 +160,24 @@ export async function updateCourse(
         updatedAt: new Date(),
       })
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
+    // "passed" → "attempt": every step already answered now counts as done,
+    // else a wrong answer or an ungraded solution sent under the old rule
+    // would keep a sequential course locked. ("attempt" → "passed" keeps
+    // the progress students already have.)
+    if (input.completionRule === "attempt" && before.completionRule !== "attempt") {
+      await tx.execute(sql`
+        INSERT INTO step_progress (student_id, step_id, opened_at, completed_at)
+        SELECT DISTINCT sub.student_id, sub.step_id, now(), now()
+        FROM submissions sub
+        JOIN course_steps s ON s.id = sub.step_id
+        JOIN course_points p ON p.id = s.point_id
+        JOIN course_stages st ON st.id = p.stage_id
+        JOIN course_chapters ch ON ch.id = st.chapter_id
+        WHERE ch.course_id = ${courseId}
+        ON CONFLICT (student_id, step_id)
+        DO UPDATE SET completed_at = coalesce(step_progress.completed_at, excluded.completed_at)
+      `);
+    }
     // Roadmap 8.1.3: status changes (archive above all) go to the audit log.
     if (input.status && input.status !== before.status) {
       await audit(tx, {

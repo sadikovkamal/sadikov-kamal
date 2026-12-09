@@ -51,6 +51,14 @@ export async function assertOwnLeaves(
   ] as const;
   for (const { table, ids: wanted, label } of nested) {
     if (!wanted?.length) continue;
+    // FOR SHARE pairs with the FOR UPDATE that creating/moving a child
+    // takes on its new parent (taxonomy assertValidParent): a node can't
+    // gain its first child and its first problem at the same moment.
+    await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(and(inArray(table.id, wanted), eq(table.ownerId, ownerId)))
+      .for("share");
     const rows = await tx
       .select({ id: table.id, parentId: table.parentId })
       .from(table)

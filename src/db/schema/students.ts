@@ -9,6 +9,7 @@ import {
   primaryKey,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { users } from "./users";
 import { courses } from "./courses";
 
@@ -69,7 +70,10 @@ export const invites = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("invites_teacher_id_idx").on(t.teacherId)]
+  (t) => [
+    index("invites_teacher_id_idx").on(t.teacherId),
+    index("invites_course_id_idx").on(t.courseId).where(sql`${t.courseId} IS NOT NULL`),
+  ]
 );
 
 export type Student = typeof students.$inferSelect;

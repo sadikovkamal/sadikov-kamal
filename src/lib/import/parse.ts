@@ -46,7 +46,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
 
   if (zipBytes.byteLength > BUNDLE_LIMITS.maxBytes) {
     return emptyBundle([
-      `Bundle exceeds ${BUNDLE_LIMITS.maxBytes / 1024 / 1024} MB limit (got ${
+      `ZIP ${BUNDLE_LIMITS.maxBytes / 1024 / 1024} MB dan katta (${
         Math.round(zipBytes.byteLength / 1024 / 1024)
       } MB)`,
     ]);
@@ -57,7 +57,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     zip = await JSZip.loadAsync(zipBytes);
   } catch (e) {
     return emptyBundle([
-      `Cannot open ZIP: ${e instanceof Error ? e.message : "unknown error"}`,
+      `ZIP faylni ochib bo'lmadi: ${e instanceof Error ? e.message : "noma'lum xato"}`,
     ]);
   }
 
@@ -67,7 +67,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
   const entryCount = Object.keys(zip.files).length;
   if (entryCount > BUNDLE_LIMITS.maxEntries) {
     return emptyBundle([
-      `Bundle has ${entryCount} files, max is ${BUNDLE_LIMITS.maxEntries}`,
+      `ZIP ichida ${entryCount} ta fayl bor, ko'pi bilan ${BUNDLE_LIMITS.maxEntries} ta bo'lishi mumkin`,
     ]);
   }
   const declaredBytes = Object.values(zip.files).reduce(
@@ -88,7 +88,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
 
   if (singleFile && dirEntries.length > 0) {
     bundleErrors.push(
-      "Bundle contains both problems.md and problems/*.md — pick one layout"
+      "ZIP ichida ham problems.md, ham problems/*.md bor — bittasini qoldiring"
     );
     return { problems: [], images: new Map(), bundleErrors };
   }
@@ -118,7 +118,7 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
       }
     } else {
       bundleErrors.push(
-        "Bundle must contain either problems.md or problems/*.md"
+        "ZIP ichida problems.md yoki problems/*.md bo'lishi kerak"
       );
     }
 
@@ -141,13 +141,13 @@ export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
     }
   } catch (e) {
     return emptyBundle([
-      e instanceof Error ? e.message : "Cannot read ZIP entry",
+      e instanceof Error ? e.message : "ZIP ichidagi faylni o'qib bo'lmadi",
     ]);
   }
 
   if (problems.length > BUNDLE_LIMITS.maxProblems) {
     bundleErrors.push(
-      `Bundle has ${problems.length} problems, max is ${BUNDLE_LIMITS.maxProblems}`
+      `ZIP ichida ${problems.length} ta masala bor, ko'pi bilan ${BUNDLE_LIMITS.maxProblems} ta bo'lishi mumkin`
     );
   }
 
@@ -158,9 +158,9 @@ function emptyBundle(bundleErrors: string[]): ParsedBundle {
   return { problems: [], images: new Map(), bundleErrors };
 }
 
-const UNPACKED_TOO_LARGE = `Bundle unpacks to more than ${
+const UNPACKED_TOO_LARGE = `ZIP ochilganda ${
   BUNDLE_LIMITS.maxUncompressedBytes / 1024 / 1024
-} MB`;
+} MB dan oshib ketadi`;
 
 async function readText(
   entry: JSZip.JSZipObject,
@@ -251,7 +251,7 @@ export function splitProblemBlocks(text: string): string[] {
 }
 
 function disabledEngine(): never {
-  throw new Error("JavaScript frontmatter is not allowed");
+  throw new Error("JavaScript frontmatter ruxsat etilmagan");
 }
 
 function parseProblemMarkdown(
