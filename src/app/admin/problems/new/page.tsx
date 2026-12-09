@@ -136,14 +136,20 @@ function ImportSidebar() {
             <SpecRow label="Frontmatter">
               <span className="mono text-acc-ink">source</span> (S######),{" "}
               <span className="mono text-acc-ink">age_categories</span> (A######),{" "}
-              <span className="mono text-acc-ink">topics</span> (T######)
+              <span className="mono text-acc-ink">topics</span> (T######) — kod yoki slug;
+              ixtiyoriy <span className="mono text-acc-ink">external_id</span> (bor bo&apos;lsa
+              yangilanadi), <span className="mono text-acc-ink">level</span> (0–5),{" "}
+              <span className="mono text-acc-ink">original_lang</span>
             </SpecRow>
             <SpecRow label="Sarlavha">
               <code className="mono text-acc-ink">{`# Shart`}</code>
-              {" majburiy"}
+              {" majburiy; ixtiyoriy "}
+              <code className="mono text-acc-ink">{`# Javob`}</code>,{" "}
+              <code className="mono text-acc-ink">{`# Yechim`}</code>,{" "}
+              <code className="mono text-acc-ink">{`# Asl matn`}</code>
             </SpecRow>
             <SpecRow label="Rasm">
-              har bir masalada eng ko&apos;pi bilan 1 ta
+              har bir masalada 10 tagacha · PNG, JPG, GIF, SVG
             </SpecRow>
             <SpecRow label="Cheklov">25 MB ZIP · 500 ta masala</SpecRow>
           </dl>
