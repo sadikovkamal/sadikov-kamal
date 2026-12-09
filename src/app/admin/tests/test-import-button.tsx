@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ImportRowsTable } from "../_components/import-rows";
 import {
   previewTestsImportAction,
   executeTestsImportAction,
@@ -29,6 +30,7 @@ export function TestImportButton() {
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [created, setCreated] = useState<string[] | null>(null);
+  const [updated, setUpdated] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [pending, start] = useTransition();
@@ -63,6 +65,7 @@ export function TestImportButton() {
         else {
           setReport(null);
           setCreated(res.createdCodes);
+          setUpdated(res.updatedCodes);
           router.refresh();
         }
       }
@@ -105,8 +108,9 @@ export function TestImportButton() {
                 Har bir qator — bitta savol. Ustunlar: <Col>turi</Col> (yopiq/ochiq), <Col>savol</Col>,{" "}
                 <Col>a</Col>…<Col>h</Col>, <Col>javob</Col> (yopiqda harf, ochiqda <Col>;</Col> bilan
                 ajratilgan javoblar), <Col>rejim</Col> (matn/son), <Col>xatolik</Col>, <Col>izoh</Col>,{" "}
-                <Col>mavzular</Col>, <Col>yosh</Col>. Biror qatorda xato bo&apos;lsa, hech narsa
-                qo&apos;shilmaydi.
+                <Col>mavzular</Col>, <Col>yosh</Col> (kod yoki slug), <Col>daraja</Col> (0–5),{" "}
+                <Col>external_id</Col> (bazada bor bo&apos;lsa, o&apos;sha test yangilanadi). Biror
+                qatorda xato bo&apos;lsa, hech narsa qo&apos;shilmaydi.
               </DialogDescription>
             )}
           </DialogHeader>
@@ -114,9 +118,12 @@ export function TestImportButton() {
           {created ? (
             <div className="flex flex-col items-center gap-2 py-4 text-center">
               <SuccessMark />
-              <p className="disp mt-2 text-[22px] text-ink">{created.length} ta test qo&apos;shildi</p>
+              <p className="disp mt-2 text-[22px] text-ink">
+                {created.length} ta test qo&apos;shildi
+                {updated.length > 0 && `, ${updated.length} ta yangilandi`}
+              </p>
               <p className="mono max-h-28 overflow-auto text-[12px] break-words text-ink3">
-                {created.join(", ")}
+                {[...created, ...updated].join(", ")}
               </p>
             </div>
           ) : (
@@ -200,6 +207,12 @@ export function TestImportButton() {
                       <span className="dot" aria-hidden />
                       {report.okCount} to&apos;g&apos;ri
                     </span>
+                    {report.rows.some((r) => r.status === "ok" && r.action === "update") && (
+                      <span className="chip a">
+                        {report.rows.filter((r) => r.status === "ok" && r.action === "create").length} yangi ·{" "}
+                        {report.rows.filter((r) => r.status === "ok" && r.action === "update").length} yangilanadi
+                      </span>
+                    )}
                     {report.errorCount > 0 && (
                       <span className="chip e">
                         <span className="dot" aria-hidden />
@@ -216,37 +229,18 @@ export function TestImportButton() {
                       {e}
                     </p>
                   ))}
-                  {report.errorCount > 0 && (
-                    <div className="max-h-64 overflow-auto rounded-lg border border-line">
-                      <table className="tbl text-[12.5px]">
-                        <thead>
-                          <tr>
-                            <th className="w-14">#</th>
-                            <th>Xato</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {report.rows
-                            .filter((r) => r.status === "error")
-                            .map((r) => (
-                              <tr key={r.excelRow} className="bg-err-soft hover:bg-err-soft!">
-                                <td className="mono align-top text-ink3">{r.excelRow}</td>
-                                <td>
-                                  {r.preview && (
-                                    <p className="truncate text-ink2">{r.preview}</p>
-                                  )}
-                                  <ul className="text-[12px] text-err">
-                                    {r.errors.map((e, i) => (
-                                      <li key={i}>{e}</li>
-                                    ))}
-                                  </ul>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <ImportRowsTable
+                    rows={report.rows.map((r) => ({
+                      key: String(r.excelRow),
+                      label: String(r.excelRow),
+                      title: r.preview,
+                      externalId: r.externalId,
+                      status: r.status,
+                      action: r.action,
+                      existingCode: r.existing?.code ?? null,
+                      errors: r.errors,
+                    }))}
+                  />
                 </div>
               )}
               {error && (

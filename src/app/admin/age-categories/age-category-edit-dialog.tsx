@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SlugField } from "@/components/slug-field";
 import {
   createAgeCategoryAction,
   updateAgeCategoryAction,
@@ -24,6 +25,7 @@ export interface AgeCategoryShape {
   code: string;
   name: string;
   description: string | null;
+  slug?: string | null;
 }
 
 export function AgeCategoryEditDialog({
@@ -37,6 +39,7 @@ export function AgeCategoryEditDialog({
 }) {
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
+  const [slug, setSlug] = useState(category?.slug ?? "");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -48,6 +51,7 @@ export function AgeCategoryEditDialog({
     const payload = {
       name: name.trim(),
       description: description.trim() || null,
+      slug: slug.trim(),
     };
     startTransition(async () => {
       try {
@@ -117,6 +121,7 @@ export function AgeCategoryEditDialog({
                 className={error ? "shake h-11 sm:h-9" : "h-11 sm:h-9"}
               />
             </div>
+            <SlugField id="age-cat-slug" value={slug} onChange={setSlug} placeholder="Masalan: 9sinf" />
             <div className="lbl">
               <label htmlFor="age-cat-desc">
                 Ta&apos;rifi <span className="font-normal text-ink3">· ixtiyoriy</span>

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireWriteOwner } from "@/lib/auth/scope";
+import { isSlugConflict, slugFormSchema } from "@/lib/taxonomy/refs";
 import {
   createSource,
   updateSource,
@@ -23,6 +24,7 @@ const sourceSchema = z.object({
     .max(2000)
     .nullable()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : null)),
+  slug: slugFormSchema,
 });
 
 const idSchema = z.string().uuid();
@@ -90,5 +92,6 @@ function friendly(e: unknown, fallback: string): string {
   // Rule violations carry a teacher-facing message; every other DB
   // error funnels to the fallback.
   if (e instanceof TaxonomyRuleError) return e.message;
+  if (isSlugConflict(e)) return "Bu slug boshqa manbada band";
   return fallback;
 }

@@ -27,6 +27,7 @@ import {
   type PreviewSuccess,
   type ExecuteSuccess,
 } from "./_actions";
+import { ImportRowsTable } from "../../_components/import-rows";
 
 /** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
 const MAX_IMPORT_MB = 25;
@@ -169,6 +170,10 @@ export function ImportUploader() {
     validation.bundleErrors.length === 0 &&
     validation.errorCount === 0 &&
     validation.problems.length > 0;
+
+  const okProblems = validation?.problems.filter((p) => p.status === "ok") ?? [];
+  const updateCount = okProblems.filter((p) => p.action === "update").length;
+  const createCount = okProblems.length - updateCount;
 
   const busy = isPreviewing || isImporting;
   // Stepper: 1 Tanlash → 2 Tekshirish → 3 Tasdiq.
@@ -383,10 +388,16 @@ export function ImportUploader() {
             <DialogTitle>Importni tasdiqlang</DialogTitle>
             <DialogDescription>
               <span className="disp text-ink">
-                {preview?.parsedSummary.problemCount} ta masala
+                {createCount} ta yangi masala
               </span>{" "}
-              bazaga qo&apos;shiladi. Bu amalni bekor qilib bo&apos;lmaydi.
-              Davom etamizmi?
+              qo&apos;shiladi
+              {updateCount > 0 && (
+                <>
+                  , <span className="disp text-ink">{updateCount} tasi</span> yangilanadi
+                  (kodi saqlanadi)
+                </>
+              )}
+              . Davom etamizmi?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -532,7 +543,6 @@ function ValidationDetails({
   validation: NonNullable<PreviewSuccess["validation"]>;
   parsed: PreviewSuccess["parsedSummary"];
 }) {
-  const failed = validation.problems.filter((p) => p.status === "error");
   return (
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-3 overflow-hidden rounded-[10px] border border-line">
@@ -568,30 +578,18 @@ function ValidationDetails({
         </div>
       )}
 
-      {failed.length > 0 && (
-        <ul className="max-h-64 overflow-auto overscroll-contain rounded-[10px] border border-line bg-bg text-[12.5px]">
-          {failed.map((p) => (
-            <li
-              key={`${p.index}-${p.sourcePath}`}
-              className="flex gap-2.5 border-b border-line px-3 py-2.5 last:border-b-0"
-            >
-              <span className="mono shrink-0 text-err tnum">
-                #{String(p.index).padStart(2, "0")}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="mono truncate text-[11px] text-ink3">
-                  {p.sourcePath}
-                </p>
-                <ul className="mt-0.5 flex flex-col gap-0.5 text-ink">
-                  {p.errors.map((e, i) => (
-                    <li key={`err-${i}-${e}`}>{e}</li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ImportRowsTable
+        rows={validation.problems.map((p) => ({
+          key: `${p.index}-${p.sourcePath}`,
+          label: `#${String(p.index).padStart(2, "0")}`,
+          title: p.sourcePath,
+          externalId: p.externalId,
+          status: p.status,
+          action: p.action,
+          existingCode: p.existing?.code ?? null,
+          errors: p.errors,
+        }))}
+      />
     </div>
   );
 }

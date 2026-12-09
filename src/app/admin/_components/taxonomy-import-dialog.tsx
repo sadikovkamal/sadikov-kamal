@@ -12,25 +12,60 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ImportRowsTable } from "./import-rows";
 import {
-  previewTopicsImportAction,
-  executeTopicsImportAction,
-  type PreviewSuccess,
-  type ExecuteSuccess,
-} from "./_import-actions";
+  previewTaxonomyImportAction,
+  executeTaxonomyImportAction,
+  type TaxonomyPreviewSuccess as PreviewSuccess,
+  type TaxonomyExecuteSuccess as ExecuteSuccess,
+} from "../_actions/taxonomy-import";
+import type { TaxonomyKind } from "@/lib/taxonomy/taxonomy-xlsx";
+
+const COPY: Record<
+  TaxonomyKind,
+  { title: string; noun: string; template: string; nested: boolean; codeHint: string; done: string }
+> = {
+  topics: {
+    title: "Mavzularni XLSX dan import qilish",
+    noun: "mavzu",
+    template: "/api/topics-import-template",
+    nested: true,
+    codeHint: "T######",
+    done: "Daraxtni ko'rish",
+  },
+  sources: {
+    title: "Manbalarni XLSX dan import qilish",
+    noun: "manba",
+    template: "/api/sources-import-template",
+    nested: true,
+    codeHint: "S######",
+    done: "Manbalarni ko'rish",
+  },
+  age_categories: {
+    title: "Yosh toifalarini XLSX dan import qilish",
+    noun: "yosh toifasi",
+    template: "/api/age-categories-import-template",
+    nested: false,
+    codeHint: "A######",
+    done: "Ro'yxatni ko'rish",
+  },
+};
 
 /**
- * Three-step modal (board 61 · D): Fayl → Tekshiruv → Natija. Mirrors the
- * problem ZIP importer but specialized for the topics XLSX schema. The
- * step-2 primary button states the row count and doubles as the confirm.
+ * Three-step modal (board 61 · D): Fayl → Tekshiruv → Natija, shared by
+ * the topics, sources and age-categories XLSX importers. The step-2
+ * primary button states the row count and doubles as the confirm.
  */
-export function TopicImportDialog({
+export function TaxonomyImportDialog({
+  kind,
   open,
   onOpenChange,
 }: {
+  kind: TaxonomyKind;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const copy = COPY[kind];
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -61,8 +96,9 @@ export function TopicImportDialog({
     setSuccess(null);
     startPreview(async () => {
       const fd = new FormData();
+      fd.append("kind", kind);
       fd.append("file", file);
-      const res = await previewTopicsImportAction(fd);
+      const res = await previewTaxonomyImportAction(fd);
       if ("error" in res) {
         setError(res.error);
       } else {
@@ -76,13 +112,14 @@ export function TopicImportDialog({
     setError(null);
     startImport(async () => {
       const fd = new FormData();
+      fd.append("kind", kind);
       fd.append("file", file);
-      const res = await executeTopicsImportAction(fd);
+      const res = await executeTaxonomyImportAction(fd);
       if ("error" in res) {
         setError(res.error);
-          } else {
+      } else {
         setPreview(null);
-            setSuccess(res);
+        setSuccess(res);
         router.refresh();
       }
     });
@@ -116,7 +153,7 @@ export function TopicImportDialog({
         <DialogHeader>
           <div className="flex items-baseline justify-between gap-3 pr-8">
             <DialogTitle className="pr-0">
-              {step === 3 ? "Tayyor" : step === 2 ? "Tekshiruv" : "Mavzularni XLSX dan import qilish"}
+              {step === 3 ? "Tayyor" : step === 2 ? "Tekshiruv" : copy.title}
             </DialogTitle>
             <span className="mono shrink-0 text-[12px] text-ink3">{step}/3</span>
           </div>
@@ -134,8 +171,19 @@ export function TopicImportDialog({
           </div>
           {step === 1 && (
             <DialogDescription>
-              Ustunlar: <Col>name</Col>, <Col>parent_id</Col>, <Col>description</Col>. Asosiy mavzu
-              uchun <Col>parent_id = 0</Col>; aks holda mavjud <Col>T######</Col> kodi.
+              {copy.nested ? (
+                <>
+                  Ustunlar: <Col>name</Col>, <Col>parent_id</Col>, <Col>description</Col>, ixtiyoriy{" "}
+                  <Col>slug</Col> va <Col>parent_slug</Col>. Ota — mavjud <Col>{copy.codeHint}</Col>{" "}
+                  kodi, slug yoki shu fayldagi istalgan qator. Bazada bor slug — o&apos;sha{" "}
+                  {copy.noun} yangilanadi.
+                </>
+              ) : (
+                <>
+                  Ustunlar: <Col>name</Col>, <Col>description</Col>, ixtiyoriy <Col>slug</Col>. Bazada
+                  bor slug — o&apos;sha {copy.noun} yangilanadi.
+                </>
+              )}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -144,7 +192,8 @@ export function TopicImportDialog({
           <div className="flex flex-col items-center gap-2 py-3 text-center">
             <SuccessMark />
             <p className="disp mt-2 text-[22px] text-ink">
-              {success.successCount} ta mavzu qo&apos;shildi
+              {success.createdCodes.length} ta qo&apos;shildi
+              {success.updatedCodes.length > 0 && `, ${success.updatedCodes.length} ta yangilandi`}
             </p>
             {success.createdCodes.length > 0 && (
               <div className="mt-1 max-h-40 w-full overflow-auto rounded-lg border border-line bg-bg p-2.5">
@@ -232,7 +281,7 @@ export function TopicImportDialog({
 
             {!validation && (
               <a
-                href="/api/topics-import-template"
+                href={copy.template}
                 className="inline-flex items-center gap-1.5 self-start text-[12.5px] text-acc-ink hover:underline"
               >
                 <Download className="size-3.5" aria-hidden />
@@ -259,7 +308,7 @@ export function TopicImportDialog({
                 Yana import
               </button>
               <button type="button" className="btn p" onClick={closeAll}>
-                Daraxtni ko&apos;rish
+                {copy.done}
               </button>
             </>
           ) : validation ? (
@@ -346,13 +395,20 @@ function ValidationDetails({
   parsed: PreviewSuccess["parsedSummary"];
 }) {
   const isClean = validation.bundleErrors.length === 0 && validation.errorCount === 0;
-  const errorRows = validation.rows.filter((r) => r.status === "error");
+  const okRows = validation.rows.filter((r) => r.status === "ok");
+  const updates = okRows.filter((r) => r.action === "update").length;
+  const creates = okRows.length - updates;
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap gap-1.5">
         <span className="chip">
           Jami <span className="mono">{parsed.rowCount}</span>
         </span>
+        {updates > 0 && (
+          <span className="chip a">
+            {creates} yangi · {updates} yangilanadi
+          </span>
+        )}
         {validation.okCount > 0 && (
           <span className="chip ok">
             <span className="dot" aria-hidden />
@@ -387,36 +443,17 @@ function ValidationDetails({
         </div>
       )}
 
-      {errorRows.length > 0 && (
-        <div className="max-h-64 overflow-auto rounded-lg border border-line">
-          <table className="tbl text-[12.5px]">
-            <thead>
-              <tr>
-                <th className="w-14">#</th>
-                <th>Nomi</th>
-                <th>Xato</th>
-              </tr>
-            </thead>
-            <tbody>
-              {errorRows.map((r) => (
-                <tr key={r.excelRow} className="bg-err-soft hover:bg-err-soft!">
-                  <td className="mono align-top text-ink3">{r.excelRow}</td>
-                  <td className="align-top">
-                    {r.name ? r.name : <span className="text-ink3">(bo&apos;sh)</span>}
-                  </td>
-                  <td className="text-[12px] text-err">
-                    <ul>
-                      {r.errors.map((e, i) => (
-                        <li key={`err-${i}-${e}`}>{e}</li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <ImportRowsTable
+        rows={validation.rows.map((r) => ({
+          key: String(r.excelRow),
+          label: String(r.excelRow),
+          title: r.slug ? `${r.name} · ${r.slug}` : r.name,
+          status: r.status,
+          action: r.action,
+          existingCode: r.existing?.code ?? null,
+          errors: r.errors,
+        }))}
+      />
     </div>
   );
 }

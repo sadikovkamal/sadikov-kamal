@@ -2,11 +2,13 @@ import "server-only";
 
 import ExcelJS from "exceljs";
 import { zipUnpacksWithin } from "@/lib/import/zip-guard";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ageCategories, topics } from "@/db/schema";
+import { ageCategories, testQuestions, topics } from "@/db/schema";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
+import { buildRefIndex, resolveRef, splitRefs } from "@/lib/taxonomy/refs";
 import { validateBodyMath } from "@/lib/import/validate-math";
+import { externalIdSchema, levelSchema } from "@/lib/import/schema";
 import { testInputSchema, type TestInputRaw } from "./validate";
 
 /**
@@ -20,29 +22,53 @@ import { testInputSchema, type TestInputRaw } from "./validate";
  *   rejim    open only: matn (default) | son
  *   xatolik  open + son only: allowed difference (optional)
  *   izoh     explanation (optional)
- *   mavzular topic codes, comma separated (optional, leaves only)
- *   yosh     age-category codes, comma separated (optional)
+ *   mavzular topic codes or slugs, comma separated (optional, leaves only)
+ *   yosh     age-category codes or slugs, comma separated (optional)
+ *   external_id  id in an outside bank (optional): a known one updates
+ *            that test instead of creating a new one
+ *   daraja   difficulty 0–5 (optional)
  *
- * Nothing is written unless every row is valid (bulkCreateTestsTx).
+ * Taxonomy values are looked up code first, then slug.
  */
 
-export const MAX_ROWS = 300;
+export const MAX_ROWS = 500;
 /** XLSX is a ZIP that exceljs fully unpacks in memory — cap it up front. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 /** What that ZIP may unpack to (a full sheet of this size is ~1–2 MB of XML). */
 const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
 const OPTION_COLUMNS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 export const REQUIRED_HEADERS = ["turi", "savol", "javob"] as const;
-const OPTIONAL_HEADERS = ["rejim", "xatolik", "izoh", "mavzular", "yosh", ...OPTION_COLUMNS] as const;
+const OPTIONAL_HEADERS = [
+  "rejim",
+  "xatolik",
+  "izoh",
+  "mavzular",
+  "yosh",
+  "external_id",
+  "daraja",
+  ...OPTION_COLUMNS,
+] as const;
 
 type Header = (typeof REQUIRED_HEADERS)[number] | (typeof OPTIONAL_HEADERS)[number];
 
-interface TestRowReport {
+export interface TestRowReport {
   excelRow: number;
   /** Short preview of the question for the error list. */
   preview: string;
   status: "ok" | "error";
   errors: string[];
+  externalId: string | null;
+  /** "update" when `external_id` names one of the owner's tests. */
+  action: "create" | "update";
+  existing: { id: string; code: string } | null;
+}
+
+/** One importable (ok) row. */
+export interface TestImportItem {
+  excelRow: number;
+  input: TestInputRaw;
+  externalId: string | null;
+  existing: { id: string; code: string } | null;
 }
 
 export interface TestsXlsxReport {
@@ -52,6 +78,8 @@ export interface TestsXlsxReport {
   errorCount: number;
   /** Ready-to-insert inputs, one per ok row (empty unless every row is ok). */
   inputs: TestInputRaw[];
+  /** Every ok row, whatever the others are (partial import). */
+  items: TestImportItem[];
 }
 
 type Cells = Partial<Record<Header, string>> & { excelRow: number };
@@ -105,46 +133,86 @@ async function readRows(bytes: Uint8Array): Promise<{ rows: Cells[]; bundleError
   return { rows, bundleErrors };
 }
 
-const splitCodes = (s?: string) =>
-  (s ?? "")
-    .split(/[,;\s]+/)
-    .map((c) => c.trim().toUpperCase())
-    .filter(Boolean);
-
-/** Parse and validate the sheet against `ownerId`'s taxonomy. No writes. */
+/** Parse and validate the sheet against `ownerId`'s taxonomy and tests. No writes. */
 export async function validateTestsXlsx(bytes: Uint8Array, ownerId: string): Promise<TestsXlsxReport> {
   const { rows, bundleErrors } = await readRows(bytes);
-  if (bundleErrors.length) return { bundleErrors, rows: [], okCount: 0, errorCount: 0, inputs: [] };
+  return validateTestRows(rows, bundleErrors, ownerId);
+}
+
+async function validateTestRows(
+  rows: Cells[],
+  bundleErrors: string[],
+  ownerId: string
+): Promise<TestsXlsxReport> {
+  if (bundleErrors.length) {
+    return { bundleErrors, rows: [], okCount: 0, errorCount: 0, inputs: [], items: [] };
+  }
 
   const [topicRows, ageRows] = await Promise.all([
     db
-      .select({ id: topics.id, code: topics.code, parentId: topics.parentId })
+      .select({ id: topics.id, code: topics.code, slug: topics.slug, parentId: topics.parentId })
       .from(topics)
       .where(eq(topics.ownerId, ownerId)),
-    db.select({ id: ageCategories.id, code: ageCategories.code }).from(ageCategories).where(eq(ageCategories.ownerId, ownerId)),
+    db
+      .select({ id: ageCategories.id, code: ageCategories.code, slug: ageCategories.slug })
+      .from(ageCategories)
+      .where(eq(ageCategories.ownerId, ownerId)),
   ]);
-  const topicId = new Map(topicRows.map((t) => [t.code, t.id]));
+  const topicRefs = buildRefIndex(topicRows);
   const parents = parentIdSet(topicRows);
-  const ageId = new Map(ageRows.map((a) => [a.code, a.id]));
+  const ageRefs = buildRefIndex(ageRows);
+
+  // external_id → the owner's existing test (upsert target).
+  const wantedIds = [
+    ...new Set(
+      rows.flatMap((c) => {
+        const r = externalIdSchema.safeParse(c.external_id ?? "");
+        return c.external_id && r.success ? [r.data] : [];
+      })
+    ),
+  ];
+  const existingById = new Map<string, { id: string; code: string }>();
+  for (let i = 0; i < wantedIds.length; i += 500) {
+    const found = await db
+      .select({ id: testQuestions.id, code: testQuestions.code, externalId: testQuestions.externalId })
+      .from(testQuestions)
+      .where(
+        and(eq(testQuestions.ownerId, ownerId), inArray(testQuestions.externalId, wantedIds.slice(i, i + 500)))
+      );
+    for (const f of found) existingById.set(f.externalId!, { id: f.id, code: f.code });
+  }
 
   const reports: TestRowReport[] = [];
-  const inputs: TestInputRaw[] = [];
+  const items: TestImportItem[] = [];
   for (const c of rows) {
     const errors: string[] = [];
     const kindRaw = (c.turi ?? "").toLowerCase();
     const kind = ["yopiq", "closed"].includes(kindRaw) ? "closed" : ["ochiq", "open"].includes(kindRaw) ? "open" : null;
     if (!kind) errors.push(`turi "yopiq" yoki "ochiq" bo'lishi kerak`);
 
+    let externalId: string | null = null;
+    if (c.external_id) {
+      const r = externalIdSchema.safeParse(c.external_id);
+      if (r.success) externalId = r.data;
+      else errors.push(r.error.issues[0]?.message ?? "external_id noto'g'ri");
+    }
+    let level: number | null = null;
+    if (c.daraja) {
+      const r = levelSchema.safeParse(c.daraja);
+      if (r.success) level = r.data;
+      else errors.push("daraja 0 dan 5 gacha butun son bo'lishi kerak");
+    }
+
     const topicIds: string[] = [];
-    for (const code of splitCodes(c.mavzular)) {
-      const id = topicId.get(code);
+    for (const code of splitRefs(c.mavzular)) {
+      const id = resolveRef(topicRefs, code);
       if (!id) errors.push(`Mavzu topilmadi: ${code}`);
       else if (parents.has(id)) errors.push(`Parent mavzuga biriktirib bo'lmaydi: ${code}`);
       else topicIds.push(id);
     }
     const ageCategoryIds: string[] = [];
-    for (const code of splitCodes(c.yosh)) {
-      const id = ageId.get(code);
+    for (const code of splitRefs(c.yosh)) {
+      const id = resolveRef(ageRefs, code);
       if (!id) errors.push(`Yosh toifasi topilmadi: ${code}`);
       else ageCategoryIds.push(id);
     }
@@ -155,6 +223,7 @@ export async function validateTestsXlsx(bytes: Uint8Array, ownerId: string): Pro
       explanationMd: c.izoh ?? null,
       topicIds: [...new Set(topicIds)],
       ageCategoryIds: [...new Set(ageCategoryIds)],
+      level,
     };
     if (kind === "closed") {
       const letters = OPTION_COLUMNS.filter((l) => c[l]);
@@ -198,22 +267,44 @@ export async function validateTestsXlsx(bytes: Uint8Array, ownerId: string): Pro
       }
     }
 
+    const existing = externalId ? (existingById.get(externalId) ?? null) : null;
     reports.push({
       excelRow: c.excelRow,
       preview: (c.savol ?? "").slice(0, 60),
       status: errors.length ? "error" : "ok",
       errors,
+      externalId,
+      action: existing ? "update" : "create",
+      existing,
     });
-    if (!errors.length && raw) inputs.push(raw);
+    if (!errors.length && raw) items.push({ excelRow: c.excelRow, input: raw, externalId, existing });
   }
 
-  const errorCount = reports.filter((r) => r.status === "error").length;
+  // The same external_id on two rows: which one wins is ambiguous.
+  const byExt = new Map<string, TestRowReport[]>();
+  for (const r of reports) {
+    if (!r.externalId) continue;
+    byExt.set(r.externalId, [...(byExt.get(r.externalId) ?? []), r]);
+  }
+  for (const [id, list] of byExt) {
+    if (list.length < 2) continue;
+    const where = list.map((r) => r.excelRow).join(", ");
+    for (const r of list) {
+      r.errors.push(`external_id takrorlangan: ${id} (qatorlar ${where})`);
+      r.status = "error";
+    }
+  }
+  const okRows = new Set(reports.filter((r) => r.status === "ok").map((r) => r.excelRow));
+  const okItems = items.filter((i) => okRows.has(i.excelRow));
+
+  const errorCount = reports.length - okRows.size;
   return {
     bundleErrors: [],
     rows: reports,
-    okCount: reports.length - errorCount,
+    okCount: okRows.size,
     errorCount,
-    inputs: errorCount ? [] : inputs,
+    inputs: errorCount ? [] : okItems.map((i) => i.input),
+    items: okItems,
   };
 }
 
@@ -231,6 +322,8 @@ export async function testsTemplateXlsx(): Promise<Uint8Array> {
     { header: "izoh", key: "izoh", width: 30 },
     { header: "mavzular", key: "mavzular", width: 16 },
     { header: "yosh", key: "yosh", width: 12 },
+    { header: "external_id", key: "external_id", width: 16 },
+    { header: "daraja", key: "daraja", width: 8 },
   ];
   sheet.addRow({ turi: "yopiq", savol: "$2+3$ nechaga teng?", a: "4", b: "5", c: "6", javob: "B", izoh: "$2+3=5$" });
   sheet.addRow({ turi: "ochiq", savol: "$\\frac{1}{2}$ ni o'nli kasrda yozing", javob: "0.5; 1/2", rejim: "son" });

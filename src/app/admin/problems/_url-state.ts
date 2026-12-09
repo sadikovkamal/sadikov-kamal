@@ -47,6 +47,10 @@ export function parseSearchParams(sp: URLSearchParams): {
     topicCodes: csv(sp.get("topic")),
     methodCodes: csv(sp.get("method")),
     // `solutions=yes|no`; anything else means "don't filter".
+    // `level=0..5` (comma list allowed); anything else is dropped.
+    levels: csv(sp.get("level"))
+      .filter((v) => /^[0-5]$/.test(v))
+      .map(Number),
     hasSolutions:
       sp.get("solutions") === "yes"
         ? true

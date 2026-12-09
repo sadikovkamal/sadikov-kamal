@@ -330,6 +330,8 @@ export interface ProblemListFilters {
   methodCodes?: string[];
   /** true = only problems with a solution, false = only without. */
   hasSolutions?: boolean;
+  /** Difficulty levels 0–5; empty = any. */
+  levels?: number[];
 }
 
 export interface ProblemListSort {
@@ -403,9 +405,17 @@ export async function listProblems(
   // Capped: the term comes straight from the URL.
   const search = filters.search?.trim().slice(0, MAX_SEARCH_CHARS);
   if (search) {
+    // Full text over the statement, or the outside-bank id (exact, or a
+    // prefix like "M3781-b1" for one source's batch), or the P-code.
     conds.push(
-      sql`to_tsvector('simple', ${problems.bodyMd}) @@ websearch_to_tsquery('simple', ${search})`
+      sql`(to_tsvector('simple', ${problems.bodyMd}) @@ websearch_to_tsquery('simple', ${search})
+        OR ${problems.externalId} = ${search}
+        OR ${problems.externalId} LIKE ${`${likeEscape(search)}%`}
+        OR ${problems.code} = ${search.toUpperCase()})`
     );
+  }
+  if (filters.levels?.length) {
+    conds.push(inArray(problems.level, filters.levels));
   }
   // The three nested taxonomies a filter may need, loaded together
   // (only the ones actually filtered on).
@@ -740,4 +750,9 @@ function renderMathInline(expr: string): string {
   } catch {
     return escapeHtml(expr);
   }
+}
+
+/** Escape `\`, `%` and `_` so user text matches literally in LIKE. */
+export function likeEscape(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }

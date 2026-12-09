@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireWriteOwner } from "@/lib/auth/scope";
+import { isSlugConflict, slugFormSchema } from "@/lib/taxonomy/refs";
 import {
   createTopic,
   updateTopic,
@@ -14,6 +15,7 @@ const topicSchema = z.object({
   name: z.string().min(1).max(100),
   parentId: z.string().uuid().nullable(),
   description: z.string().max(1000).nullable(),
+  slug: slugFormSchema,
 });
 
 const idSchema = z.string().uuid();
@@ -81,6 +83,7 @@ export async function deleteTopicAction(id: string): Promise<ActionResult> {
 
 function friendlyError(e: unknown, fallback: string): string {
   if (e instanceof TaxonomyRuleError) return e.message;
+  if (isSlugConflict(e)) return "Bu slug boshqa mavzuda band";
   const msg = e instanceof Error ? e.message : String(e);
   // Postgres unique constraint — only error class we still translate.
   // Foreign-key violations (RESTRICT on delete) reuse `fallback`, so we

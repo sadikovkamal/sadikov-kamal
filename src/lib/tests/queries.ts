@@ -13,7 +13,7 @@ import {
 } from "@/db/schema";
 import { withDescendants } from "@/lib/taxonomy/hierarchy";
 import { courseUsage } from "@/lib/courses/usage";
-import { stripMarkdownToPreview } from "@/lib/problems/queries";
+import { likeEscape, stripMarkdownToPreview } from "@/lib/problems/queries";
 import {
   checkAnswer,
   type QuestionForCheck,
@@ -96,6 +96,8 @@ export interface TestListFilters {
   topicCodes?: string[];
   /** A###### codes. */
   ageCategoryCodes?: string[];
+  /** Difficulty 0–5. */
+  level?: number;
 }
 
 export interface TestListRow {
@@ -120,13 +122,16 @@ export async function listTests(
   if (search) {
     // "T0000012" (or its prefix "T00000") finds the test by code; anything
     // else is full-text search over the question.
+    // An outside-bank id (exact or prefix) matches too.
+    const ext = sql`${testQuestions.externalId} LIKE ${`${likeEscape(search)}%`}`;
     conds.push(
       /^t\d+$/i.test(search)
-        ? sql`${testQuestions.code} LIKE ${`${search.toUpperCase()}%`}`
-        : sql`to_tsvector('simple', ${testQuestions.bodyMd}) @@ websearch_to_tsquery('simple', ${search})`
+        ? sql`(${testQuestions.code} LIKE ${`${search.toUpperCase()}%`} OR ${ext})`
+        : sql`(to_tsvector('simple', ${testQuestions.bodyMd}) @@ websearch_to_tsquery('simple', ${search}) OR ${ext})`
     );
   }
   if (filters.kind) conds.push(eq(testQuestions.kind, filters.kind));
+  if (filters.level !== undefined) conds.push(eq(testQuestions.level, filters.level));
   if (filters.ageCategoryCodes?.length) {
     conds.push(
       exists(

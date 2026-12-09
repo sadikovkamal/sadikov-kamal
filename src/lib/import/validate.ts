@@ -1,17 +1,27 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { sources, topics, ageCategories } from "@/db/schema";
+import { sources, topics, ageCategories, problems } from "@/db/schema";
+import { buildRefIndex, resolveRef, type RefIndex } from "@/lib/taxonomy/refs";
 import { BUNDLE_LIMITS, problemFrontmatterSchema, type ProblemFrontmatter } from "./schema";
 import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 import { validateBodyMath } from "./validate-math";
 import type { ParsedBundle, ParsedProblem } from "./parse";
 
-interface ProblemValidation {
+export interface ProblemValidation {
   index: number;
   sourcePath: string;
   status: "ok" | "error";
+  /** `external_id` from the frontmatter, when it parsed. */
+  externalId: string | null;
+  /**
+   * "update" when `external_id` already names one of the owner's
+   * problems (that row is rewritten, its P-code kept), else "create".
+   */
+  action: "create" | "update";
+  /** The problem an "update" rewrites. */
+  existing: { id: string; code: string } | null;
   /** Resolved frontmatter when status === "ok". */
   frontmatter: ProblemFrontmatter | null;
   /** Resolved DB UUIDs for the codes — populated only when status === "ok". */
@@ -32,9 +42,10 @@ export interface ValidationReport {
 
 /**
  * Validate every problem in a parsed bundle. Reads `ownerId`'s taxonomy
- * to resolve `S######` / `A######` / `T######` codes to UUIDs (codes are
- * per owner, so another teacher's taxonomy is never matched); writes
- * nothing.
+ * to resolve `S######` / `A######` / `T######` codes or slugs to UUIDs
+ * (both are per owner, so another teacher's taxonomy is never matched),
+ * and `ownerId`'s problems to tell an update (known `external_id`) from
+ * a create; writes nothing.
  *
  * Any missing code, malformed frontmatter, empty `# Shart` body or
  * mismatched image is reported as an error against the specific problem.
@@ -52,6 +63,7 @@ export async function validateBundle(
       .select({
         id: sources.id,
         code: sources.code,
+        slug: sources.slug,
         parentId: sources.parentId,
       })
       .from(sources)
@@ -60,34 +72,64 @@ export async function validateBundle(
       .select({
         id: topics.id,
         code: topics.code,
+        slug: topics.slug,
         parentId: topics.parentId,
       })
       .from(topics)
       .where(eq(topics.ownerId, ownerId)),
     db
-      .select({ id: ageCategories.id, code: ageCategories.code })
+      .select({ id: ageCategories.id, code: ageCategories.code, slug: ageCategories.slug })
       .from(ageCategories)
       .where(eq(ageCategories.ownerId, ownerId)),
   ]);
-  const sourceIdByCode = new Map(allSources.map((r) => [r.code, r.id]));
-  const topicIdByCode = new Map(allTopics.map((r) => [r.code, r.id]));
-  const ageCategoryIdByCode = new Map(
-    allAgeCategories.map((r) => [r.code, r.id])
-  );
-  const sourceParents = parentIdSet(allSources);
-  const topicParents = parentIdSet(allTopics);
+  const refs: Refs = {
+    sources: buildRefIndex(allSources),
+    topics: buildRefIndex(allTopics),
+    ageCategories: buildRefIndex(allAgeCategories),
+    sourceParents: parentIdSet(allSources),
+    topicParents: parentIdSet(allTopics),
+  };
+
+  // external_id → the owner's existing problem (upsert target).
+  const externalIds = [
+    ...new Set(
+      bundle.problems.flatMap((p) => {
+        const r = problemFrontmatterSchema.shape.external_id.safeParse(p.rawFrontmatter?.external_id);
+        return r.success && r.data ? [r.data] : [];
+      })
+    ),
+  ];
+  const existingByExternalId = new Map<string, { id: string; code: string }>();
+  for (let i = 0; i < externalIds.length; i += 500) {
+    const chunk = externalIds.slice(i, i + 500);
+    const rows = await db
+      .select({ id: problems.id, code: problems.code, externalId: problems.externalId })
+      .from(problems)
+      .where(and(eq(problems.createdBy, ownerId), inArray(problems.externalId, chunk)));
+    for (const r of rows) existingByExternalId.set(r.externalId!, { id: r.id, code: r.code });
+  }
 
   const result: ProblemValidation[] = bundle.problems.map((p) =>
-    validateProblem(
-      p,
-      sourceIdByCode,
-      ageCategoryIdByCode,
-      topicIdByCode,
-      sourceParents,
-      topicParents,
-      imageNames
-    )
+    validateProblem(p, refs, imageNames, existingByExternalId)
   );
+
+  // The same external_id twice in one file: which one wins is ambiguous.
+  const seen = new Map<string, ProblemValidation[]>();
+  for (const v of result) {
+    if (!v.externalId) continue;
+    const list = seen.get(v.externalId) ?? [];
+    list.push(v);
+    seen.set(v.externalId, list);
+  }
+  for (const [id, list] of seen) {
+    if (list.length < 2) continue;
+    const where = list.map((v) => `#${v.index}`).join(", ");
+    for (const v of list) {
+      v.errors.push(`external_id takrorlangan: ${id} (${where})`);
+      v.status = "error";
+      v.resolved = null;
+    }
+  }
 
   return {
     bundleErrors: bundle.bundleErrors,
@@ -97,24 +139,37 @@ export async function validateBundle(
   };
 }
 
+interface Refs {
+  sources: RefIndex;
+  topics: RefIndex;
+  ageCategories: RefIndex;
+  sourceParents: Set<string>;
+  topicParents: Set<string>;
+}
+
 function validateProblem(
   parsed: ParsedProblem,
-  sourceIdByCode: Map<string, string>,
-  ageCategoryIdByCode: Map<string, string>,
-  topicIdByCode: Map<string, string>,
-  sourceParents: Set<string>,
-  topicParents: Set<string>,
-  imageNames: Set<string>
+  refs: Refs,
+  imageNames: Set<string>,
+  existingByExternalId: Map<string, { id: string; code: string }>
 ): ProblemValidation {
   const errors: string[] = [];
 
   // 1. Frontmatter shape.
   const parsedFm = problemFrontmatterSchema.safeParse(parsed.rawFrontmatter ?? {});
   if (!parsedFm.success) {
+    const ext = problemFrontmatterSchema.shape.external_id.safeParse(
+      parsed.rawFrontmatter?.external_id
+    );
+    const externalId = ext.success ? (ext.data ?? null) : null;
+    const existing = externalId ? (existingByExternalId.get(externalId) ?? null) : null;
     return {
       index: parsed.index,
       sourcePath: parsed.sourcePath,
       status: "error",
+      externalId,
+      action: existing ? "update" : "create",
+      existing,
       frontmatter: null,
       resolved: null,
       errors: parsedFm.error.issues.map((i) => {
@@ -124,6 +179,13 @@ function validateProblem(
     };
   }
   const fm = parsedFm.data;
+  const externalId = fm.external_id ?? null;
+  const existing = externalId ? (existingByExternalId.get(externalId) ?? null) : null;
+  const ident = {
+    externalId,
+    action: existing ? ("update" as const) : ("create" as const),
+    existing,
+  };
 
   // 2. Body.
   if (!parsed.bodyMd.trim()) {
@@ -171,11 +233,12 @@ function validateProblem(
     }
   });
 
-  // 4. Resolve codes to UUIDs, then reject any parent (non-leaf) target.
-  const sourceId = sourceIdByCode.get(fm.source);
+  // 4. Resolve codes / slugs to UUIDs (code first, then slug), then
+  //    reject any parent (non-leaf) target.
+  const sourceId = resolveRef(refs.sources, fm.source);
   if (!sourceId) {
     errors.push(`Manba topilmadi: ${fm.source}`);
-  } else if (sourceParents.has(sourceId)) {
+  } else if (refs.sourceParents.has(sourceId)) {
     errors.push(
       `Manba parent guruh: ${fm.source} (faqat ichki manba tanlanadi)`
     );
@@ -183,19 +246,19 @@ function validateProblem(
 
   const ageCategoryIds: string[] = [];
   for (const code of fm.age_categories) {
-    const id = ageCategoryIdByCode.get(code);
+    const id = resolveRef(refs.ageCategories, code);
     if (id) ageCategoryIds.push(id);
     else errors.push(`Yosh toifasi topilmadi: ${code}`);
   }
 
   const topicIds: string[] = [];
   for (const code of fm.topics) {
-    const id = topicIdByCode.get(code);
+    const id = resolveRef(refs.topics, code);
     if (!id) {
       errors.push(`Mavzu topilmadi: ${code}`);
       continue;
     }
-    if (topicParents.has(id)) {
+    if (refs.topicParents.has(id)) {
       errors.push(
         `Mavzu parent guruh: ${code} (faqat ichki mavzu tanlanadi)`
       );
@@ -209,6 +272,7 @@ function validateProblem(
       index: parsed.index,
       sourcePath: parsed.sourcePath,
       status: "error",
+      ...ident,
       frontmatter: fm,
       resolved: null,
       errors,
@@ -219,11 +283,13 @@ function validateProblem(
     index: parsed.index,
     sourcePath: parsed.sourcePath,
     status: "ok",
+    ...ident,
     frontmatter: fm,
     resolved: {
       sourceId: sourceId!,
-      ageCategoryIds,
-      topicIds,
+      // A code and a slug may name the same row.
+      ageCategoryIds: [...new Set(ageCategoryIds)],
+      topicIds: [...new Set(topicIds)],
     },
     errors: [],
   };

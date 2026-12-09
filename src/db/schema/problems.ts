@@ -7,6 +7,7 @@ import {
   jsonb,
   primaryKey,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
@@ -36,6 +37,14 @@ export const problems = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     metadata: jsonb("metadata").notNull().default({}),
+    /**
+     * Id of the problem in an outside bank (import v3, migration 0034).
+     * Unique per owner: re-importing a file with the same id updates the
+     * row instead of creating a duplicate. CHECK: 1–64 chars.
+     */
+    externalId: text("external_id"),
+    /** Optional difficulty level 0–5 (CHECK in migration 0034). */
+    level: integer("level"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -47,6 +56,12 @@ export const problems = pgTable(
     index("problems_source_idx").on(t.sourceId),
     // No separate index on code: the UNIQUE constraint's index covers it.
     index("problems_created_by_idx").on(t.createdBy),
+    uniqueIndex("problems_owner_external_id_idx")
+      .on(t.createdBy, t.externalId)
+      .where(sql`${t.externalId} IS NOT NULL`),
+    index("problems_owner_level_idx")
+      .on(t.createdBy, t.level)
+      .where(sql`${t.level} IS NOT NULL`),
     index("problems_owner_created_idx").on(
       t.createdBy,
       t.createdAt.desc(),

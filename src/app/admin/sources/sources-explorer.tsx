@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, Info, Pencil, Plus, X, ZoomIn } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileSpreadsheet, Info, Pencil, Plus, X, ZoomIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/grafit";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "../_components/page-header";
 import { SourceEditDialog, type SourceShape } from "./source-edit-dialog";
+import { TaxonomyImportDialog } from "../_components/taxonomy-import-dialog";
 import { SourceLogo } from "./source-logo";
 import type { SourceWithCount } from "@/lib/taxonomy/queries";
 
@@ -49,6 +50,7 @@ export function SourcesExplorer({
   const parentCode = params.get("parent");
 
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [lightboxId, setLightboxId] = useState<string | null>(null);
 
@@ -157,6 +159,16 @@ export function SourcesExplorer({
                 </button>
               </>
             )}
+            {!current && (
+              <button
+                type="button"
+                className="btn sm max-sm:h-11 max-sm:flex-1"
+                onClick={() => setImportOpen(true)}
+              >
+                <FileSpreadsheet aria-hidden />
+                XLSX import
+              </button>
+            )}
             <button
               type="button"
               className="btn sm p max-sm:h-11 max-sm:flex-1"
@@ -168,6 +180,8 @@ export function SourcesExplorer({
           </>
         }
       />
+
+      <TaxonomyImportDialog kind="sources" open={importOpen} onOpenChange={setImportOpen} />
 
       {visibleChildren.length === 0 ? (
         <section className="card rise d1">

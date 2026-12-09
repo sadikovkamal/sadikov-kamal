@@ -13,7 +13,7 @@ import { nextMethodCode } from "./method-codes";
 // createProblemTx). Creates stamp it, codes are numbered per owner, and
 // updates/deletes only touch the owner's rows — a foreign id throws.
 
-type NestedTable = typeof topics | typeof sources | typeof methods;
+export type NestedTable = typeof topics | typeof sources | typeof methods;
 
 /**
  * A rule the teacher broke (wrong parent, cycle, parent already holding
@@ -28,7 +28,7 @@ const NOUN = new Map<NestedTable, string>([
 ]);
 
 /** Does anything hang directly on this node (problems, tests)? */
-async function hasAttachments(
+export async function hasAttachments(
   tx: Pick<typeof db, "execute">,
   table: NestedTable,
   id: string
@@ -56,7 +56,7 @@ async function hasAttachments(
  * `id` is the node being re-parented (omit on create). An unchanged
  * parent is not re-checked, so renaming a node never trips on old data.
  */
-async function assertValidParent(
+export async function assertValidParent(
   tx: Pick<typeof db, "select" | "execute">,
   table: NestedTable,
   parentId: string | null,
@@ -95,7 +95,7 @@ async function assertValidParent(
  * creates would otherwise read the same max(code). Transaction-scoped —
  * released at commit/rollback.
  */
-async function lockOwnerCodes(
+export async function lockOwnerCodes(
   tx: Pick<typeof db, "execute">,
   table: "topics" | "sources" | "age_categories" | "methods",
   ownerId: string
@@ -114,6 +114,8 @@ export interface TopicInput {
   name: string;
   parentId: string | null;
   description: string | null;
+  /** Undefined = leave as is. */
+  slug?: string | null;
 }
 
 export async function createTopic(
@@ -240,6 +242,8 @@ export interface SourceInput {
   parentId: string | null;
   logoStorageKey: string | null;
   description: string | null;
+  /** Undefined = leave as is. */
+  slug?: string | null;
 }
 
 export async function createSource(
@@ -301,6 +305,8 @@ export async function deleteSource(id: string, ownerId: string): Promise<void> {
 export interface AgeCategoryInput {
   name: string;
   description: string | null;
+  /** Undefined = leave as is. */
+  slug?: string | null;
 }
 
 export async function createAgeCategory(

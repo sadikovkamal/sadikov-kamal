@@ -29,6 +29,13 @@ const common = {
     .transform((s) => (s?.trim() ? s : null)),
   topicIds: z.array(z.uuid()).max(MAX_TAGS, "Mavzular juda ko'p").default([]),
   ageCategoryIds: z.array(z.uuid()).max(MAX_TAGS, "Yosh toifalari juda ko'p").default([]),
+  /** Difficulty 0–5. Undefined = leave as is on update (the form doesn't send it). */
+  level: z
+    .number()
+    .int("Daraja 0 dan 5 gacha butun son bo'lishi kerak")
+    .min(0, "Daraja 0 dan 5 gacha butun son bo'lishi kerak")
+    .max(5, "Daraja 0 dan 5 gacha butun son bo'lishi kerak")
+    .nullish(),
 };
 
 const closedSchema = z.object({

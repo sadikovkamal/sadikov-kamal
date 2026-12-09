@@ -32,6 +32,10 @@ export const testQuestions = pgTable(
     kind: text("kind", { enum: ["closed", "open"] }).notNull(),
     bodyMd: text("body_md").notNull(),
     explanationMd: text("explanation_md"),
+    /** Outside-bank id, unique per owner (import v3, migration 0034). */
+    externalId: text("external_id"),
+    /** Optional difficulty level 0–5. */
+    level: integer("level"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -41,6 +45,9 @@ export const testQuestions = pgTable(
   },
   (t) => [
     index("test_questions_owner_id_idx").on(t.ownerId),
+    uniqueIndex("test_questions_owner_external_id_idx")
+      .on(t.ownerId, t.externalId)
+      .where(sql`${t.externalId} IS NOT NULL`),
     index("test_questions_body_fts_idx").using(
       "gin",
       sql`to_tsvector('simple', ${t.bodyMd})`

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Pencil, Plus } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Pencil, Plus } from "lucide-react";
 import { EmptyState } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "../_components/page-header";
@@ -11,6 +11,7 @@ import {
   type AgeCategoryShape,
 } from "./age-category-edit-dialog";
 import type { AgeCategoryWithCount } from "@/lib/taxonomy/queries";
+import { TaxonomyImportDialog } from "../_components/taxonomy-import-dialog";
 
 /**
  * Age categories (board 41 · Yosh toifalari): a flat, finite list — one
@@ -24,6 +25,7 @@ export function AgeCategoriesList({
   categories: AgeCategoryWithCount[];
 }) {
   const [editingId, setEditingId] = useState<string | "new" | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const editing =
     editingId !== null && editingId !== "new"
@@ -38,16 +40,28 @@ export function AgeCategoriesList({
         title="Yosh toifasi"
         subtitle="Masalalarni auditoriya bo'yicha guruhlash."
         actions={
-          <button
-            type="button"
-            className="btn sm p max-sm:h-11 max-sm:flex-1"
-            onClick={() => setEditingId("new")}
-          >
-            <Plus aria-hidden />
-            Yangi toifa
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn sm max-sm:h-11 max-sm:flex-1"
+              onClick={() => setImportOpen(true)}
+            >
+              <FileSpreadsheet aria-hidden />
+              XLSX import
+            </button>
+            <button
+              type="button"
+              className="btn sm p max-sm:h-11 max-sm:flex-1"
+              onClick={() => setEditingId("new")}
+            >
+              <Plus aria-hidden />
+              Yangi toifa
+            </button>
+          </>
         }
       />
+
+      <TaxonomyImportDialog kind="age_categories" open={importOpen} onOpenChange={setImportOpen} />
 
       {categories.length === 0 ? (
         <section className="card rise d1">

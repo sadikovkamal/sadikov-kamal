@@ -20,6 +20,7 @@ export interface TopicWithCount {
   name: string;
   parentId: string | null;
   description: string | null;
+  slug: string | null;
   problemCount: number;
 }
 
@@ -40,6 +41,7 @@ export async function listTopicsWithCounts(
         name: topics.name,
         parentId: topics.parentId,
         description: topics.description,
+        slug: topics.slug,
       })
       .from(topics)
       .where(eq(topics.ownerId, ownerId))
@@ -89,6 +91,7 @@ export interface SourceWithCount {
   /** Free-form admin notes. Shown only in the info modal on the
    *  explorer; null/empty leaves the modal section blank. */
   description: string | null;
+  slug: string | null;
   problemCount: number;
 }
 
@@ -110,6 +113,7 @@ export async function listSourcesWithCounts(
         parentId: sources.parentId,
         logoStorageKey: sources.logoStorageKey,
         description: sources.description,
+        slug: sources.slug,
       })
       .from(sources)
       .where(eq(sources.ownerId, ownerId))
@@ -166,6 +170,7 @@ export interface AgeCategoryWithCount {
   code: string;
   name: string;
   description: string | null;
+  slug: string | null;
   problemCount: number;
 }
 
@@ -182,6 +187,7 @@ export async function listAgeCategoriesWithCounts(
         code: ageCategories.code,
         name: ageCategories.name,
         description: ageCategories.description,
+        slug: ageCategories.slug,
       })
       .from(ageCategories)
       .where(eq(ageCategories.ownerId, ownerId))
@@ -290,6 +296,7 @@ export async function listTopicsForAgeCategory(
         name: topics.name,
         parentId: topics.parentId,
         description: topics.description,
+        slug: topics.slug,
       })
       .from(topics)
       .where(eq(topics.ownerId, ownerId))
@@ -381,6 +388,7 @@ export async function listTopicsForSource(
         name: topics.name,
         parentId: topics.parentId,
         description: topics.description,
+        slug: topics.slug,
       })
       .from(topics)
       .where(eq(topics.ownerId, ownerId))

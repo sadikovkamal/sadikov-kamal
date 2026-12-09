@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireWriteOwner } from "@/lib/auth/scope";
+import { isSlugConflict, slugFormSchema } from "@/lib/taxonomy/refs";
 import {
   createAgeCategory,
   updateAgeCategory,
@@ -16,6 +17,7 @@ const ageCategorySchema = z.object({
     .max(1000)
     .nullable()
     .transform((v) => (v && v.trim().length > 0 ? v.trim() : null)),
+  slug: slugFormSchema,
 });
 
 const idSchema = z.string().uuid();
@@ -80,7 +82,8 @@ export async function deleteAgeCategoryAction(
   return { success: true };
 }
 
-function friendly(_e: unknown, fallback: string): string {
+function friendly(e: unknown, fallback: string): string {
   // See parallel comment in src/app/admin/sources/_actions.ts.
+  if (isSlugConflict(e)) return "Bu slug boshqa yosh toifasida band";
   return fallback;
 }

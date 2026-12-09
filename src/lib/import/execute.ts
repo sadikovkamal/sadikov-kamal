@@ -1,6 +1,6 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   problems,
@@ -12,6 +12,8 @@ import {
 import { uploadFile } from "@/lib/storage/r2";
 import { toImageRef } from "@/lib/storage/image-ref";
 import { formatProblemCode } from "@/lib/problems/codes";
+import { unreferencedKeys } from "@/lib/problems/mutations";
+import { cleanupOrphans } from "@/lib/problems/orphans";
 import type { ParsedBundle } from "./parse";
 import type { ValidationReport } from "./validate";
 import { BUNDLE_LIMITS } from "./schema";
@@ -22,12 +24,51 @@ interface ExecuteErrorEntry {
   error: string;
 }
 
+/** One line of the import report (CSV): what happened to each problem. */
+export interface ExecuteRow {
+  index: number;
+  sourcePath: string;
+  externalId: string | null;
+  /** P-code of the created/updated problem; null when skipped. */
+  code: string | null;
+  status: "created" | "updated" | "skipped";
+  error: string | null;
+}
+
 export interface ExecuteResult {
+  /** Created + updated. */
   successCount: number;
   totalCount: number;
   /** Codes of the newly created problems, in import order (e.g. ["P0000123", "P0000124"]). */
   createdCodes: string[];
+  /** Codes of the problems rewritten through their `external_id`. */
+  updatedCodes: string[];
+  rows: ExecuteRow[];
   errorLog: ExecuteErrorEntry[];
+}
+
+interface UploadedImage {
+  storageKey: string;
+  sizeBytes: number;
+  mimeType: string;
+}
+
+/** Stores one image under `prefix`; R2 in production, a stub in smokes. */
+export type ImageUploader = (bytes: Uint8Array, prefix: string) => Promise<UploadedImage>;
+
+const r2Uploader: ImageUploader = (bytes, prefix) =>
+  uploadFile({
+    file: bytes,
+    prefix,
+    // Same per-image cap as the editor (the validator already
+    // rejected anything larger): print embeds these in memory.
+    maxBytes: BUNDLE_LIMITS.maxImageBytes,
+  });
+
+/** Every `r2:<key>` an markdown text references. */
+function r2Keys(md: string | null | undefined): string[] {
+  if (!md) return [];
+  return [...md.matchAll(/\]\(\s*r2:([^)\s]+)/g)].map((m) => m[1]!);
 }
 
 /**
@@ -51,18 +92,41 @@ export interface ExecuteResult {
  * SKIPPED (logged to `errorLog`) rather than inserted with a broken image
  * reference and no `images` row.
  *
- * No taxonomy auto-creation, no manifest, no dedup — those features
- * were removed when the format moved to explicit stable codes.
+ * A problem whose `external_id` is already the owner's (validation set
+ * `action: "update"`) is rewritten in place instead: body, source, level,
+ * topics, age categories, solutions and images are replaced, the P-code
+ * stays, and images the old version used but the new one doesn't are
+ * removed from R2 after the commit.
+ *
+ * No taxonomy auto-creation and no manifest.
  */
 export async function executeImport(params: {
   bundle: ParsedBundle;
   validation: ValidationReport;
   uploadedBy: string;
+  /** Injected in smokes; defaults to R2. */
+  upload?: ImageUploader;
 }): Promise<ExecuteResult> {
-  const { bundle, validation, uploadedBy } = params;
+  const { bundle, validation, uploadedBy, upload = r2Uploader } = params;
   const errorLog: ExecuteErrorEntry[] = [];
   const createdCodes: string[] = [];
+  const updatedCodes: string[] = [];
+  const rows: ExecuteRow[] = [];
   let successCount = 0;
+  const skip = (
+    v: { index: number; sourcePath: string; externalId: string | null },
+    error: string
+  ) => {
+    errorLog.push({ index: v.index, sourcePath: v.sourcePath, error });
+    rows.push({
+      index: v.index,
+      sourcePath: v.sourcePath,
+      externalId: v.externalId,
+      code: null,
+      status: "skipped",
+      error,
+    });
+  };
 
   // 1. Upload all images to a PERMANENT prefix under `problems/`.
   //
@@ -82,26 +146,16 @@ export async function executeImport(params: {
   //    200-problem bundles. Six in flight at once is the well-known sweet
   //    spot for S3-like APIs.
   const uploadPrefix = `problems/imported/${Date.now()}`;
-  interface UploadedImage {
-    storageKey: string;
-    publicUrl: string;
-    sizeBytes: number;
-    mimeType: string;
-    originalFilename: string;
-  }
-  const imageUrlByFilename = new Map<string, UploadedImage>();
+  const imageUrlByFilename = new Map<
+    string,
+    UploadedImage & { originalFilename: string }
+  >();
 
   const UPLOAD_CONCURRENCY = 6;
   const entries = Array.from(bundle.images.entries());
   await runWithConcurrency(entries, UPLOAD_CONCURRENCY, async ([filename, bytes]) => {
     try {
-      const uploaded = await uploadFile({
-        file: bytes,
-        prefix: uploadPrefix,
-        // Same per-image cap as the editor (the validator already
-        // rejected anything larger): print embeds these in memory.
-        maxBytes: BUNDLE_LIMITS.maxImageBytes,
-      });
+      const uploaded = await upload(bytes, uploadPrefix);
       imageUrlByFilename.set(filename, {
         ...uploaded,
         originalFilename: filename,
@@ -123,21 +177,13 @@ export async function executeImport(params: {
   //    defensively but they shouldn't appear.
   for (const v of validation.problems) {
     if (v.status !== "ok" || !v.resolved) {
-      errorLog.push({
-        index: v.index,
-        sourcePath: v.sourcePath,
-        error: v.errors.join("; ") || "Tekshiruv xatosi",
-      });
+      skip(v, v.errors.join("; ") || "Tekshiruv xatosi");
       continue;
     }
 
     const parsed = bundle.problems.find((p) => p.index === v.index);
     if (!parsed) {
-      errorLog.push({
-        index: v.index,
-        sourcePath: v.sourcePath,
-        error: "Ichki xatolik: masala topilmadi",
-      });
+      skip(v, "Ichki xatolik: masala topilmadi");
       continue;
     }
 
@@ -152,13 +198,12 @@ export async function executeImport(params: {
       (ref) => !imageUrlByFilename.has(ref)
     );
     if (missingImages.length > 0) {
-      errorLog.push({
-        index: v.index,
-        sourcePath: v.sourcePath,
-        error: `Rasm(lar) yuklanmadi, masala o'tkazib yuborildi: ${missingImages
+      skip(
+        v,
+        `Rasm(lar) yuklanmadi, masala o'tkazib yuborildi: ${missingImages
           .map((r) => `images/${r}`)
-          .join(", ")}`,
-      });
+          .join(", ")}`
+      );
       continue;
     }
 
@@ -177,7 +222,106 @@ export async function executeImport(params: {
         }
       );
 
+    const level = v.frontmatter?.level ?? null;
+    const bodyMd = rewrite(parsed.bodyMd);
+    const solutionRows = parsed.solutionsMd.map((md, position) => ({
+      bodyMd: rewrite(md),
+      position,
+    }));
+    // Body images get an `images` row (what the editor and the R2
+    // cleanup look at). Solution images are not listed in
+    // solution_images: that table only tracks `problems/<id>/` keys, and
+    // an untracked key is never auto-deleted while some body uses it.
+    const imageRows = parsed.imageRefs.flatMap((ref) => {
+      const img = imageUrlByFilename.get(ref);
+      return img
+        ? [
+            {
+              storageKey: img.storageKey,
+              originalFilename: img.originalFilename,
+              altText: null,
+              sizeBytes: img.sizeBytes,
+              mimeType: img.mimeType,
+            },
+          ]
+        : [];
+    });
+
     try {
+      if (v.action === "update" && v.existing) {
+        const target = v.existing;
+        const orphans = await db.transaction(async (tx) => {
+          const [current] = await tx
+            .select({ bodyMd: problems.bodyMd })
+            .from(problems)
+            .where(and(eq(problems.id, target.id), eq(problems.createdBy, uploadedBy)))
+            .for("update");
+          if (!current) throw new Error("update target vanished");
+          const oldImages = await tx
+            .select({ storageKey: images.storageKey })
+            .from(images)
+            .where(eq(images.problemId, target.id));
+          const oldSolutions = await tx
+            .select({ bodyMd: problemSolutions.bodyMd })
+            .from(problemSolutions)
+            .where(eq(problemSolutions.problemId, target.id));
+          const oldKeys = [
+            ...oldImages.map((r) => r.storageKey),
+            ...r2Keys(current.bodyMd),
+            ...oldSolutions.flatMap((r) => r2Keys(r.bodyMd)),
+          ];
+
+          await tx
+            .update(problems)
+            .set({ bodyMd, sourceId, level, updatedAt: new Date() })
+            .where(eq(problems.id, target.id));
+          await tx.delete(problemTopics).where(eq(problemTopics.problemId, target.id));
+          await tx
+            .delete(problemAgeCategories)
+            .where(eq(problemAgeCategories.problemId, target.id));
+          await tx.insert(problemTopics).values(
+            topicIds.map((topicId) => ({ problemId: target.id, topicId }))
+          );
+          await tx.insert(problemAgeCategories).values(
+            ageCategoryIds.map((ageCategoryId) => ({
+              problemId: target.id,
+              ageCategoryId,
+            }))
+          );
+          // Solutions are replaced wholesale (their solution_images rows
+          // cascade); nothing else points at a solution row.
+          await tx
+            .delete(problemSolutions)
+            .where(eq(problemSolutions.problemId, target.id));
+          if (solutionRows.length) {
+            await tx
+              .insert(problemSolutions)
+              .values(solutionRows.map((r) => ({ ...r, problemId: target.id })));
+          }
+          await tx.delete(images).where(eq(images.problemId, target.id));
+          if (imageRows.length) {
+            await tx
+              .insert(images)
+              .values(imageRows.map((r) => ({ ...r, problemId: target.id })));
+          }
+          // Old images the new version no longer uses (and nothing else
+          // references) go from R2 once the transaction commits.
+          return unreferencedKeys(tx, oldKeys);
+        });
+        await cleanupOrphans(orphans);
+        updatedCodes.push(target.code);
+        rows.push({
+          index: v.index,
+          sourcePath: v.sourcePath,
+          externalId: v.externalId,
+          code: target.code,
+          status: "updated",
+          error: null,
+        });
+        successCount++;
+        continue;
+      }
+
       const code = await db.transaction(async (tx) => {
         // Auto-assign P####### code inside the transaction. We compute
         // it per row so each insert sees the latest max even when many
@@ -198,10 +342,12 @@ export async function executeImport(params: {
           .insert(problems)
           .values({
             code,
-            bodyMd: rewrite(parsed.bodyMd),
+            bodyMd,
             sourceId,
             createdBy: uploadedBy,
             metadata: {},
+            externalId: v.externalId,
+            level,
           })
           .returning({ id: problems.id });
 
@@ -219,47 +365,40 @@ export async function executeImport(params: {
             ageCategoryId,
           }))
         );
-
-        // `# Yechim` sections become solutions, in order. Their imported
-        // images are not listed in solution_images: that table only
-        // tracks `problems/<id>/` keys, and an untracked key is simply
-        // never auto-deleted (a tracked one could be, on a later edit).
-        if (parsed.solutionsMd.length) {
-          await tx.insert(problemSolutions).values(
-            parsed.solutionsMd.map((md, position) => ({
-              problemId: createdProblem.id,
-              bodyMd: rewrite(md),
-              position,
-            }))
-          );
+        if (solutionRows.length) {
+          await tx
+            .insert(problemSolutions)
+            .values(solutionRows.map((r) => ({ ...r, problemId: createdProblem.id })));
         }
-
-        // At most one image per problem (validator enforces it).
-        for (const ref of parsed.imageRefs) {
-          const img = imageUrlByFilename.get(ref);
-          if (!img) continue;
-          await tx.insert(images).values({
-            problemId: createdProblem.id,
-            storageKey: img.storageKey,
-            originalFilename: img.originalFilename,
-            altText: null,
-            sizeBytes: img.sizeBytes,
-            mimeType: img.mimeType,
-          });
+        if (imageRows.length) {
+          await tx
+            .insert(images)
+            .values(imageRows.map((r) => ({ ...r, problemId: createdProblem.id })));
         }
 
         return code;
       });
 
       createdCodes.push(code);
-      successCount++;
-    } catch (e) {
-      errorLog.push({
+      rows.push({
         index: v.index,
         sourcePath: v.sourcePath,
-        error: "Masalani saqlab bo'lmadi",
+        externalId: v.externalId,
+        code,
+        status: "created",
+        error: null,
       });
-      console.error(`[import] insert failed: ${v.sourcePath}`, e);
+      successCount++;
+    } catch (e) {
+      // A parallel import may have taken the same external_id meanwhile.
+      const unique = /23505|unique/i.test(e instanceof Error ? e.message : String(e));
+      skip(
+        v,
+        unique && v.externalId
+          ? `external_id band: ${v.externalId}`
+          : "Masalani saqlab bo'lmadi"
+      );
+      console.error(`[import] write failed: ${v.sourcePath}`, e);
     }
   }
 
@@ -267,6 +406,8 @@ export async function executeImport(params: {
     successCount,
     totalCount: validation.problems.length,
     createdCodes,
+    updatedCodes,
+    rows,
     errorLog,
   };
 }

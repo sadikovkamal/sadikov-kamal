@@ -5,6 +5,7 @@ import {
   text,
   index,
   unique,
+  uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { users } from "./users";
@@ -44,10 +45,19 @@ export const topics = pgTable(
       onDelete: "set null",
     }),
     description: text("description"),
+    /**
+     * Optional teacher-chosen handle (import v3, migration 0034), e.g.
+     * `N1.5` or `M3781`. Letters, digits, `.`, `-`, `_`; unique per owner,
+     * case-insensitively. Imports accept it wherever a code is accepted.
+     */
+    slug: text("slug"),
   },
   (t) => [
     unique("topics_owner_code_unique").on(t.ownerId, t.code),
     index("topics_code_idx").on(t.code),
+    uniqueIndex("topics_owner_slug_idx")
+      .on(t.ownerId, sql`lower(${t.slug})`)
+      .where(sql`${t.slug} IS NOT NULL`),
     index("topics_parent_id_idx").on(t.parentId),
     index("topics_name_lower_idx").on(sql`lower(${t.name})`),
   ]
@@ -113,10 +123,19 @@ export const sources = pgTable(
      * info modal on demand to keep the grid scannable.
      */
     description: text("description"),
+    /**
+     * Optional teacher-chosen handle (import v3, migration 0034), e.g.
+     * `N1.5` or `M3781`. Letters, digits, `.`, `-`, `_`; unique per owner,
+     * case-insensitively. Imports accept it wherever a code is accepted.
+     */
+    slug: text("slug"),
   },
   (t) => [
     unique("sources_owner_code_unique").on(t.ownerId, t.code),
     index("sources_code_idx").on(t.code),
+    uniqueIndex("sources_owner_slug_idx")
+      .on(t.ownerId, sql`lower(${t.slug})`)
+      .where(sql`${t.slug} IS NOT NULL`),
     index("sources_parent_id_idx").on(t.parentId),
     index("sources_name_lower_idx").on(sql`lower(${t.name})`),
   ]
@@ -145,10 +164,19 @@ export const ageCategories = pgTable(
     code: text("code").notNull(),
     name: text("name").notNull(),
     description: text("description"),
+    /**
+     * Optional teacher-chosen handle (import v3, migration 0034), e.g.
+     * `N1.5` or `M3781`. Letters, digits, `.`, `-`, `_`; unique per owner,
+     * case-insensitively. Imports accept it wherever a code is accepted.
+     */
+    slug: text("slug"),
   },
   (t) => [
     unique("age_categories_owner_code_unique").on(t.ownerId, t.code),
     index("age_categories_code_idx").on(t.code),
+    uniqueIndex("age_categories_owner_slug_idx")
+      .on(t.ownerId, sql`lower(${t.slug})`)
+      .where(sql`${t.slug} IS NOT NULL`),
   ]
 );
 

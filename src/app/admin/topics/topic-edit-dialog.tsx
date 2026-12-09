@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NestedParentPicker } from "@/components/nested-parent-picker";
+import { SlugField } from "@/components/slug-field";
 import {
   createTopicAction,
   updateTopicAction,
@@ -26,6 +27,7 @@ export interface TopicShape {
   name: string;
   parentId: string | null;
   description: string | null;
+  slug?: string | null;
 }
 
 export function TopicEditDialog({
@@ -44,6 +46,7 @@ export function TopicEditDialog({
     topic?.parentId ?? null
   );
   const [description, setDescription] = useState(topic?.description ?? "");
+  const [slug, setSlug] = useState(topic?.slug ?? "");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -93,6 +96,7 @@ export function TopicEditDialog({
       name: name.trim(),
       parentId,
       description: description.trim() || null,
+      slug: slug.trim(),
     };
     startTransition(async () => {
       try {
@@ -178,6 +182,7 @@ export function TopicEditDialog({
                 searchPlaceholder="Mavzu qidirish…"
               />
             </div>
+            <SlugField id="topic-slug" value={slug} onChange={setSlug} placeholder="Masalan: N1.5" />
             <div className="lbl">
               <label htmlFor="topic-desc">Ta&apos;rifi</label>
               <Textarea

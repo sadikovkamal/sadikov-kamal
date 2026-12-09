@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SlugField } from "@/components/slug-field";
 import {
   Select,
   SelectContent,
@@ -42,6 +43,7 @@ export interface SourceShape {
   logoStorageKey: string | null;
   logoPublicUrl: string | null;
   description: string | null;
+  slug?: string | null;
 }
 
 const NO_PARENT = "__none__";
@@ -72,6 +74,7 @@ export function SourceEditDialog({
     source?.logoPublicUrl ?? null
   );
   const [description, setDescription] = useState(source?.description ?? "");
+  const [slug, setSlug] = useState(source?.slug ?? "");
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -117,6 +120,7 @@ export function SourceEditDialog({
       parentId: parentId === NO_PARENT ? null : parentId,
       logoStorageKey,
       description: description.trim() || null,
+      slug: slug.trim(),
     };
     startTransition(async () => {
       try {
@@ -229,6 +233,7 @@ export function SourceEditDialog({
 
             {/* Description — free-form admin notes. Shown in the info
                 modal on /admin/sources and the source page header. */}
+            <SlugField id="source-slug" value={slug} onChange={setSlug} placeholder="Masalan: M3781" />
             <div className="lbl">
               <label htmlFor="source-description">
                 Ma&apos;lumot <span className="font-normal text-ink3">· ixtiyoriy</span>

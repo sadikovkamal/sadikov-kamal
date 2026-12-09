@@ -19,7 +19,7 @@ import { parseTestInput, TestRuleError, type TestInputRaw } from "./validate";
 /** Global human-facing code: T + 7 digits (topic codes are T + 6, per owner). */
 export const TEST_CODE_REGEX = /^T\d{7,}$/;
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Make the question's options match `wanted`, in place: an option sent
@@ -124,62 +124,81 @@ export async function createTestTx(raw: TestInputRaw, ownerId: string) {
 export async function bulkCreateTestsTx(raws: TestInputRaw[], ownerId: string): Promise<string[]> {
   const inputs = raws.map((raw) => parseTestInput(raw));
   if (inputs.length === 0) return [];
-  return db.transaction(async (tx) => {
-    // One taxonomy check, one code read and one insert per table — not per row.
-    await assertOwnLeaves(tx, ownerId, {
-      topicIds: [...new Set(inputs.flatMap((i) => i.topicIds))],
-      ageCategoryIds: [...new Set(inputs.flatMap((i) => i.ageCategoryIds))],
-    });
-    const first = await nextTestSeq(tx);
-    const codes = inputs.map((_, i) => formatTestCode(first + i));
-    const created = await tx
-      .insert(testQuestions)
-      .values(
-        inputs.map((input, i) => ({
-          code: codes[i]!,
-          ownerId,
-          kind: input.kind,
-          bodyMd: input.bodyMd,
-          explanationMd: input.explanationMd,
-        }))
-      )
-      .returning({ id: testQuestions.id, code: testQuestions.code });
-    const idByCode = new Map(created.map((r) => [r.code, r.id]));
-    const withId = inputs.map((input, i) => ({ input, questionId: idByCode.get(codes[i]!)! }));
+  return db.transaction((tx) => insertTestsBulk(tx, inputs, ownerId));
+}
 
-    const options = withId.flatMap(({ input, questionId }) =>
-      input.kind === "closed"
-        ? input.options.map((o, position) => ({
-            questionId,
-            bodyMd: o.bodyMd,
-            isCorrect: o.isCorrect,
-            position,
-          }))
-        : []
-    );
-    const answers = withId.flatMap(({ input, questionId }) =>
-      input.kind === "open"
-        ? input.answers.map((a, position) => ({
-            questionId,
-            answerText: a.text,
-            matchMode: a.matchMode,
-            tolerance: a.tolerance,
-            position,
-          }))
-        : []
-    );
-    const topics = withId.flatMap(({ input, questionId }) =>
-      input.topicIds.map((topicId) => ({ questionId, topicId }))
-    );
-    const ages = withId.flatMap(({ input, questionId }) =>
-      input.ageCategoryIds.map((ageCategoryId) => ({ questionId, ageCategoryId }))
-    );
-    if (options.length) await tx.insert(testOptions).values(options);
-    if (answers.length) await tx.insert(testOpenAnswers).values(answers);
-    if (topics.length) await tx.insert(testQuestionTopics).values(topics);
-    if (ages.length) await tx.insert(testQuestionAgeCategories).values(ages);
-    return codes;
+/** Import-only columns written alongside a bulk-created question. */
+export interface TestImportExtra {
+  externalId?: string | null;
+  importBatchId?: string | null;
+}
+
+/**
+ * Insert many questions inside `tx`: one taxonomy check, one code read
+ * and one insert per table — not per row. Codes in input order.
+ */
+export async function insertTestsBulk(
+  tx: Tx,
+  inputs: ReturnType<typeof parseTestInput>[],
+  ownerId: string,
+  extras: TestImportExtra[] = []
+): Promise<string[]> {
+  if (inputs.length === 0) return [];
+  await assertOwnLeaves(tx, ownerId, {
+    topicIds: [...new Set(inputs.flatMap((i) => i.topicIds))],
+    ageCategoryIds: [...new Set(inputs.flatMap((i) => i.ageCategoryIds))],
   });
+  const first = await nextTestSeq(tx);
+  const codes = inputs.map((_, i) => formatTestCode(first + i));
+  const created = await tx
+    .insert(testQuestions)
+    .values(
+      inputs.map((input, i) => ({
+        code: codes[i]!,
+        ownerId,
+        kind: input.kind,
+        bodyMd: input.bodyMd,
+        explanationMd: input.explanationMd,
+        level: input.level ?? null,
+        externalId: extras[i]?.externalId ?? null,
+      }))
+    )
+    .returning({ id: testQuestions.id, code: testQuestions.code });
+  const idByCode = new Map(created.map((r) => [r.code, r.id]));
+  const withId = inputs.map((input, i) => ({ input, questionId: idByCode.get(codes[i]!)! }));
+
+  const options = withId.flatMap(({ input, questionId }) =>
+    input.kind === "closed"
+      ? input.options.map((o, position) => ({
+          questionId,
+          bodyMd: o.bodyMd,
+          isCorrect: o.isCorrect,
+          position,
+        }))
+      : []
+  );
+  const answers = withId.flatMap(({ input, questionId }) =>
+    input.kind === "open"
+      ? input.answers.map((a, position) => ({
+          questionId,
+          answerText: a.text,
+          matchMode: a.matchMode,
+          tolerance: a.tolerance,
+          position,
+        }))
+      : []
+  );
+  const topics = withId.flatMap(({ input, questionId }) =>
+    input.topicIds.map((topicId) => ({ questionId, topicId }))
+  );
+  const ages = withId.flatMap(({ input, questionId }) =>
+    input.ageCategoryIds.map((ageCategoryId) => ({ questionId, ageCategoryId }))
+  );
+  if (options.length) await tx.insert(testOptions).values(options);
+  if (answers.length) await tx.insert(testOpenAnswers).values(answers);
+  if (topics.length) await tx.insert(testQuestionTopics).values(topics);
+  if (ages.length) await tx.insert(testQuestionAgeCategories).values(ages);
+  return codes;
 }
 
 const formatTestCode = (seq: number) => `T${String(seq).padStart(7, "0")}`;
@@ -211,6 +230,7 @@ async function insertTest(tx: Tx, input: ReturnType<typeof parseTestInput>, owne
       kind: input.kind,
       bodyMd: input.bodyMd,
       explanationMd: input.explanationMd,
+      level: input.level ?? null,
     })
     .returning({ id: testQuestions.id });
   if (!created) throw new Error("Test insert returned no rows");
@@ -309,71 +329,99 @@ export async function updateTestTx(
   ownerId: string
 ): Promise<{ optionIds: string[] }> {
   const input = parseTestInput(raw);
-  return db.transaction(async (tx) => {
-    // Answers given to an open question can't be re-read as option picks
-    // (and vice versa) — changing the kind would zero them all.
-    const [current] = await tx
-      .select({ kind: testQuestions.kind })
-      .from(testQuestions)
-      .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
-      .for("update");
-    if (!current) throw new TestRuleError("Test topilmadi");
-    if (current.kind !== input.kind) {
-      const answered = (await tx.execute(sql`
-        SELECT 1 FROM submissions sub
-        JOIN course_steps s ON s.id = sub.step_id
-        WHERE s.test_question_id = ${id} AND sub.kind = 'test'
-        LIMIT 1
-      `)) as unknown as unknown[];
-      if (answered.length > 0) {
-        throw new TestRuleError(
-          "Bu testga o'quvchilar javob bergan — turini (ochiq/yopiq) o'zgartirib bo'lmaydi. Yangi test yarating."
-        );
-      }
+  return db.transaction((tx) => updateTestInTx(tx, id, input, ownerId));
+}
+
+/**
+ * The body of {@link updateTestTx}, for callers that already hold a
+ * transaction (the XLSX import's upsert). Closed options without an id
+ * are new; `keepOptionsByPosition` instead reuses the stored options in
+ * order (the import has no option ids, and students' picks must stay
+ * linked).
+ */
+export async function updateTestInTx(
+  tx: Tx,
+  id: string,
+  parsed: ReturnType<typeof parseTestInput>,
+  ownerId: string,
+  opts: { keepOptionsByPosition?: boolean } = {}
+): Promise<{ optionIds: string[] }> {
+  let input = parsed;
+  // Answers given to an open question can't be re-read as option picks
+  // (and vice versa) — changing the kind would zero them all.
+  const [current] = await tx
+    .select({ kind: testQuestions.kind })
+    .from(testQuestions)
+    .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
+    .for("update");
+  if (!current) throw new TestRuleError("Test topilmadi");
+  if (current.kind !== input.kind) {
+    const answered = (await tx.execute(sql`
+      SELECT 1 FROM submissions sub
+      JOIN course_steps s ON s.id = sub.step_id
+      WHERE s.test_question_id = ${id} AND sub.kind = 'test'
+      LIMIT 1
+    `)) as unknown as unknown[];
+    if (answered.length > 0) {
+      throw new TestRuleError(
+        "Bu testga o'quvchilar javob bergan — turini (ochiq/yopiq) o'zgartirib bo'lmaydi. Yangi test yarating."
+      );
     }
-    const updated = await tx
-      .update(testQuestions)
-      .set({
-        kind: input.kind,
-        bodyMd: input.bodyMd,
-        explanationMd: input.explanationMd,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
-      .returning({ id: testQuestions.id });
-    if (updated.length === 0) throw new TestRuleError("Test topilmadi");
-    await assertOwnLeaves(tx, ownerId, {
-      topicIds: input.topicIds,
-      ageCategoryIds: input.ageCategoryIds,
-    });
-    await tx.delete(testOpenAnswers).where(eq(testOpenAnswers.questionId, id));
-    await tx.delete(testQuestionTopics).where(eq(testQuestionTopics.questionId, id));
-    await tx
-      .delete(testQuestionAgeCategories)
-      .where(eq(testQuestionAgeCategories.questionId, id));
-    const optionIds = await writeChildren(tx, id, input);
-    // The key may have changed: stored verdicts must follow it.
-    const regraded = await regradeSubmissions(
-      tx,
-      id,
-      input.kind === "closed"
-        ? {
-            kind: "closed",
-            options: input.options.map((o, i) => ({ id: optionIds[i]!, isCorrect: o.isCorrect })),
-          }
-        : { kind: "open", answers: input.answers }
-    );
-    if (regraded > 0) {
-      await audit(tx, {
-        actorId: ownerId,
-        action: "test.regrade",
-        targetType: "test_question",
-        targetId: id,
-        details: { submissions: regraded },
-      });
-    }
-    return { optionIds };
+  }
+  if (opts.keepOptionsByPosition && input.kind === "closed") {
+    const stored = await tx
+      .select({ id: testOptions.id })
+      .from(testOptions)
+      .where(eq(testOptions.questionId, id))
+      .orderBy(testOptions.position);
+    input = {
+      ...input,
+      options: input.options.map((o, i) => ({ ...o, id: stored[i]?.id })),
+    };
+  }
+  const updated = await tx
+    .update(testQuestions)
+    .set({
+      kind: input.kind,
+      bodyMd: input.bodyMd,
+      explanationMd: input.explanationMd,
+      ...(input.level !== undefined ? { level: input.level } : {}),
+      updatedAt: new Date(),
+    })
+    .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)))
+    .returning({ id: testQuestions.id });
+  if (updated.length === 0) throw new TestRuleError("Test topilmadi");
+  await assertOwnLeaves(tx, ownerId, {
+    topicIds: input.topicIds,
+    ageCategoryIds: input.ageCategoryIds,
   });
+  await tx.delete(testOpenAnswers).where(eq(testOpenAnswers.questionId, id));
+  await tx.delete(testQuestionTopics).where(eq(testQuestionTopics.questionId, id));
+  await tx
+    .delete(testQuestionAgeCategories)
+    .where(eq(testQuestionAgeCategories.questionId, id));
+  const optionIds = await writeChildren(tx, id, input);
+  // The key may have changed: stored verdicts must follow it.
+  const regraded = await regradeSubmissions(
+    tx,
+    id,
+    input.kind === "closed"
+      ? {
+          kind: "closed",
+          options: input.options.map((o, i) => ({ id: optionIds[i]!, isCorrect: o.isCorrect })),
+        }
+      : { kind: "open", answers: input.answers }
+  );
+  if (regraded > 0) {
+    await audit(tx, {
+      actorId: ownerId,
+      action: "test.regrade",
+      targetType: "test_question",
+      targetId: id,
+      details: { submissions: regraded },
+    });
+  }
+  return { optionIds };
 }
 
 /** Options, answers and links cascade. Refused while a course uses it. */

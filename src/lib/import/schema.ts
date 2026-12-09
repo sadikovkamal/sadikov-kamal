@@ -1,43 +1,66 @@
 import { z } from "zod";
 import { IMAGE_MAX_BYTES } from "@/lib/storage/image-upload";
-import { AGE_CATEGORY_CODE_REGEX } from "@/lib/taxonomy/age-category-codes";
-import { SOURCE_CODE_REGEX } from "@/lib/taxonomy/source-codes";
-import { TOPIC_CODE_REGEX } from "@/lib/taxonomy/topic-codes";
+import { REF_REGEX } from "@/lib/taxonomy/refs";
 
 /**
- * Frontmatter schema for the v2 bulk-import format.
- *
- * v2 ditches the legacy slug-based identifiers (and the optional
- * `manifest.yaml`) in favour of the stable codes the admin section
- * already shows: `S######` for sources, `A######` for age categories,
- * `T######` for topics. The importer never auto-creates taxonomy rows
- * anymore — if a code doesn't exist, the bundle is rejected and the
- * admin fixes it in the taxonomy CRUD pages first.
+ * Frontmatter schema for the bulk-import format (v3, backward compatible
+ * with v2 — see docs/format-spec.md).
  *
  *   ---
- *   source: S000001
+ *   external_id: M3781-b1-01     # optional, unique per teacher → upsert
+ *   level: 3                     # optional, 0–5
+ *   source: S000001              # code or slug (e.g. M3781)
  *   age_categories: [A000010, A000011]
- *   topics: [T000042, T000043]
+ *   topics: [T000042, N1.5]
  *   ---
  *
  *   # Shart
  *   ...
  *
- * Year, problem_number, answer, solution and manifest defaults are all
- * gone — the `problems` table no longer carries year/answer/solution,
- * and codes are auto-assigned (P#######).
+ * Taxonomy values are looked up in the owner's rows: code first, then
+ * slug. The importer never auto-creates taxonomy rows — an unknown value
+ * is an error on that problem.
  */
 
-export const problemFrontmatterSchema = z.object({
-  source: z
+/** YAML reads `2019` or `1.5` as numbers; references are always text. */
+const text = z.union([z.string(), z.number()]).transform((v) => String(v).trim());
+
+const ref = (what: string) =>
+  text.pipe(
+    z
+      .string()
+      .regex(REF_REGEX, `${what}: kod (masalan S000001) yoki slug (harf, raqam, . - _) bo'lishi kerak`)
+  );
+
+/** Outside-bank id: 1–64 visible characters (CHECK in migration 0034). */
+export const externalIdSchema = text.pipe(
+  z
     .string()
-    .regex(SOURCE_CODE_REGEX, "source must be a code like S000001"),
+    .min(1, "external_id bo'sh")
+    .max(64, "external_id ko'pi bilan 64 belgi")
+    .refine((s) => !/[\u0000-\u001f\u007f]/.test(s), "external_id ichida boshqaruv belgilari bo'lmasin")
+);
+
+/** Difficulty level 0–5; YAML/XLSX may give it as a string. */
+export const levelSchema = z
+  .union([z.number(), z.string()])
+  .transform((v) => (typeof v === "string" ? Number(v.trim()) : v))
+  .pipe(
+    z
+      .number({ error: "level 0 dan 5 gacha butun son bo'lishi kerak" })
+      .int("level 0 dan 5 gacha butun son bo'lishi kerak")
+      .min(0, "level 0 dan 5 gacha butun son bo'lishi kerak")
+      .max(5, "level 0 dan 5 gacha butun son bo'lishi kerak")
+  );
+
+export const problemFrontmatterSchema = z.object({
+  external_id: externalIdSchema.nullish(),
+  level: levelSchema.nullish(),
+  source: ref("source"),
   age_categories: z
-    .array(z.string().regex(AGE_CATEGORY_CODE_REGEX, "expected A######"))
+    .array(ref("age_categories"))
     .min(1, "at least one age category required"),
-  topics: z
-    .array(z.string().regex(TOPIC_CODE_REGEX, "expected T######"))
-    .min(1, "at least one topic required"),
+  topics: z.array(ref("topics")).min(1, "at least one topic required"),
 });
 
 export type ProblemFrontmatter = z.infer<typeof problemFrontmatterSchema>;

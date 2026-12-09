@@ -259,6 +259,18 @@ export default async function ProblemDetailPage({
           <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
             <dt className="subtle">Kod</dt>
             <dd className="mono acc">{p.code}</dd>
+            {p.externalId && (
+              <>
+                <dt className="subtle">Tashqi ID</dt>
+                <dd className="mono break-all text-ink">{p.externalId}</dd>
+              </>
+            )}
+            {p.level !== null && (
+              <>
+                <dt className="subtle">Daraja</dt>
+                <dd className="tnum text-ink">{p.level}</dd>
+              </>
+            )}
             <dt className="subtle">Qo&apos;shilgan</dt>
             <dd>
               <time dateTime={p.createdAt.toISOString()} className="tnum text-ink">

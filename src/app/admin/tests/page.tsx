@@ -41,6 +41,7 @@ export default async function TestsListPage({
     kind: kindParam === "closed" || kindParam === "open" ? kindParam : undefined,
     topicCodes: one("topic") ? [one("topic")!] : [],
     ageCategoryCodes: one("ageCategory") ? [one("ageCategory")!] : [],
+    level: /^[0-5]$/.test(one("level") ?? "") ? Number(one("level")) : undefined,
   };
   const page = Math.max(1, Number.parseInt(one("page") ?? "1", 10) || 1);
 
@@ -51,7 +52,7 @@ export default async function TestsListPage({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number) => {
     const usp = new URLSearchParams();
-    for (const k of ["q", "kind", "topic", "ageCategory"]) {
+    for (const k of ["q", "kind", "topic", "ageCategory", "level"]) {
       const v = one(k);
       if (v) usp.set(k, v);
     }
@@ -93,7 +94,7 @@ export default async function TestsListPage({
             name="q"
             type="search"
             defaultValue={filters.search}
-            placeholder="Savol yoki kod…"
+            placeholder="Savol, kod yoki tashqi ID…"
             className="inp h-11 pl-9 text-base sm:h-8 md:text-[13px]"
           />
         </label>
@@ -101,6 +102,14 @@ export default async function TestsListPage({
           <option value="">Barcha turlar</option>
           <option value="closed">Yopiq</option>
           <option value="open">Ochiq</option>
+        </select>
+        <select name="level" defaultValue={filters.level ?? ""} aria-label="Daraja" className={FILTER_CLASS}>
+          <option value="">Barcha darajalar</option>
+          {[0, 1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              Daraja {n}
+            </option>
+          ))}
         </select>
         <select
           name="ageCategory"

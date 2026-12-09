@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { requireWriteOwner } from "@/lib/auth/scope";
 import { ProblemRuleError } from "@/lib/problems/mutations";
-import { bulkCreateTestsTx } from "@/lib/tests/mutations";
+import { executeTestsImport, type TestImportRow } from "@/lib/tests/import";
 import { TestRuleError } from "@/lib/tests/validate";
 import { validateTestsXlsx, type TestsXlsxReport } from "@/lib/tests/tests-xlsx";
 
 export type TestsPreviewResult =
-  | { success: true; filename: string; report: Omit<TestsXlsxReport, "inputs"> }
+  | { success: true; filename: string; report: Omit<TestsXlsxReport, "inputs" | "items"> }
   | { error: string };
-export type TestsImportResult = { success: true; createdCodes: string[] } | { error: string };
+export type TestsImportResult =
+  | { success: true; createdCodes: string[]; updatedCodes: string[]; rows: TestImportRow[] }
+  | { error: string };
 
 async function readFile(formData: FormData): Promise<Uint8Array | null> {
   const file = formData.get("file");
@@ -24,7 +26,7 @@ export async function previewTestsImportAction(formData: FormData): Promise<Test
   const file = formData.get("file");
   if (!bytes || !(file instanceof File)) return { error: "Fayl yuklanmadi" };
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { inputs, ...report } = await validateTestsXlsx(bytes, ownerId);
+  const { inputs, items, ...report } = await validateTestsXlsx(bytes, ownerId);
   return { success: true, filename: file.name, report };
 }
 
@@ -34,13 +36,18 @@ export async function executeTestsImportAction(formData: FormData): Promise<Test
   const bytes = await readFile(formData);
   if (!bytes) return { error: "Fayl yuklanmadi" };
   const report = await validateTestsXlsx(bytes, ownerId);
-  if (report.bundleErrors.length || report.errorCount || !report.inputs.length) {
+  if (report.bundleErrors.length || report.errorCount || !report.items.length) {
     return { error: "Faylda xatolik bor. Avval xatolarni tuzating." };
   }
   try {
-    const createdCodes = await bulkCreateTestsTx(report.inputs, ownerId);
+    const rows = await executeTestsImport(report.items, ownerId);
     revalidatePath("/admin/tests");
-    return { success: true, createdCodes };
+    return {
+      success: true,
+      createdCodes: rows.flatMap((r) => (r.status === "created" && r.code ? [r.code] : [])),
+      updatedCodes: rows.flatMap((r) => (r.status === "updated" && r.code ? [r.code] : [])),
+      rows,
+    };
   } catch (e) {
     if (e instanceof TestRuleError || e instanceof ProblemRuleError) return { error: e.message };
     console.error("[tests import]", e);

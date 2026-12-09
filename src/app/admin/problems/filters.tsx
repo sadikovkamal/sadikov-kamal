@@ -152,10 +152,13 @@ export function ProblemsFilterBar({
   const solutions = params.get("solutions");
   const solutionsLabel =
     solutions === "yes" ? "Yechimi bor" : solutions === "no" ? "Yechimi yo'q" : null;
+  const level = params.get("level");
+  const levelLabel = level && /^[0-5]$/.test(level) ? `Daraja ${level}` : null;
 
   // Facets only (search has its own box) — drives the phone toggle badge.
   const facetCount =
     (solutionsLabel ? 1 : 0) +
+    (levelLabel ? 1 : 0) +
     sourceCodes.length +
     ageCategoryCodes.length +
     topicCodes.length +
@@ -163,6 +166,7 @@ export function ProblemsFilterBar({
   const activeFilterCount =
     (search ? 1 : 0) +
     (solutionsLabel ? 1 : 0) +
+    (levelLabel ? 1 : 0) +
     sourceCodes.length +
     ageCategoryCodes.length +
     topicCodes.length +
@@ -259,6 +263,14 @@ export function ProblemsFilterBar({
     next.delete("topic");
     next.delete("method");
     next.delete("solutions");
+    next.delete("level");
+    push(next);
+  }
+
+  function setLevel(value: string) {
+    const next = new URLSearchParams(params.toString());
+    if (value) next.set("level", value);
+    else next.delete("level");
     push(next);
   }
 
@@ -371,6 +383,25 @@ export function ProblemsFilterBar({
               <option value="no">Yechimi yo&apos;q</option>
             </select>
           </label>
+          <label className="flex flex-col gap-1.5 sm:contents">
+            <span className="lbl sm:sr-only">Daraja</span>
+            <select
+              aria-label="Daraja bo'yicha filtr"
+              value={levelLabel ? level! : ""}
+              onChange={(e) => setLevel(e.target.value)}
+              className={cn(
+                "inp h-11 text-base sm:h-[30px] sm:w-auto sm:text-[12.5px]",
+                levelLabel && "border-acc text-acc-ink"
+              )}
+            >
+              <option value="">Daraja: barchasi</option>
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  Daraja {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="sm:hidden">
             <SortMenu sort={sort} onChange={setSort} block />
           </div>
@@ -471,6 +502,7 @@ export function ProblemsFilterBar({
           {solutionsLabel && (
             <ActiveChip label={solutionsLabel} onRemove={() => setSolutions("")} />
           )}
+          {levelLabel && <ActiveChip label={levelLabel} onRemove={() => setLevel("")} />}
           <button
             type="button"
             onClick={clearAll}
@@ -558,7 +590,7 @@ function SearchBox({
         type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Masala matni bo'yicha qidirish…"
+        placeholder="Matn, P-kod yoki tashqi ID bo'yicha qidirish…"
         className="inp h-11 pr-10 pl-9 text-base sm:h-8 sm:text-[13px] [&::-webkit-search-cancel-button]:hidden"
         aria-label="Masala qidirish"
       />

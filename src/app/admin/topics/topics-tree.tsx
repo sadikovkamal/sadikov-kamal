@@ -7,7 +7,7 @@ import type { TopicTreeNode } from "@/lib/taxonomy/topic-codes";
 import type { TopicWithCount } from "@/lib/taxonomy/queries";
 import { PageHeader } from "../_components/page-header";
 import { TopicEditDialog, type TopicShape } from "./topic-edit-dialog";
-import { TopicImportDialog } from "./topic-import-dialog";
+import { TaxonomyImportDialog } from "../_components/taxonomy-import-dialog";
 import { TaxonomyTreeView, type TaxNode } from "./taxonomy-tree-view";
 
 function toTaxNodes(nodes: TopicTreeNode<TopicWithCount>[]): TaxNode[] {
@@ -89,7 +89,7 @@ export function TopicsTree({ topics }: { topics: TopicWithCount[] }) {
         />
       )}
 
-      <TopicImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <TaxonomyImportDialog kind="topics" open={importOpen} onOpenChange={setImportOpen} />
     </div>
   );
 }
