@@ -12,7 +12,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { ImportRowsTable } from "./import-rows";
+import {
+  ImportModeToggle,
+  ImportResultLinks,
+  ImportRowsTable,
+  type ImportMode,
+} from "./import-rows";
 import {
   previewTaxonomyImportAction,
   executeTaxonomyImportAction,
@@ -72,6 +77,7 @@ export function TaxonomyImportDialog({
   const [preview, setPreview] = useState<PreviewSuccess | null>(null);
   const [success, setSuccess] = useState<ExecuteSuccess | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<ImportMode>("all");
   const [dragOver, setDragOver] = useState(false);
   const [isPreviewing, startPreview] = useTransition();
   const [isImporting, startImport] = useTransition();
@@ -114,6 +120,7 @@ export function TaxonomyImportDialog({
       const fd = new FormData();
       fd.append("kind", kind);
       fd.append("file", file);
+      fd.append("mode", mode);
       const res = await executeTaxonomyImportAction(fd);
       if ("error" in res) {
         setError(res.error);
@@ -131,11 +138,15 @@ export function TaxonomyImportDialog({
     validation.bundleErrors.length === 0 &&
     validation.errorCount === 0 &&
     validation.okCount > 0;
+  const canImport =
+    isClean ||
+    (!!validation && mode === "skip" && validation.bundleErrors.length === 0 && validation.okCount > 0);
   const busy = isPreviewing || isImporting;
   const step = success ? 3 : validation ? 2 : 1;
 
   function pickFile(f: File | null) {
     setFile(f);
+    setMode("all");
     setPreview(null);
     setSuccess(null);
     setError(null);
@@ -195,6 +206,10 @@ export function TaxonomyImportDialog({
               {success.createdCodes.length} ta qo&apos;shildi
               {success.updatedCodes.length > 0 && `, ${success.updatedCodes.length} ta yangilandi`}
             </p>
+            {success.skippedCount > 0 && (
+              <p className="text-[13px] text-warn">{success.skippedCount} ta qator o&apos;tkazib yuborildi</p>
+            )}
+            <ImportResultLinks batchId={success.batchId} />
             {success.createdCodes.length > 0 && (
               <div className="mt-1 max-h-40 w-full overflow-auto rounded-lg border border-line bg-bg p-2.5">
                 <div className="flex flex-wrap justify-center gap-1.5">
@@ -292,6 +307,15 @@ export function TaxonomyImportDialog({
             {validation && (
               <ValidationDetails validation={validation} parsed={preview!.parsedSummary} />
             )}
+            {validation && validation.bundleErrors.length === 0 && (
+              <ImportModeToggle
+                mode={mode}
+                onChange={setMode}
+                errorCount={validation.errorCount}
+                okCount={validation.okCount}
+                disabled={busy}
+              />
+            )}
 
             {error && (
               <p role="alert" className="text-[13px] leading-relaxed text-err">
@@ -327,7 +351,7 @@ export function TaxonomyImportDialog({
               <button type="button" className="btn" onClick={closeAll} disabled={busy}>
                 Yopish
               </button>
-              {isClean && (
+              {canImport && (
                 <button type="button" className="btn p min-w-40" onClick={onExecute} disabled={busy}>
                   {isImporting && <span className="spin border-white/35 border-t-white" aria-hidden />}
                   {isImporting ? "Qo'shilmoqda" : `${validation.okCount} tasini import qilish`}

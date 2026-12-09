@@ -106,8 +106,10 @@ export async function executeImport(params: {
   uploadedBy: string;
   /** Injected in smokes; defaults to R2. */
   upload?: ImageUploader;
+  /** Set on every problem this run creates (undo). */
+  importBatchId?: string | null;
 }): Promise<ExecuteResult> {
-  const { bundle, validation, uploadedBy, upload = r2Uploader } = params;
+  const { bundle, validation, uploadedBy, upload = r2Uploader, importBatchId = null } = params;
   const errorLog: ExecuteErrorEntry[] = [];
   const createdCodes: string[] = [];
   const updatedCodes: string[] = [];
@@ -348,6 +350,7 @@ export async function executeImport(params: {
             metadata: {},
             externalId: v.externalId,
             level,
+            importBatchId,
           })
           .returning({ id: problems.id });
 

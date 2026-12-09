@@ -11,6 +11,7 @@ import {
   type ValidationReport,
 } from "@/lib/taxonomy/taxonomy-xlsx";
 import { TaxonomyRuleError } from "@/lib/taxonomy/mutations";
+import { discardBatch, finishBatch, parseImportMode, startBatch } from "@/lib/imports/batches";
 
 const KINDS: readonly TaxonomyKind[] = ["topics", "sources", "age_categories"];
 const PAGES: Record<TaxonomyKind, string> = {
@@ -30,7 +31,9 @@ export type TaxonomyPreviewResult = TaxonomyPreviewSuccess | { error: string };
 
 export interface TaxonomyExecuteSuccess {
   success: true;
+  batchId: string;
   successCount: number;
+  skippedCount: number;
   createdCodes: string[];
   updatedCodes: string[];
   rows: TaxonomyImportRow[];
@@ -71,7 +74,11 @@ export async function previewTaxonomyImportAction(
   };
 }
 
-/** Stage 2: write only when the file is fully clean. */
+/**
+ * Stage 2: mode "all" (default) writes only a fully clean file; mode
+ * "skip" writes the good rows (a row under a failed parent fails too)
+ * and reports the rest as skipped. One transaction either way.
+ */
 export async function executeTaxonomyImportAction(
   formData: FormData
 ): Promise<TaxonomyExecuteResult> {
@@ -80,28 +87,39 @@ export async function executeTaxonomyImportAction(
   if ("error" in input) return input;
   const parsed = await parseTaxonomyXlsx(input.bytes, input.kind);
   const validation = await validateTaxonomyBundle(parsed, ownerId);
-  if (validation.bundleErrors.length > 0 || validation.errorCount > 0) {
+  const mode = parseImportMode(formData.get("mode"));
+  if (validation.bundleErrors.length > 0) return { error: validation.bundleErrors.join("; ") };
+  if (mode === "all" && validation.errorCount > 0) {
     return {
       error:
-        "Faylda xatolik bor. Avval xatolarni tuzating, so'ng qaytadan urinib ko'ring.",
+        "Faylda xatolik bor. Avval xatolarni tuzating yoki «xatolarni o'tkazib yuborish» rejimini tanlang.",
     };
   }
-  if (validation.okCount === 0) return { error: "Faylda hech qanday qator topilmadi" };
+  if (validation.okCount === 0) return { error: "Import qilinadigan to'g'ri qator yo'q" };
 
+  const batchId = await startBatch(ownerId, input.kind, input.file.name, mode);
   try {
-    const rows = await executeTaxonomyImport(input.kind, validation, ownerId);
+    const rows = await executeTaxonomyImport(input.kind, validation, ownerId, { importBatchId: batchId });
+    await finishBatch(
+      batchId,
+      rows.map((r) => ({ row: String(r.excelRow), externalId: r.slug, code: r.code, status: r.status, error: r.error }))
+    );
     revalidatePath(PAGES[input.kind]);
+    revalidatePath("/admin/imports");
     revalidatePath("/admin");
     const createdCodes = rows.flatMap((r) => (r.status === "created" && r.code ? [r.code] : []));
     const updatedCodes = rows.flatMap((r) => (r.status === "updated" && r.code ? [r.code] : []));
     return {
       success: true,
+      batchId,
       successCount: createdCodes.length + updatedCodes.length,
+      skippedCount: rows.filter((r) => r.status === "skipped").length,
       createdCodes,
       updatedCodes,
       rows,
     };
   } catch (e) {
+    await discardBatch(batchId);
     if (e instanceof TaxonomyRuleError) return { error: e.message };
     const msg = e instanceof Error ? e.message : String(e);
     if (/unique/i.test(msg) || /23505/.test(msg)) {

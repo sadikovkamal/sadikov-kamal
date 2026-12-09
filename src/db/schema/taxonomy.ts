@@ -51,6 +51,8 @@ export const topics = pgTable(
      * case-insensitively. Imports accept it wherever a code is accepted.
      */
     slug: text("slug"),
+    /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
+    importBatchId: uuid("import_batch_id"),
   },
   (t) => [
     unique("topics_owner_code_unique").on(t.ownerId, t.code),
@@ -129,6 +131,8 @@ export const sources = pgTable(
      * case-insensitively. Imports accept it wherever a code is accepted.
      */
     slug: text("slug"),
+    /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
+    importBatchId: uuid("import_batch_id"),
   },
   (t) => [
     unique("sources_owner_code_unique").on(t.ownerId, t.code),
@@ -170,6 +174,8 @@ export const ageCategories = pgTable(
      * case-insensitively. Imports accept it wherever a code is accepted.
      */
     slug: text("slug"),
+    /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
+    importBatchId: uuid("import_batch_id"),
   },
   (t) => [
     unique("age_categories_owner_code_unique").on(t.ownerId, t.code),

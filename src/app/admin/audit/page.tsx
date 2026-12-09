@@ -48,6 +48,8 @@ function describe(r: AuditRow): string {
     }
     case "test.regrade":
       return `${str(d.submissions)} ta javob qayta baholandi`;
+    case "import.undo":
+      return `${str(d.kind)} · ${str(d.filename)}: ${str(d.deleted)} ta o'chirildi, ${str(d.kept)} ta qoldi`;
     case "course.archive":
     case "course.status":
       return `${str(d.title)}: ${STATUS[str(d.from)] ?? str(d.from)} → ${STATUS[str(d.to)] ?? str(d.to)}`;

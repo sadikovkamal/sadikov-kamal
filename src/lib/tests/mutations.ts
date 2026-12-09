@@ -161,6 +161,7 @@ export async function insertTestsBulk(
         explanationMd: input.explanationMd,
         level: input.level ?? null,
         externalId: extras[i]?.externalId ?? null,
+        importBatchId: extras[i]?.importBatchId ?? null,
       }))
     )
     .returning({ id: testQuestions.id, code: testQuestions.code });

@@ -27,7 +27,12 @@ import {
   type PreviewSuccess,
   type ExecuteSuccess,
 } from "./_actions";
-import { ImportRowsTable } from "../../_components/import-rows";
+import {
+  ImportModeToggle,
+  ImportResultLinks,
+  ImportRowsTable,
+  type ImportMode,
+} from "../../_components/import-rows";
 
 /** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
 const MAX_IMPORT_MB = 25;
@@ -91,6 +96,7 @@ export function ImportUploader() {
   const [success, setSuccess] = useState<ExecuteSuccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [mode, setMode] = useState<ImportMode>("all");
   const [isPreviewing, startPreview] = useTransition();
   const [isImporting, startImport] = useTransition();
 
@@ -152,7 +158,7 @@ export function ImportUploader() {
     if (!storageKey) return;
     setError(null);
     startImport(async () => {
-      const res = await executeImportAction(storageKey);
+      const res = await executeImportAction(storageKey, { mode, filename: file?.name });
       if ("error" in res) {
         setError(res.error);
         setConfirmOpen(false);
@@ -174,6 +180,14 @@ export function ImportUploader() {
   const okProblems = validation?.problems.filter((p) => p.status === "ok") ?? [];
   const updateCount = okProblems.filter((p) => p.action === "update").length;
   const createCount = okProblems.length - updateCount;
+  // Partial import: the good problems go in, the rest land in the report.
+  const canImport =
+    isClean ||
+    (!!validation &&
+      mode === "skip" &&
+      validation.bundleErrors.length === 0 &&
+      okProblems.length > 0);
+  const skipCount = canImport && !isClean ? (validation?.errorCount ?? 0) : 0;
 
   const busy = isPreviewing || isImporting;
   // Stepper: 1 Tanlash → 2 Tekshirish → 3 Tasdiq.
@@ -183,6 +197,7 @@ export function ImportUploader() {
 
   function acceptFile(f: File | null) {
     setFile(f);
+    setMode("all");
     setStorageKey(null);
     setPreview(null);
     setSuccess(null);
@@ -345,7 +360,7 @@ export function ImportUploader() {
             <DialogDescription>
               {isClean
                 ? `${preview?.parsedSummary.problemCount} ta masala validatsiyadan o'tdi va importga tayyor.`
-                : "Quyidagi xatolarni tuzating va arxivni qaytadan yuklang."}
+                : "Quyidagi xatolarni tuzating va arxivni qaytadan yuklang — yoki xatolilarini o'tkazib yuboring."}
             </DialogDescription>
           </DialogHeader>
 
@@ -353,6 +368,15 @@ export function ImportUploader() {
             <ValidationDetails
               validation={validation}
               parsed={preview!.parsedSummary}
+            />
+          )}
+          {validation && validation.bundleErrors.length === 0 && (
+            <ImportModeToggle
+              mode={mode}
+              onChange={setMode}
+              errorCount={validation.errorCount}
+              okCount={okProblems.length}
+              disabled={isImporting}
             />
           )}
 
@@ -364,7 +388,7 @@ export function ImportUploader() {
             >
               Yopish
             </Button>
-            {isClean && (
+            {canImport && (
               <Button
                 onClick={() => setConfirmOpen(true)}
                 disabled={isImporting}
@@ -395,6 +419,12 @@ export function ImportUploader() {
                 <>
                   , <span className="disp text-ink">{updateCount} tasi</span> yangilanadi
                   (kodi saqlanadi)
+                </>
+              )}
+              {skipCount > 0 && (
+                <>
+                  , <span className="disp text-ink">{skipCount} tasi</span> xato sababli
+                  o&apos;tkaziladi
                 </>
               )}
               . Davom etamizmi?
@@ -434,12 +464,14 @@ export function ImportUploader() {
             <p className="cap">ZIP import · natija</p>
             <DialogTitle className="flex items-center gap-2">
               <CheckCircle2 className="size-4 text-ok" aria-hidden />
-              {success?.successCount} ta masala qo&apos;shildi
+              {success?.createdCodes.length} ta masala qo&apos;shildi
+              {!!success?.updatedCodes.length && `, ${success.updatedCodes.length} tasi yangilandi`}
             </DialogTitle>
             <DialogDescription>
               Yangi masala kodlari quyida. Ro&apos;yxatdan ko&apos;rib chiqishingiz mumkin.
             </DialogDescription>
           </DialogHeader>
+          {success && <ImportResultLinks batchId={success.batchId} />}
           {success && success.errors.length > 0 && (
             <div
               role="status"

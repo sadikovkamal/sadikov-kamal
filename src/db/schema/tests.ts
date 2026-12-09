@@ -36,6 +36,8 @@ export const testQuestions = pgTable(
     externalId: text("external_id"),
     /** Optional difficulty level 0–5. */
     level: integer("level"),
+    /** Import run that created this row (FK in migration 0035, ON DELETE SET NULL). */
+    importBatchId: uuid("import_batch_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

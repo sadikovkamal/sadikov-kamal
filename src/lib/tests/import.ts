@@ -28,7 +28,7 @@ export interface TestImportRow {
 export async function executeTestsImport(
   items: TestImportItem[],
   ownerId: string,
-  opts: { skipFailed?: boolean } = {}
+  opts: { skipFailed?: boolean; importBatchId?: string | null } = {}
 ): Promise<TestImportRow[]> {
   return db.transaction(async (tx) => {
     const out: TestImportRow[] = [];
@@ -37,7 +37,7 @@ export async function executeTestsImport(
       tx,
       creates.map((i) => parseTestInput(i.input)),
       ownerId,
-      creates.map((i) => ({ externalId: i.externalId }))
+      creates.map((i) => ({ externalId: i.externalId, importBatchId: opts.importBatchId ?? null }))
     );
     creates.forEach((i, n) =>
       out.push({ excelRow: i.excelRow, externalId: i.externalId, code: codes[n]!, status: "created", error: null })

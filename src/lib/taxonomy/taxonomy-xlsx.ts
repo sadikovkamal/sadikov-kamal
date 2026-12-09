@@ -453,7 +453,8 @@ export interface TaxonomyImportRow {
 export async function executeTaxonomyImport(
   kind: TaxonomyKind,
   report: ValidationReport,
-  ownerId: string
+  ownerId: string,
+  opts: { importBatchId?: string | null } = {}
 ): Promise<TaxonomyImportRow[]> {
   const cfg = KINDS[kind];
   const ok = report.rows.filter((r) => r.status === "ok");
@@ -508,7 +509,14 @@ export async function executeTaxonomyImport(
       const values = ready.map((r) => {
         const code = cfg.nextCode(runningMax ? [runningMax] : []);
         runningMax = code;
-        const base = { ownerId, code, name: r.name, description: r.description, slug: r.slug };
+        const base = {
+          ownerId,
+          code,
+          name: r.name,
+          description: r.description,
+          slug: r.slug,
+          importBatchId: opts.importBatchId ?? null,
+        };
         return cfg.nested
           ? { ...base, parentId: r.parentRow !== null ? createdId.get(r.parentRow)! : r.parentId }
           : base;

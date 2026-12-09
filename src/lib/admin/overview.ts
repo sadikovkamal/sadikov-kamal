@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS = {
   "submission.grade": "Ball qo'yildi",
   "submission.return": "Yechim qaytarildi",
   "test.regrade": "Test javoblari qayta baholandi",
+  "import.undo": "Import bekor qilindi",
 } as const;
 
 export interface AuditRow {

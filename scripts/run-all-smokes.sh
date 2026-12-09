@@ -65,6 +65,7 @@ SERVER_ONLY=(
   "tests-xlsx-v3-smoke.ts"
   "taxonomy-xlsx-v3-smoke.ts"
   "import-v3-smoke.ts"
+  "import-batches-smoke.ts"
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
   "solutions-smoke.ts"

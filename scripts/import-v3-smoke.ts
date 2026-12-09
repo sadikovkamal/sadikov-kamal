@@ -20,7 +20,8 @@ import {
 } from "../src/db/schema";
 import { parseBundle } from "../src/lib/import/parse";
 import { validateBundle } from "../src/lib/import/validate";
-import { executeImport, type ImageUploader } from "../src/lib/import/execute";
+import { executeImport } from "../src/lib/import/execute";
+import { stubUpload } from "./_stub-upload";
 import { bulkDeleteProblemsTx } from "../src/lib/problems/mutations";
 import { listProblems } from "../src/lib/problems/queries";
 import { parentIdSet } from "../src/lib/taxonomy/hierarchy";
@@ -29,12 +30,6 @@ function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
 }
 
-/** Never reaches R2: hands back a fake key per image. */
-export const stubUpload: ImageUploader = async (bytes, prefix) => ({
-  storageKey: `${prefix}/stub${Math.random().toString(36).slice(2, 10)}.png`,
-  sizeBytes: bytes.byteLength,
-  mimeType: "image/png",
-});
 
 async function zipOf(files: Record<string, string | Uint8Array>): Promise<Uint8Array> {
   const z = new JSZip();

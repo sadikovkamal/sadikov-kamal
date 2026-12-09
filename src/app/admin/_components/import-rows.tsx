@@ -87,3 +87,71 @@ export function ImportRowsTable({ rows }: { rows: ImportPreviewRow[] }) {
     </div>
   );
 }
+
+export type ImportMode = "all" | "skip";
+
+/**
+ * «Hammasi yoki hech narsa» (default) vs «xatolarni o'tkazib yuborish».
+ * Only offered when the file has both good and bad rows.
+ */
+export function ImportModeToggle({
+  mode,
+  onChange,
+  errorCount,
+  okCount,
+  disabled,
+}: {
+  mode: ImportMode;
+  onChange: (m: ImportMode) => void;
+  errorCount: number;
+  okCount: number;
+  disabled?: boolean;
+}) {
+  if (errorCount === 0 || okCount === 0) return null;
+  const opt = (value: ImportMode, label: string, hint: string) => (
+    <label
+      className={cn(
+        "flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-[12.5px]",
+        mode === value ? "border-acc bg-acc-soft" : "border-line"
+      )}
+    >
+      <input
+        type="radio"
+        name="import-mode"
+        className="mt-0.5"
+        checked={mode === value}
+        disabled={disabled}
+        onChange={() => onChange(value)}
+      />
+      <span>
+        <span className="font-medium text-ink">{label}</span>
+        <span className="block text-ink3">{hint}</span>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="cap mb-1">Import rejimi</legend>
+      {opt("all", "Hammasi yoki hech narsa", "Xato bor ekan, hech narsa yozilmaydi.")}
+      {opt(
+        "skip",
+        "Xatolarni o'tkazib yuborish",
+        `${okCount} ta to'g'ri qator yoziladi, ${errorCount} tasi o'tkaziladi (CSV hisobotda).`
+      )}
+    </fieldset>
+  );
+}
+
+/** CSV report + import history links shown after a run. */
+export function ImportResultLinks({ batchId }: { batchId: string }) {
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+      <a className="text-acc-ink underline" href={`/api/import-batches/${batchId}/report`} download>
+        CSV hisobotni yuklab olish
+      </a>
+      <a className="text-acc-ink underline" href="/admin/imports">
+        Importlar tarixi (bekor qilish)
+      </a>
+    </p>
+  );
+}

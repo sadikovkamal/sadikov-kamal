@@ -13,7 +13,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { ImportRowsTable } from "../_components/import-rows";
+import {
+  ImportModeToggle,
+  ImportResultLinks,
+  ImportRowsTable,
+  type ImportMode,
+} from "../_components/import-rows";
 import {
   previewTestsImportAction,
   executeTestsImportAction,
@@ -31,6 +36,9 @@ export function TestImportButton() {
   const [report, setReport] = useState<Report | null>(null);
   const [created, setCreated] = useState<string[] | null>(null);
   const [updated, setUpdated] = useState<string[]>([]);
+  const [skipped, setSkipped] = useState(0);
+  const [batchId, setBatchId] = useState<string | null>(null);
+  const [mode, setMode] = useState<ImportMode>("all");
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [pending, start] = useTransition();
@@ -45,6 +53,7 @@ export function TestImportButton() {
 
   function pick(f: File | null) {
     setFile(f);
+    setMode("all");
     setReport(null);
     setError(null);
   }
@@ -55,6 +64,7 @@ export function TestImportButton() {
     start(async () => {
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("mode", mode);
       if (kind === "preview") {
         const res = await previewTestsImportAction(fd);
         if ("error" in res) setError(res.error);
@@ -66,13 +76,19 @@ export function TestImportButton() {
           setReport(null);
           setCreated(res.createdCodes);
           setUpdated(res.updatedCodes);
+          setSkipped(res.skippedCount);
+          setBatchId(res.batchId);
           router.refresh();
         }
       }
     });
   }
 
-  const clean = !!report && !report.bundleErrors.length && !report.errorCount && report.okCount > 0;
+  const clean =
+    !!report &&
+    !report.bundleErrors.length &&
+    report.okCount > 0 &&
+    (!report.errorCount || mode === "skip");
   const step = created ? 3 : report ? 2 : 1;
 
   return (
@@ -109,8 +125,9 @@ export function TestImportButton() {
                 <Col>a</Col>…<Col>h</Col>, <Col>javob</Col> (yopiqda harf, ochiqda <Col>;</Col> bilan
                 ajratilgan javoblar), <Col>rejim</Col> (matn/son), <Col>xatolik</Col>, <Col>izoh</Col>,{" "}
                 <Col>mavzular</Col>, <Col>yosh</Col> (kod yoki slug), <Col>daraja</Col> (0–5),{" "}
-                <Col>external_id</Col> (bazada bor bo&apos;lsa, o&apos;sha test yangilanadi). Biror
-                qatorda xato bo&apos;lsa, hech narsa qo&apos;shilmaydi.
+                <Col>external_id</Col> (bazada bor bo&apos;lsa, o&apos;sha test yangilanadi). Odatda
+                biror qatorda xato bo&apos;lsa, hech narsa qo&apos;shilmaydi; tekshiruvdan keyin
+                xatolilarini o&apos;tkazib yuborishni tanlash mumkin. Maksimum 500 qator.
               </DialogDescription>
             )}
           </DialogHeader>
@@ -122,9 +139,13 @@ export function TestImportButton() {
                 {created.length} ta test qo&apos;shildi
                 {updated.length > 0 && `, ${updated.length} ta yangilandi`}
               </p>
+              {skipped > 0 && (
+                <p className="text-[13px] text-warn">{skipped} ta qator o&apos;tkazib yuborildi</p>
+              )}
               <p className="mono max-h-28 overflow-auto text-[12px] break-words text-ink3">
                 {[...created, ...updated].join(", ")}
               </p>
+              {batchId && <ImportResultLinks batchId={batchId} />}
             </div>
           ) : (
             <div className="flex flex-col gap-3">
@@ -241,6 +262,15 @@ export function TestImportButton() {
                       errors: r.errors,
                     }))}
                   />
+                  {!report.bundleErrors.length && (
+                    <ImportModeToggle
+                      mode={mode}
+                      onChange={setMode}
+                      errorCount={report.errorCount}
+                      okCount={report.okCount}
+                      disabled={pending}
+                    />
+                  )}
                 </div>
               )}
               {error && (

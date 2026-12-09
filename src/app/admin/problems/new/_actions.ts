@@ -12,7 +12,14 @@ import {
 } from "@/lib/storage/r2";
 import { parseBundle } from "@/lib/import/parse";
 import { validateBundle, type ValidationReport } from "@/lib/import/validate";
-import { executeImport } from "@/lib/import/execute";
+import { executeImport, type ExecuteRow } from "@/lib/import/execute";
+import {
+  discardBatch,
+  finishBatch,
+  parseImportMode,
+  startBatch,
+  type ImportMode,
+} from "@/lib/imports/batches";
 
 /**
  * Staging keys live under `imports/` and are random nanoids. The reader
@@ -102,9 +109,12 @@ async function readStagedBundle(
 
 export interface ExecuteSuccess {
   success: true;
+  batchId: string;
   successCount: number;
   totalCount: number;
   createdCodes: string[];
+  updatedCodes: string[];
+  skippedCount: number;
   /**
    * Per-problem failures that happened DURING execution (after validation
    * passed) — e.g. a transient R2 upload failure that caused a problem to
@@ -143,13 +153,16 @@ export async function previewImportAction(
 }
 
 /**
- * Stage 2: run the executor only if validation is fully clean. Returns
- * the created problem codes so the UI can show them; the user navigates
- * to the problems list manually after closing the success modal.
+ * Stage 2. Mode "all" (default) runs the executor only if validation is
+ * fully clean; mode "skip" imports the valid problems and reports the
+ * rest as skipped (bundle-level errors still stop everything). Every
+ * run is recorded as an import batch (list, CSV report, undo).
  */
 export async function executeImportAction(
-  storageKey: string
+  storageKey: string,
+  opts: { mode?: ImportMode; filename?: string } = {}
 ): Promise<ExecuteResult> {
+  const mode = parseImportMode(opts.mode);
   const ownerId = await requireWriteOwner();
 
   const read = await readStagedBundle(storageKey, ownerId);
@@ -158,32 +171,61 @@ export async function executeImportAction(
   const bundle = await parseBundle(read.bytes);
   const validation = await validateBundle(bundle, ownerId);
 
-  // Hard-stop: any error anywhere means we don't write a single row.
-  // Matches the product decision — admin fixes the ZIP, retries.
-  if (
-    validation.bundleErrors.length > 0 ||
-    validation.errorCount > 0
-  ) {
+  // Mode "all": any error anywhere means we don't write a single row —
+  // the admin fixes the ZIP and retries. Bundle-level errors (manifest,
+  // limits) stop every mode.
+  if (validation.bundleErrors.length > 0) {
     return {
       error:
         "Arxivda xatolik bor. Avval xatolarni tuzating, so'ng qaytadan urinib ko'ring.",
+    };
+  }
+  if (mode === "all" && validation.errorCount > 0) {
+    return {
+      error:
+        "Arxivda xatolik bor. Avval xatolarni tuzating yoki «xatolarni o'tkazib yuborish» rejimini tanlang.",
     };
   }
 
   if (bundle.problems.length === 0) {
     return { error: "Arxivda hech qanday masala topilmadi" };
   }
+  if (validation.okCount === 0) {
+    return { error: "Import qilinadigan to'g'ri masala yo'q" };
+  }
 
-  const result = await executeImport({
-    bundle,
-    validation,
-    uploadedBy: ownerId,
-  });
+  const filename = opts.filename?.trim() || storageKey.split("/").pop() || null;
+  const batchId = await startBatch(ownerId, "problems", filename, mode);
+  let result;
+  try {
+    result = await executeImport({
+      bundle,
+      validation,
+      uploadedBy: ownerId,
+      importBatchId: batchId,
+    });
+  } catch (e) {
+    await discardBatch(batchId);
+    throw e;
+  }
 
   if (result.successCount === 0) {
+    await discardBatch(batchId);
     const firstErr = result.errorLog[0]?.error ?? "Import muvaffaqiyatsiz";
     return { error: firstErr };
   }
+  await finishBatch(
+    batchId,
+    [...result.rows]
+      .sort((a: ExecuteRow, b: ExecuteRow) => a.index - b.index)
+      .map((r) => ({
+        row: r.sourcePath,
+        externalId: r.externalId,
+        code: r.code,
+        status: r.status,
+        error: r.error,
+      }))
+  );
 
   // Import succeeded — the staging ZIP is no longer needed. Best-effort
   // delete: a failure here must not fail the import (and the `imports/`
@@ -204,12 +246,16 @@ export async function executeImportAction(
   revalidatePath("/admin/sources");
   revalidatePath("/admin/topics");
   revalidatePath("/admin");
+  revalidatePath("/admin/imports");
 
   return {
     success: true,
+    batchId,
     successCount: result.successCount,
     totalCount: result.totalCount,
     createdCodes: result.createdCodes,
+    updatedCodes: result.updatedCodes,
+    skippedCount: result.rows.filter((r) => r.status === "skipped").length,
     errors: result.errorLog.map((e) =>
       e.sourcePath ? `${e.sourcePath}: ${e.error}` : e.error
     ),

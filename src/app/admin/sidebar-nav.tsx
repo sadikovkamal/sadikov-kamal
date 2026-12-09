@@ -16,6 +16,7 @@ import {
   BarChart3,
   IdCard,
   History,
+  FileUp,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true, goKey: "T" },
       { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
       { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },
+      { href: "/admin/imports", label: "Importlar", icon: FileUp, prefix: true },
     ],
   },
   {
