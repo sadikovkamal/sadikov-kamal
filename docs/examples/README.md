@@ -1,93 +1,62 @@
 # Examples
 
-Reference bundles used to test the bulk importer (Phase 8) and to
-double-check the format spec (`docs/format-spec.md`).
+Reference bundles for the bulk importers (format v3,
+`docs/format-spec.md`). Their references (`S000005`, `T000001`,
+`A000011`, …) match `npm run db:seed`; on a real database replace them
+with your own codes or slugs.
 
 ## Layout
 
-- `sample-batch/` — unzipped contents, version controlled so changes
-  show up in diffs and we never lose the canonical fixture.
-- `sample-batch.zip` — packaged for upload. Regenerate any time the
-  unzipped folder changes.
+- `sample-batch/` — problems bundle, unzipped (version controlled, so
+  changes show up in diffs).
+- `sample-batch.zip` — the same, packaged for `/admin/problems/new`.
+- `sample-tests/` — `tests.xlsx` + `images/` for the tests importer.
+- `sample-tests.zip` — the same, packaged for `/admin/tests` →
+  **XLSX import**.
 
-## Regenerating the zip
-
-Simplest: `npx tsx scripts/build-sample-zip.ts` (writes
-`docs/examples/sample-batch.zip` with forward-slash paths). The manual
-routes below do the same.
-
-ZIP entries should use forward-slash paths so the importer
-(running on Cloudflare Workers) can read them. Windows' built-in
-`Compress-Archive` writes backslashes — use Python or 7-zip instead.
-
-### Python (cross-platform)
+## Regenerating
 
 ```bash
-cd docs/examples
-rm -f sample-batch.zip
-python -c "
-import zipfile, os
-src = 'sample-batch'
-out = 'sample-batch.zip'
-with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
-    for root, _, files in os.walk(src):
-        for f in files:
-            full = os.path.join(root, f)
-            arc = os.path.relpath(full, src).replace(os.sep, '/')
-            zf.write(full, arc)
-"
+npx tsx scripts/build-sample-zip.ts
 ```
 
-### Linux/macOS
+It zips `sample-batch/` as it is on disk (forward-slash paths) and
+regenerates `sample-tests/` and `sample-tests.zip`. Windows'
+`Compress-Archive` writes backslash paths the importer can't read — use
+the script, Python or 7-zip.
 
-```bash
-cd docs/examples/sample-batch
-zip -r ../sample-batch.zip .
-```
+## What's inside
 
-## What's inside the sample
-
-`sample-batch.zip` contains:
-
-```
-manifest.yaml                # batch_name + classes default
-problems.md                  # 3 problems (IMO, national, shortlist)
-images/sample-fig1.png       # 1x1 transparent placeholder
-images/sample-fig2.png       # 1x1 transparent placeholder
-```
-
-The three problems exercise distinct parser paths:
+`sample-batch.zip`:
 
 | Problem | What it covers |
 |---|---|
-| #1 (IMO 2024 P1) | Required fields only, no images, has `# Yechim` |
-| #2 (National 2023 P2) | Image reference (`images/sample-fig1.png`), display math |
-| #3 (Shortlist 2022 C2) | Image reference, no `# Yechim` |
+| 1 | v2 style: codes only, no `external_id` — still imports unchanged |
+| `SAMPLE-v3-01` | `external_id`, `level`, `# Javob`, `# Yechim` + `# Yechim 2`, PNG image |
+| `SAMPLE-v3-02` | SVG image (sanitized on import), `# Asl matn` + `original_lang: ru` |
+| `SAMPLE-v3-03` | `# Javob`, PNG image |
 
-The sample images are 67-byte 1×1 transparent PNGs — placeholders so
-the importer's image-presence validation has something to find. Real
-batches will have meaningful images.
+`sample-tests.zip` (`tests.xlsx`):
 
-## Manual smoke test (after Phase 8 ships)
+| Row | What it covers |
+|---|---|
+| `SAMPLE-T-01` | closed question, `manba`, `daraja`, `mavzular`, `yosh` |
+| `SAMPLE-T-02` | `rasm` (PNG under the question), an SVG inside an option, `asl_matn` + `asl_til` |
+| `SAMPLE-T-03` | open question, number mode |
 
-1. Log in to `/admin`
-2. Navigate to `/admin/import`
-3. Upload `sample-batch.zip`
-4. Preview should show 3 problems, all valid
-5. Confirm import → 3 rows added to the `problems` table, plus
-   junctions for topics and classes
+The PNGs are 67-byte 1×1 placeholders; the SVG is a small drawing.
 
-## Adding a new sample
+## Manual test
 
-To exercise a specific edge case (e.g. duplicate detection, malformed
-manifest, oversize image), copy `sample-batch/` to a new sibling
-folder and tweak the contents. Keep the tree shallow:
+1. `/admin/problems/new` → upload `sample-batch.zip` → **Tekshirish**:
+   4 rows, all **yangi**.
+2. Import. Open the problems: the answer, the collapsible *Asl matn*
+   and the SVG show on the problem page.
+3. Upload the same ZIP again: rows with `external_id` now say
+   **yangilanadi**, the first one **yangi** (it has no id, so it would
+   be a copy — this is the duplicate case `external_id` exists for).
+4. `/admin/tests` → **XLSX import** → `sample-tests.zip`, same checks.
+5. `/admin/imports`: both runs, their CSV reports and **Bekor qilish**.
 
-```
-docs/examples/
-├── sample-batch/
-├── sample-duplicate/        # same (source, year, problem_number) as sample-batch
-└── sample-oversize/         # >5 MB image to trip the size guard
-```
-
-Regenerate each `<name>.zip` after changes.
+To exercise an edge case, copy `sample-batch/` to a sibling folder,
+change it, and zip it the same way.

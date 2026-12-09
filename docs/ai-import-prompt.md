@@ -1,34 +1,37 @@
-# AI Prompt — Convert source material to bulk import bundle
+# AI Prompt — Convert source material to a bulk import bundle
 
 Use this prompt with Claude or ChatGPT to convert PDFs, web pages, or
-plain text problem collections into a `problems.md` file that conforms
-to `docs/format-spec.md` (v2).
+plain-text problem collections into a `problems.md` file that conforms
+to `docs/format-spec.md` (v3).
 
 ## How to use
 
-1. Look up the stable codes you'll need from the admin panel:
-   - `/admin/sources` — find the source's `S######` code.
-   - `/admin/age-categories` — find the right `A######` codes.
-   - `/admin/topics` — find the relevant `T######` codes.
-2. Copy the prompt below and paste in your AI assistant. Substitute the
-   placeholder code lists in the **Available codes** section with the
-   actual codes from your DB.
-3. Attach the source material (PDF) or paste the source text where
-   indicated.
-4. After the AI produces `problems.md`, review the output:
-   - Every frontmatter value is a real code (no invented codes).
-   - LaTeX renders correctly.
-   - Image references match what you actually have in `images/`.
-   - Each problem has at most one image.
-5. Place the file in a folder with an `images/` subfolder, zip it, and
+1. Look up the references you'll need in the admin panel. Each can be
+   given as its code or, if the row has one, its slug:
+   - `/admin/sources` — the source (`S######` or a slug such as `M3781`);
+   - `/admin/age-categories` — `A######` codes or slugs;
+   - `/admin/topics` — `T######` codes or slugs (leaf topics only).
+   Missing ones? Import them first from XLSX on those pages.
+2. Copy the prompt below into your AI assistant and replace the
+   **Available references** lists and the **External id pattern** with
+   real values.
+3. Attach the source material (PDF) or paste the text where indicated.
+4. Review the output before zipping:
+   - every reference is a real code or slug (nothing invented);
+   - every `external_id` is unique and stable (the same problem must get
+     the same id next time — that is what makes a re-import update
+     instead of duplicate);
+   - LaTeX renders; image references match the files in `images/`
+     (at most 10 per problem; PNG, JPEG, GIF or SVG).
+5. Put the file in a folder with an `images/` subfolder, zip it, and
    upload via `/admin/problems/new`.
 
 ## Iteration tips
 
-- For a PDF with mixed languages, ask the model to translate into Uzbek
-  in the same prompt.
-- For long PDFs, process by section (e.g. Day 1 first, Day 2 second) to
-  keep the model's context window comfortable.
+- For long PDFs, process by section (Day 1, Day 2, …) and keep the
+  `external_id` pattern the same across chunks.
+- Re-running the same source later is safe: problems with known
+  `external_id`s are updated in place, keeping their `P#######` codes.
 
 ---
 
@@ -36,106 +39,111 @@ to `docs/format-spec.md` (v2).
 
 ---
 
-You are converting math olympiad problems into a strict markdown format
-for bulk import into a database. Output ONLY the `problems.md` content,
-with no commentary before or after.
+You are converting math problems into a strict markdown format for bulk
+import into a database. Output ONLY the `problems.md` content, with no
+commentary before or after and no outer code fences.
 
 **Output format**
 
 A single `problems.md` file. Each problem is a markdown block with YAML
-frontmatter, separated from the next problem by a line containing
-exactly `---`.
+frontmatter; the next problem starts with a new `---` line that opens
+its frontmatter.
 
-The first `---` of the file opens the first frontmatter; each
-subsequent `---` line that is not closing a frontmatter opens the next
-problem's frontmatter.
+**Available references** (replace with real values before running)
 
-**Available codes** (substitute these with real values from your DB
-before running the prompt)
-
-- Sources (`S######`):
-  - `S000001` — IMO
+- Sources:
+  - `M3781` — Olympiad problem book, 2019
   - `S000002` — Uzbekistan National Olympiad
-  - ... (paste your full list)
-- Age categories (`A######`):
-  - `A000001` — 1-sinf
+  - … (paste your list)
+- Age categories:
   - `A000010` — 10-sinf
   - `A000011` — 11-sinf
-  - `A000099` — Talaba
-  - ... (paste your full list)
-- Topics (`T######`):
-  - `T000001` — Algebra
-  - `T000002` — Geometry
-  - `T000003` — Number Theory
-  - `T000004` — Combinatorics
-  - ... (paste your full list)
+  - … (paste your list)
+- Topics:
+  - `N1.5` — EKUB va EKUK
+  - `T000002` — Geometriya
+  - … (paste your list)
+
+**External id pattern**: `M3781-{chapter}-{number}`, e.g. `M3781-b1-01`
+(replace with your own; letters, digits, `.`, `-`, `_`; at most 64
+characters).
 
 **Frontmatter fields**
 
-| Field | Type | Notes |
+| Field | Required | Notes |
 |---|---|---|
-| `source` | `S######` | Pick the single best match from the sources list above. |
-| `age_categories` | `A######[]` | One or more codes. Pick whichever grade(s) the problem targets. |
-| `topics` | `T######[]` | One or more codes from the topics list. 1–3 most relevant. |
+| `external_id` | yes (for this workflow) | Follow the pattern above. Unique per problem. |
+| `level` | no | Difficulty 0–5, only if the source states or clearly implies it. |
+| `source` | yes | One reference from the sources list. |
+| `age_categories` | yes | One or more references. |
+| `topics` | yes | 1–3 most relevant references from the topics list. |
+| `original_lang` | only with `# Asl matn` | Language of the original text: `ru`, `en`, … |
 
-Never invent a code. If no listed code fits, write `[NEEDS REVIEW:
-no matching code for "X"]` in place of the field so the user can fix
-it manually.
+Never invent a reference. If none fits, write
+`[NEEDS REVIEW: no matching reference for "X"]` in its place so the user
+fixes it by hand.
 
-**Body format**
+**Body sections** (in this order)
 
-- Begin with a `# Shart` heading (Uzbek for "problem statement").
-- Translate problem text to Uzbek if it is in another language;
-  preserve meaning faithfully. If the source is already in Uzbek,
-  keep as-is.
-- Math expressions use LaTeX: inline `$...$`, display `$$...$$`.
-- Use only KaTeX-supported commands. No TikZ, no custom macros, no
-  Asymptote.
-- For a figure, write `![Description](images/PROBLEM_FILENAME.ext)`.
-  **At most one image per problem.** Use a consistent naming pattern,
-  e.g. `{source-name}-{year}-p{n}.png`.
-- Do NOT include solutions, hints, or answers. Only the problem
-  statement.
+1. `# Shart` — the problem statement, in Uzbek (Latin script). Translate
+   faithfully if the source is in another language.
+2. `# Javob` — optional: the short final answer, only if the source
+   gives one.
+3. `# Yechim`, `# Yechim 2`, … — optional: worked solutions, only if the
+   source contains them.
+4. `# Asl matn` — when you translated: the original statement verbatim,
+   and set `original_lang`. Omit when the source is already Uzbek.
 
-**Strict rules**
-
-- Never invent problems. If the source is unclear, mark unclear
-  sections with `[NEEDS REVIEW: ...]`.
-- Do not include problem numbering as body text — there is no
-  `problem_number` field anymore; the database assigns a code
-  automatically.
-- Do not include the source attribution as body text — the `source`
-  frontmatter field carries that.
-- Output ONLY the `problems.md` content. No commentary before or
-  after, no outer code fences.
+- Math: inline `$...$`, display `$$...$$`, KaTeX-supported commands only
+  (no TikZ, Asymptote or custom macros).
+- Figures: `![Description](images/FILE.ext)` with a consistent name,
+  e.g. `m3781-b1-01-fig1.png`. At most 10 images per problem.
+- Don't put the problem number or the source name into the text — the
+  frontmatter carries them.
+- Never invent problems, answers or solutions. Mark unclear parts with
+  `[NEEDS REVIEW: ...]`.
 
 **Example output for two problems**
 
 ```
 ---
-source: S000001
+external_id: M3781-b1-01
+level: 2
+source: M3781
 age_categories: [A000011]
-topics: [T000003]
+topics: [N1.5]
+original_lang: ru
 ---
 
 # Shart
 
-Barcha musbat butun sonlar $n$ ni toping, shunday qilib $n+1$ son
-$n^2 + 1$ ga qoldiqsiz bo'linsin.
+Barcha musbat butun $n$ sonlarni topingki, $n^2 + 1$ soni $n + 1$ ga
+qoldiqsiz bo'linsin.
+
+# Javob
+
+$n = 1$
+
+# Asl matn
+
+Найдите все натуральные $n$, такие что $n^2 + 1$ делится на $n + 1$.
 
 ---
-
-source: S000001
+external_id: M3781-b1-02
+source: M3781
 age_categories: [A000011]
-topics: [T000001, T000002]
+topics: [T000002]
 ---
 
 # Shart
 
-$a, b, c$ musbat haqiqiy sonlar bo'lib, $abc = 1$ shartni qanoatlantiradi.
-Isbotlang:
+$ABC$ uchburchakda $AB = AC$. Isbotlang: $\angle B = \angle C$.
 
-$$\frac{1}{a} + \frac{1}{b} + \frac{1}{c} \geq a + b + c$$
+![Chizma](images/m3781-b1-02-fig1.png)
+
+# Yechim
+
+$A$ dan $BC$ ga balandlik tushiramiz …
 ```
 
 Now process the following source material:

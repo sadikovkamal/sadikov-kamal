@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" width="240" height="200">
+  <title>Uchburchak va ichki aylana</title>
+  <polygon points="10,90 110,90 50,10" fill="none" stroke="#222" stroke-width="1.5"/>
+  <circle cx="54" cy="63" r="24" fill="none" stroke="#2a6" stroke-width="1.2"/>
+  <text x="4" y="98" font-size="8">B</text>
+  <text x="111" y="98" font-size="8">C</text>
+  <text x="48" y="8" font-size="8">A</text>
+</svg>

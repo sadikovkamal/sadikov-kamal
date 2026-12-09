@@ -47,34 +47,30 @@ The `cleanup-login-attempts` cron also clears the table once a day.
 5. Switch to the **Yechim** tab to add a solution (optional).
 6. Click **Yaratish**. You're redirected to `/admin/problems/{id}`.
 
-### In bulk (recommended for olympiad PDFs)
+### In bulk (recommended for olympiad PDFs and outside banks)
 
-1. Get the source: PDF, scanned book pages, web-page text.
-2. Open Claude or ChatGPT in a fresh chat.
-3. Copy the prompt from `docs/ai-import-prompt.md`.
-4. Paste the source material under the prompt and send.
-5. The AI returns a `problems.md` file. Save it to a new folder, e.g.:
+1. Get the source: PDF, scanned book pages, web-page text, or an export
+   from another bank.
+2. Make sure the sources, topics and age categories it needs exist —
+   import them from XLSX on `/admin/sources`, `/admin/topics`,
+   `/admin/age-categories` (**XLSX import**; give each row a `slug` such
+   as `M3781` or `N1.5` so problems can refer to it by that name).
+3. Open Claude or ChatGPT in a fresh chat, paste the prompt from
+   `docs/ai-import-prompt.md`, then the source material.
+4. Save the returned `problems.md` in a folder with an `images/`
+   subfolder (PNG, JPEG, GIF or SVG; up to 10 per problem):
 
    ```
    imo-2024/
    ├── problems.md
    └── images/
        ├── imo-2024-p1-fig1.png
-       └── imo-2024-p3-fig1.png
+       └── imo-2024-p3-fig1.svg
    ```
 
-6. Add an optional `manifest.yaml` with batch-wide defaults:
-
-   ```yaml
-   batch_name: "IMO 2024"
-   defaults:
-     source: imo
-     year: 2024
-   ```
-
-7. Zip the folder. **Use Python or 7-zip on Windows** — Windows'
+5. Zip the folder. **Use Python or 7-zip on Windows** — Windows'
    `Compress-Archive` produces backslash-separated paths that the
-   Linux importer can't read. Reference command:
+   importer can't read. Reference command:
 
    ```bash
    python -c "
@@ -88,41 +84,51 @@ The `cleanup-login-attempts` cron also clears the table once a day.
    "
    ```
 
-8. Go to `/admin/import` → upload the ZIP → **Tekshirish**.
-9. Review the per-problem report. Errors must be fixed in the source
-   markdown (re-zip and re-upload). Warnings about auto-creating
-   sources/topics are normal.
-10. **{N} ta masalani import qilish** → wait for the redirect to the
-    batch page. Successes show up in `/admin/problems`.
+6. Go to `/admin/problems/new` → **ZIP import** → upload → **Tekshirish**.
+7. Review the per-problem report: each row is **yangi** (new),
+   **yangilanadi** (an existing problem with the same `external_id` is
+   rewritten, its code kept) or shows its errors.
+8. If some rows have errors, either fix the source and re-upload, or
+   choose **Xatolarni o'tkazib yuborish** to import the good ones now.
+9. **Importni boshlash** → confirm. The result dialog links the CSV
+   report and the import history.
+
+Tests go the same way from `/admin/tests` → **XLSX import** (an `.xlsx`,
+or a `.zip` with `tests.xlsx` + `images/` when questions have pictures).
 
 ### Rules of thumb
 
-- Keep batches under 50 problems for review-ability. The hard cap is
-  500 problems and the bundle size limit shown in the import UI.
-- **Always Tekshirish before Import.** Errors at validation time are
-  cheap; errors at execute time leave a partially-imported batch that
-  has to be cleaned up by hand.
-- Duplicates (same `source` + `year` + `problem_number`) are skipped
-  automatically and noted in the batch's error log.
-- Auto-created sources and topics get a slug-derived display name
-  ("imo-shortlist" → "Imo Shortlist"). Rename them in `/admin/sources`
-  and `/admin/topics` after the import completes.
+- Hard caps: 500 problems / rows per file; the size limits are in
+  `docs/format-spec.md`.
+- **Always Tekshirish before importing.** Nothing is written during the
+  check.
+- **Duplicates are not skipped.** A problem or test without
+  `external_id` is always created anew, so re-uploading the same file
+  creates copies. Give every item a stable `external_id` (its id in the
+  outside bank): re-importing then **updates** the existing rows instead
+  of duplicating them. The same `external_id` twice in one file is an
+  error.
+- Made a mistake? `/admin/imports` lists every run; **Bekor qilish**
+  deletes the rows that run created (rows used in courses are listed and
+  need confirmation; rows students worked on are kept). Rows the run
+  updated are not reverted.
 
 ### Format spec quick reference
 
-See `docs/format-spec.md` for the full version. The frontmatter
-contract:
+See `docs/format-spec.md` for the full version (v3; v2 files still
+work). The problem frontmatter:
 
 ```yaml
-source: imo                    # slug; auto-created if missing
-year: 2024                     # int 1900..2100, optional
-problem_number: "P3"           # string, required
-classes: [10, 11]              # int 5..11, at least one
-topics: [algebra, geometry]    # slug list, at least one
-answer: "x = 3"                # optional, for non-proof problems
+external_id: M3781-b1-01       # optional, unique per teacher → upsert
+level: 3                       # optional, 0–5
+source: M3781                  # code (S000001) or slug, leaf only
+age_categories: [A000011]      # codes or slugs, at least one
+topics: [T000042, N1.5]        # codes or slugs, leaves, at least one
+original_lang: ru              # optional, with "# Asl matn"
 ```
 
-Every problem must have a `# Shart` heading. `# Yechim` is optional.
+Sections: `# Shart` (required), then optional `# Javob`, `# Yechim`,
+`# Yechim 2`…, `# Asl matn`.
 
 ---
 
@@ -188,9 +194,11 @@ yuklab olishni boshlaydi. Fayl nomi: `masalalar-YYYY-MM-DD.docx`.
 
 ### Topics (`/admin/topics`)
 
-Hierarchical. Topics auto-created during bulk import are roots — go
-into `/admin/topics` afterward, click **Tahrirlash** on the new topic,
-and pick a parent if it should nest.
+Hierarchical. The bulk importer never creates topics: add them by hand
+or with **XLSX import** (`name`, `description`, `slug`, `parent_id` or
+`parent_slug`; an existing slug updates that topic). The optional slug
+is editable in **Tahrirlash** and can be used in import files in place
+of the `T######` code.
 
 Deleting a topic with associated problems is blocked (FK restrict);
 the UI surfaces "O'chirib bo'lmadi: bu mavzuga bog'liq masalalar
@@ -297,11 +305,11 @@ seconds. If the URL persists in returning 404, check the public URL
 in the markdown matches an actual object in the bucket
 (`/admin/test/upload` is a quick way to verify R2 itself is healthy).
 
-**"Bulk import says 'duplicate'"** — A problem with the same
-`(source, year, problem_number)` already exists. The importer skips
-it automatically and notes it in the batch's error log. To replace
-the existing problem instead, delete it via `/admin/problems/{id}`
-first then re-import.
+**"Bulk import created duplicates"** — the importer does not detect
+duplicates by content. Undo the run on `/admin/imports`, add an
+`external_id` to every problem / test, and import again: from then on
+the same `external_id` updates the existing row instead of creating a
+copy.
 
 **"Login locked out"** — wait 15 minutes, or clear `login_attempts`
 via the SQL snippet above.

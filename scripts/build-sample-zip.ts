@@ -1,112 +1,98 @@
-// Build a small sample ZIP at docs/examples/sample-batch.zip with 5
-// problems matching the v2 format. Images are referenced but not bundled
-// — the user drops them into images/ themselves and re-zips.
+// Build the reference import bundles under docs/examples/ (format v3):
+//
+//   sample-batch.zip  ← docs/examples/sample-batch/ (problems.md + images/),
+//                        zipped as-is with forward-slash paths
+//   sample-tests/tests.xlsx + sample-tests.zip  ← generated here: a tests
+//                        sheet using every v3 column, plus its images
+//
+// The references (S000005, T000001, A000011, …) match `npm run db:seed`;
+// on a real database replace them with your own codes or slugs.
 //
 // Run: npx tsx scripts/build-sample-zip.ts
 
-import { writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+import ExcelJS from "exceljs";
 import JSZip from "jszip";
 
-const PROBLEMS_MD = `---
-source: S000005
-age_categories: [A000011]
-topics: [T000003]
----
+const EXAMPLES = resolve(__dirname, "..", "docs", "examples");
 
-# Shart
+function addDir(zip: JSZip, root: string, dir = root) {
+  for (const name of readdirSync(dir).sort()) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) addDir(zip, root, full);
+    else zip.file(relative(root, full).split(sep).join("/"), readFileSync(full));
+  }
+}
 
-Barcha musbat butun sonlar $n$ ni topingki, $n^2 + 1$ soni $n + 1$ ga
-qoldiqsiz bo'linsin.
-
----
-
-source: S000005
-age_categories: [A000010, A000011]
-topics: [T000001, T000005]
----
-
-# Shart
-
-$a, b, c$ musbat haqiqiy sonlar bo'lib, $abc = 1$ shartni qanoatlantiradi.
-Quyidagini isbotlang:
-
-$$\\frac{1}{a} + \\frac{1}{b} + \\frac{1}{c} \\geq a + b + c$$
-
----
-
-source: S000007
-age_categories: [A000009]
-topics: [T000002]
----
-
-# Shart
-
-$ABC$ uchburchakka ichki chizilgan aylana $BC$ tomonga $D$ nuqtada,
-$CA$ tomonga $E$ nuqtada va $AB$ tomonga $F$ nuqtada tegadi. Isbotlangki,
-$AD$, $BE$ va $CF$ kesmalar bitta nuqtada kesishadi.
-
-![Uchburchakka chizilgan ichki aylana](images/problem-3.png)
-
----
-
-source: S000006
-age_categories: [A000011]
-topics: [T000004]
----
-
-# Shart
-
-$8 \\times 8$ shaxmat doskasidan ikkita qarama-qarshi burchak katakchasi
-olib tashlangan. Qolgan $62$ ta katakni $1 \\times 2$ o'lchamli domino
-toshlari bilan to'liq qoplash mumkinmi? Javobni asoslang.
-
-![Shaxmat doskasidan ikkita katak olib tashlangan](images/problem-4.png)
-
----
-
-source: S000008
-age_categories: [A000007, A000008]
-topics: [T000001]
----
-
-# Shart
-
-Tenglamani yeching:
-
-$$x^2 - 5x + 6 = 0$$
-
-Yechimlarning yig'indisi va ko'paytmasi Viet teoremasiga mos kelishini
-tekshiring.
-`;
-
-const IMAGES_README = `Shu papkaga rasm fayllarini joylang.
-
-Hozirgi problems.md quyidagilarni izlaydi:
-  - problem-3.png  (3-masala: uchburchakka chizilgan ichki aylana)
-  - problem-4.png  (4-masala: shaxmat doskasi)
-
-Qo'llab-quvvatlanadigan formatlar: PNG, JPG, GIF.
-Har bir rasm uchun maksimal hajm: 5 MB.
-
-Eslatma: har bir masalada eng ko'pi bilan 1 ta rasm bo'lishi mumkin.
-`;
+async function testsSheet(): Promise<Uint8Array> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Testlar");
+  ws.columns = [
+    "turi", "savol", "a", "b", "c", "d", "javob", "rejim", "xatolik", "izoh",
+    "mavzular", "yosh", "external_id", "daraja", "manba", "rasm", "asl_matn", "asl_til",
+  ].map((h) => ({ header: h, key: h, width: h === "savol" || h === "asl_matn" ? 40 : 12 }));
+  ws.addRow({
+    turi: "yopiq",
+    savol: "$2+3$ nechaga teng?",
+    a: "4", b: "5", c: "6",
+    javob: "B",
+    izoh: "$2+3=5$",
+    mavzular: "T000001",
+    yosh: "A000005",
+    external_id: "SAMPLE-T-01",
+    daraja: 0,
+    manba: "S000008",
+  });
+  ws.addRow({
+    turi: "yopiq",
+    savol: "Chizmadagi uchburchakning nechta tomoni bor?",
+    a: "2", b: "3", c: "4", d: "![](images/test-fig.svg)",
+    javob: "B",
+    mavzular: "T000002",
+    yosh: "A000005, A000006",
+    external_id: "SAMPLE-T-02",
+    daraja: 1,
+    rasm: "test-fig.png",
+    asl_matn: "Сколько сторон у треугольника на рисунке?",
+    asl_til: "ru",
+  });
+  ws.addRow({
+    turi: "ochiq",
+    savol: "$\\frac{1}{2}$ ni o'nli kasrda yozing",
+    javob: "0.5; 1/2",
+    rejim: "son",
+    xatolik: 0,
+    external_id: "SAMPLE-T-03",
+  });
+  return new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+}
 
 async function main() {
-  const zip = new JSZip();
-  zip.file("problems.md", PROBLEMS_MD);
-  zip.file("images/README.txt", IMAGES_README);
+  // Problems bundle: the folder is the source of truth.
+  const batch = new JSZip();
+  addDir(batch, join(EXAMPLES, "sample-batch"));
+  const batchBuf = await batch.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  writeFileSync(join(EXAMPLES, "sample-batch.zip"), batchBuf);
+  console.log(`Wrote sample-batch.zip (${batchBuf.length} bytes)`);
 
-  const buffer = await zip.generateAsync({ type: "nodebuffer" });
-  const outPath = resolve(
-    __dirname,
-    "..",
-    "docs",
-    "examples",
-    "sample-batch.zip"
+  // Tests bundle: tests.xlsx + images/ (reuses the problem sample images).
+  const testsDir = join(EXAMPLES, "sample-tests");
+  mkdirSync(join(testsDir, "images"), { recursive: true });
+  writeFileSync(join(testsDir, "tests.xlsx"), await testsSheet());
+  writeFileSync(
+    join(testsDir, "images", "test-fig.png"),
+    readFileSync(join(EXAMPLES, "sample-batch", "images", "sample-fig1.png"))
   );
-  writeFileSync(outPath, buffer);
-  console.log(`Wrote ${outPath} (${buffer.length} bytes)`);
+  writeFileSync(
+    join(testsDir, "images", "test-fig.svg"),
+    readFileSync(join(EXAMPLES, "sample-batch", "images", "sample-fig3.svg"))
+  );
+  const tests = new JSZip();
+  addDir(tests, testsDir);
+  const testsBuf = await tests.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  writeFileSync(join(EXAMPLES, "sample-tests.zip"), testsBuf);
+  console.log(`Wrote sample-tests.zip (${testsBuf.length} bytes)`);
 }
 
 main().catch((e) => {
