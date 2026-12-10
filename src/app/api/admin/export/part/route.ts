@@ -1,6 +1,6 @@
-import { auditExport, exportGate, fileResponse, PROBLEM_CODE, resolveTarget } from "@/lib/export/auth";
+import { auditExport, exportGate, PROBLEM_CODE, resolveTarget } from "@/lib/export/auth";
 import { partFileName } from "@/lib/export/format";
-import { buildPart, ExportFilterError } from "@/lib/export/problems";
+import { ExportFilterError, streamPart } from "@/lib/export/problems";
 import { getObjectBytes, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  *
  * One problems_NN.zip (import v3: problems/*.md + images/) — the
  * filter's problems with codes in [from, to], as planned by the
- * manifest. Reads only; one audit row.
+ * manifest, streamed. Reads only; one audit row.
  */
 export async function GET(request: Request): Promise<Response> {
   const gate = await exportGate();
@@ -28,7 +28,10 @@ export async function GET(request: Request): Promise<Response> {
   const file = partFileName(n, total);
 
   try {
-    const part = await buildPart({
+    // Streamed: images are fetched, written and dropped one by one, so a
+    // 20 MB part stays well inside the Worker's 128 MB (a buffered ZIP
+    // didn't and came back as HTTP 503).
+    const part = await streamPart({
       ownerId: target.owner.id,
       filter: target.filter,
       baseUrl: getR2PublicUrlOrEmpty(),
@@ -41,12 +44,16 @@ export async function GET(request: Request): Promise<Response> {
       from,
       to,
       problems: part.count,
-      images: part.imageCount,
-      warnings: part.warnings.length,
+      images: part.plannedImages,
     });
-    return fileResponse(part.zip, file, "application/zip", {
-      "X-Export-Count": String(part.count),
-      "X-Export-Warnings": String(part.warnings.length),
+    return new Response(part.stream, {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${file}"`,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Export-Count": String(part.count),
+      },
     });
   } catch (e) {
     if (e instanceof ExportFilterError) return Response.json({ ok: false, error: e.message }, { status: 400 });

@@ -53,14 +53,36 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-async function fetchFile(url: string): Promise<{ blob: Blob; name: string }> {
+async function fetchOnce(url: string): Promise<{ blob: Blob; name: string }> {
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) {
     const j = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(j?.error ?? `Xato ${res.status}`);
+    const err = new Error(
+      j?.error ??
+        (res.status >= 500
+          ? `server ${res.status} qaytardi (Cloudflare resurs chegarasi yoki vaqtinchalik xato)`
+          : `Xato ${res.status}`)
+    ) as Error & { retry?: boolean };
+    err.retry = res.status >= 500;
+    throw err;
   }
   const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "export.bin";
   return { blob: await res.blob(), name };
+}
+
+/** Download with up to 2 retries on 5xx / network errors. */
+async function fetchFile(url: string, label = "fayl"): Promise<{ blob: Blob; name: string }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetchOnce(url);
+    } catch (e) {
+      const retry = e instanceof TypeError || (e as { retry?: boolean }).retry;
+      if (!retry || attempt >= 3) {
+        throw new Error(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
 }
 
 /** Admin export UI: plan → per-part downloads, or everything in one ZIP built in the browser. */
@@ -116,7 +138,7 @@ export function ExportClient(props: {
 
   const one = (url: string, label: string) =>
     run(label, async () => {
-      const f = await fetchFile(url);
+      const f = await fetchFile(url, label.replace(/…$/, ""));
       save(f.blob, f.name);
     });
 
@@ -127,7 +149,7 @@ export function ExportClient(props: {
       const stamp = exportStamp(new Date());
       for (const pt of m.parts) {
         setBusy(`${pt.file} (${pt.n}/${m.parts.length})…`);
-        const f = await fetchFile(partUrl(pt, m.parts.length));
+        const f = await fetchFile(partUrl(pt, m.parts.length), pt.file);
         zip.file(f.name, await f.blob.arrayBuffer(), { compression: "STORE" });
       }
       setBusy("Taksonomiya…");

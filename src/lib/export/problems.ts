@@ -1,6 +1,5 @@
 import "server-only";
 
-import JSZip from "jszip";
 import { and, asc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -33,6 +32,7 @@ import {
   type ExportWarning,
   type IndexRow,
 } from "./format";
+import { streamToBytes, zipStream, type ZipEntry } from "./zip-stream";
 
 /**
  * Problems → import v3 ZIP parts (docs/format-spec.md §1, the
@@ -566,19 +566,35 @@ export interface BuiltPart {
   warnings: ExportWarning[];
 }
 
+export interface StreamedPart {
+  /** Problems in the part (known before streaming starts). */
+  count: number;
+  /** Images the part references (some may turn out missing). */
+  plannedImages: number;
+  /** The ZIP, produced as it is read. */
+  stream: ReadableStream<Uint8Array>;
+  /** Settles once the stream has been read to the end. */
+  done: Promise<{ imageCount: number; warnings: ExportWarning[] }>;
+}
+
+/** Images fetched ahead of the writer: bounds memory to a few images. */
+const LOOKAHEAD = 4;
+
 /**
  * One problems_NN.zip: the filter's problems with codes in [from, to].
- * Images go in byte for byte (STORE); a missing one keeps its original
- * reference and is reported in `_eksport_ogohlantirishlar.csv`.
+ * Streamed (see ./zip-stream.ts): each image is fetched, written and
+ * dropped, so a 20 MB part fits a 128 MB Worker. Images go in byte for
+ * byte; a missing one keeps its original reference and is reported in
+ * `_eksport_ogohlantirishlar.csv` at the end of the archive.
  */
-export async function buildPart(params: {
+export async function streamPart(params: {
   ownerId: string;
   filter: ExportFilter;
   baseUrl: string;
   from: string;
   to: string;
   fetchBytes: FetchBytes;
-}): Promise<BuiltPart> {
+}): Promise<StreamedPart> {
   const { ownerId, filter, baseUrl, from, to, fetchBytes } = params;
   const taxo = await loadTaxonomy(ownerId);
   const tidx = indexTaxonomy(taxo);
@@ -589,41 +605,57 @@ export async function buildPart(params: {
   const plans = list.map((p) => planProblem(p, tidx, baseUrl));
   const stems = assignStems(plans);
 
-  const keys = [...new Set(plans.flatMap((pl) => pl.imageKeys))];
-  const fetched = await mapLimit(keys, 5, async (k) => {
-    try {
-      return await fetchBytes(k);
-    } catch {
-      return null;
+  // Every (problem, image) in write order, fetched LOOKAHEAD ahead.
+  const queue = plans.flatMap((pl) => pl.imageKeys.map((k) => ({ pl, k })));
+  const pending: Promise<Uint8Array | null>[] = [];
+  let started = 0;
+  const fill = () => {
+    while (started < queue.length && pending.length < LOOKAHEAD) {
+      const k = queue[started++]!.k;
+      pending.push(fetchBytes(k).catch(() => null));
     }
-  });
-  const bytesByKey = new Map<string, Uint8Array>();
-  keys.forEach((k, i) => {
-    const b = fetched[i];
-    if (b) bytesByKey.set(k, b);
-  });
+  };
 
-  const zip = new JSZip();
   const warnings: ExportWarning[] = [];
   let imageCount = 0;
-  for (const pl of plans) {
-    const stem = stems.get(pl.problem.id)!;
-    const names = imageNames(pl, stem);
-    for (const k of pl.imageKeys) {
-      const b = bytesByKey.get(k);
-      if (!b) {
-        names.delete(k);
-        warnings.push({ ref: pl.problem.code, level: "xato", message: `rasm omborda topilmadi: ${k} (havola o'zgarmay qoldi)` });
-        continue;
+  let settle!: (v: { imageCount: number; warnings: ExportWarning[] }) => void;
+  const done = new Promise<{ imageCount: number; warnings: ExportWarning[] }>((r) => (settle = r));
+
+  async function* entries(): AsyncGenerator<ZipEntry> {
+    for (const pl of plans) {
+      const stem = stems.get(pl.problem.id)!;
+      const names = imageNames(pl, stem);
+      for (const k of pl.imageKeys) {
+        fill();
+        const b = await pending.shift()!;
+        if (!b) {
+          names.delete(k);
+          warnings.push({ ref: pl.problem.code, level: "xato", message: `rasm omborda topilmadi: ${k} (havola o'zgarmay qoldi)` });
+          continue;
+        }
+        imageCount++;
+        yield { name: `images/${names.get(k)}`, data: b };
       }
-      zip.file(`images/${names.get(k)}`, b, { compression: "STORE" });
-      imageCount++;
+      yield { name: `problems/${stem}.md`, data: new TextEncoder().encode(renderProblem(pl, names, baseUrl).md) };
     }
-    zip.file(`problems/${stem}.md`, renderProblem(pl, names, baseUrl).md, { compression: "DEFLATE" });
+    if (warnings.length) {
+      yield { name: "_eksport_ogohlantirishlar.csv", data: new TextEncoder().encode(warningsCsv(warnings)) };
+    }
+    settle({ imageCount, warnings });
   }
-  if (warnings.length) {
-    zip.file("_eksport_ogohlantirishlar.csv", warningsCsv(warnings));
-  }
-  const out = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
-  return { zip: out, count: list.length, imageCount, warnings };
+
+  return {
+    count: list.length,
+    plannedImages: queue.length,
+    stream: zipStream(entries()),
+    done,
+  };
+}
+
+/** The same part as one byte array (CLI, smokes). */
+export async function buildPart(params: Parameters<typeof streamPart>[0]): Promise<BuiltPart> {
+  const part = await streamPart(params);
+  const zip = await streamToBytes(part.stream);
+  const { imageCount, warnings } = await part.done;
+  return { zip, count: part.count, imageCount, warnings };
 }

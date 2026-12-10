@@ -44,7 +44,7 @@ import { insertTestsBulk } from "../src/lib/tests/mutations";
 import { parseTestInput } from "../src/lib/tests/validate";
 import { testQuestions } from "../src/db/schema";
 import { formatProblemCode } from "../src/lib/problems/codes";
-import { buildManifest, buildPart, type FetchBytes, type SizeOf } from "../src/lib/export/problems";
+import { buildManifest, buildPart, streamPart, type FetchBytes, type SizeOf } from "../src/lib/export/problems";
 import { buildTaxonomyExport } from "../src/lib/export/taxonomy";
 import { buildTestsExport } from "../src/lib/export/tests";
 import { indexCsv, problemMarkdown } from "../src/lib/export/format";
@@ -536,6 +536,51 @@ async function main() {
     assert(b2.problems.length === 500 && b2.bundleErrors.length === 0, "part 2 parses (≤ 500)");
     assert(big.index[500]!.zip_file === "problems_02.zip", "index zip_file");
     console.log("[11] 1001 problems → 500 + 500 + 1, each part parses");
+
+    // ---- Streaming: images are fetched as the ZIP is read ----------------
+    {
+      const keys = Array.from({ length: 40 }, (_, i) => `problems/stream/${i}.png`);
+      keys.forEach((k, i) => store.set(k, png(100 + i, 512 * 1024)));
+      const many2 = await nextProblemCodes(4);
+      const ins = await db
+        .insert(problems)
+        .values(
+          many2.map((code, j) => ({
+            code,
+            bodyMd: keys.slice(j * 10, j * 10 + 10).map((k) => `![](r2:${k})`).join("\n\n"),
+            sourceId: cs!.id,
+            createdBy: C,
+          }))
+        )
+        .returning({ id: problems.id });
+      await db.insert(problemTopics).values(ins.map((p) => ({ problemId: p.id, topicId: ct!.id })));
+      await db.insert(problemAgeCategories).values(ins.map((p) => ({ problemId: p.id, ageCategoryId: ca!.id })));
+      let fetchedN = 0;
+      const counting: FetchBytes = async (k) => {
+        fetchedN++;
+        return fetchBytes(k);
+      };
+      const sp = await streamPart({ ownerId: C, filter: {}, baseUrl: "", from: many2[0]!, to: many2[3]!, fetchBytes: counting });
+      assert(sp.count === 4 && sp.plannedImages === 40, `stream plan ${sp.count}/${sp.plannedImages}`);
+      const reader = sp.stream.getReader();
+      const first = await reader.read();
+      const ahead = fetchedN;
+      assert(ahead <= 6, `only a few images fetched ahead (${ahead})`);
+      const chunks: Uint8Array[] = [first.value!];
+      for (;;) {
+        const r = await reader.read();
+        if (r.done) break;
+        chunks.push(r.value);
+      }
+      const zipBytes = Buffer.concat(chunks);
+      const sb = await parseBundle(new Uint8Array(zipBytes));
+      assert(sb.bundleErrors.length === 0 && sb.problems.length === 4 && sb.images.size === 40, `streamed zip parses: ${sb.bundleErrors}`);
+      const z = await JSZip.loadAsync(zipBytes);
+      const b0 = await z.file(`images/OLD-${many2[0]}_1.png`)!.async("uint8array");
+      assert(sha1(b0) === sha1(store.get(keys[0]!)!), "streamed image bytes");
+      assert((await sp.done).imageCount === 40, "done count");
+      console.log(`[11b] part streams: 40 × 512 KB images, ${ahead} fetched before the first chunk, ZIP parses`);
+    }
 
     // ---- Pure doc builder ---------------------------------------------
     const doc = problemMarkdown({
