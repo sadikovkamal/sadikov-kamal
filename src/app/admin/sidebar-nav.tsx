@@ -17,9 +17,11 @@ import {
   IdCard,
   History,
   FileUp,
+  FileDown,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { EXPORT_ENABLED } from "@/lib/export/config"; // export (temporary)
 
 export interface NavItem {
   href: string;
@@ -31,6 +33,8 @@ export interface NavItem {
   prefix?: boolean;
   /** Second key of the "G then …" shortcut. */
   goKey?: string;
+  /** Extra role check on top of the section's (e.g. admin-only items in a teacher section). */
+  visible?: (roles: NavRoles) => boolean;
 }
 
 export interface NavRoles {
@@ -69,6 +73,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
       { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },
       { href: "/admin/imports", label: "Importlar", icon: FileUp, prefix: true },
+      // export (temporary) — see src/lib/export/config.ts
+      ...(EXPORT_ENABLED
+        ? [{ href: "/admin/export", label: "Eksport", icon: FileDown, prefix: true, visible: (r: NavRoles) => r.admin }]
+        : []),
     ],
   },
   {
@@ -93,6 +101,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/admin/platform", label: "Platforma", icon: BarChart3, goKey: "P" },
       { href: "/admin/teachers", label: "O'qituvchilar", icon: IdCard, prefix: true },
       { href: "/admin/audit", label: "Audit jurnali", icon: History },
+      // export (temporary): admins without a teacher section see it here.
+      ...(EXPORT_ENABLED
+        ? [{ href: "/admin/export", label: "Eksport", icon: FileDown, prefix: true, visible: (r: NavRoles) => !r.teacher }]
+        : []),
     ],
   },
 ];
@@ -100,7 +112,10 @@ export const NAV_SECTIONS: NavSection[] = [
 const ALL_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
 export function visibleSections(roles: NavRoles): NavSection[] {
-  return NAV_SECTIONS.filter((s) => roles[s.role]);
+  return NAV_SECTIONS.filter((s) => roles[s.role]).map((s) => ({
+    ...s,
+    items: s.items.filter((i) => !i.visible || i.visible(roles)),
+  }));
 }
 
 /** Most-specific match wins. */

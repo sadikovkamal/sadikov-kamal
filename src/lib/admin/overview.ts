@@ -90,6 +90,11 @@ export const AUDIT_ACTIONS = {
   "submission.return": "Yechim qaytarildi",
   "test.regrade": "Test javoblari qayta baholandi",
   "import.undo": "Import bekor qilindi",
+  // export (temporary) — see src/lib/export/config.ts
+  "export.problems": "Eksport: masalalar rejasi",
+  "export.part": "Eksport: masalalar ZIP",
+  "export.taxonomy": "Eksport: taksonomiya",
+  "export.tests": "Eksport: testlar",
 } as const;
 
 export interface AuditRow {

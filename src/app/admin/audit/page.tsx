@@ -48,6 +48,15 @@ function describe(r: AuditRow): string {
     }
     case "test.regrade":
       return `${str(d.submissions)} ta javob qayta baholandi`;
+    // export (temporary) — see src/lib/export/config.ts
+    case "export.problems":
+      return `${str(d.owner)} · ${str(d.filter)}: ${str(d.problems)} ta masala, ${str(d.parts)} ta ZIP`;
+    case "export.part":
+      return `${str(d.owner)} · ${str(d.filter)}: ${str(d.file)} (${str(d.from)}–${str(d.to)}), ${str(d.problems)} ta masala, ${str(d.images)} ta rasm`;
+    case "export.taxonomy":
+      return `${str(d.owner)}: ${str(d.topics)} mavzu, ${str(d.sources)} manba, ${str(d.ageCategories)} yosh, ${str(d.methods)} metod`;
+    case "export.tests":
+      return `${str(d.owner)}: ${str(d.tests)} ta test`;
     case "import.undo":
       return `${str(d.kind)} · ${str(d.filename)}: ${str(d.deleted)} ta o'chirildi, ${str(d.kept)} ta qoldi`;
     case "course.archive":
