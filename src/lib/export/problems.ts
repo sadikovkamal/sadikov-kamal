@@ -25,6 +25,8 @@ import {
   nodeSlug,
   partFileName,
   problemMarkdown,
+  assertNoStorageRefs,
+  ExportIntegrityError,
   rewriteImageRefs,
   safeStem,
   wouldChangeOnImport,
@@ -319,8 +321,16 @@ function imageNames(pl: ProblemPlan, stem: string): Map<string, string> {
 function renderProblem(pl: ProblemPlan, names: Map<string, string>, baseUrl: string): { md: string; statement: string } {
   const p = pl.problem;
   const rw = (md: string) => rewriteImageRefs(md, baseUrl, names);
-  const body = [p.bodyMd, ...pl.standaloneKeys.map((k) => `![](r2:${k})`)].filter((x) => x !== "").join("\n\n");
-  const statement = rw(body);
+  // Images the body doesn't reference go at the end of `# Shart`, as
+  // `images/` refs to their own files — built here, not via an `r2:` ref
+  // and the rewrite, so no key (whatever characters it holds) can slip
+  // through as a storage ref.
+  const standalone = pl.standaloneKeys.map((k) => {
+    const name = names.get(k);
+    if (!name) throw new ExportIntegrityError(`${p.code}: rasm ${k} uchun fayl nomi yo'q`);
+    return `![](images/${name})`;
+  });
+  const statement = [rw(p.bodyMd), ...standalone].filter((x) => x !== "").join("\n\n");
   const md = problemMarkdown({
     externalId: p.externalId,
     level: p.level,
@@ -336,6 +346,7 @@ function renderProblem(pl: ProblemPlan, names: Map<string, string>, baseUrl: str
     solutions: p.solutions.map(rw),
     original: p.originalMd === null ? null : rw(p.originalMd),
   });
+  assertNoStorageRefs(`${p.code} (${p.externalId})`, md);
   return { md, statement };
 }
 
@@ -406,6 +417,8 @@ export interface Manifest {
   warnings: ExportWarning[];
   /** Problems that carry methods (the importer has no field for them). */
   withMethods: number;
+  /** Images storage doesn't have: the export can't be built until they are fixed. */
+  missingImages: { code: string; key: string }[];
 }
 
 /** Size of an image the `images` table doesn't know; null = not in storage. */
@@ -463,10 +476,12 @@ export async function buildManifest(params: {
     if (s == null) missing.add(k);
     else known.set(k, s);
   });
+  const missingImages: Manifest["missingImages"] = [];
   for (const pl of plans) {
     for (const k of pl.imageKeys) {
       if (missing.has(k)) {
-        warnings.push({ ref: pl.problem.code, level: "xato", message: `rasm omborda topilmadi: ${k} (havola o'zgarmay qoladi)` });
+        missingImages.push({ code: pl.problem.code, key: k });
+        warnings.push({ ref: pl.problem.code, level: "xato", message: `rasm omborda topilmadi: ${k} — eksport to'xtaydi` });
       }
     }
   }
@@ -525,8 +540,9 @@ export async function buildManifest(params: {
     });
     const stems = assignStems(g.plans);
     for (const pl of g.plans) {
+      // Every image gets its file (a part that can't read one fails, see
+      // streamPart), so the count here is the count in the ZIP.
       const names = imageNames(pl, stems.get(pl.problem.id)!);
-      for (const k of missing) names.delete(k);
       const { statement } = renderProblem(pl, names, baseUrl);
       index.push({
         platform_code: pl.problem.code,
@@ -536,7 +552,7 @@ export async function buildManifest(params: {
         topic_slugs: pl.topicSlugs,
         age_slugs: pl.ageSlugs,
         level: pl.problem.level,
-        image_count: pl.imageKeys.length,
+        image_count: names.size,
         solution_count: pl.problem.solutions.filter((s) => s.trim()).length,
         has_answer: !!pl.problem.answerMd?.trim(),
         statement_chars: [...statement].length,
@@ -551,10 +567,23 @@ export async function buildManifest(params: {
     index,
     warnings,
     withMethods: list.filter((p) => p.methodIds.length > 0).length,
+    missingImages,
   };
 }
 
 // ---------------------------------------------------------------- part
+
+/** An image of the part couldn't be read: the part (and the export) stops. */
+export class ExportImageError extends Error {
+  constructor(
+    readonly code: string,
+    readonly key: string,
+    reason: string
+  ) {
+    super(`${code}: rasmni ombordan o'qib bo'lmadi — ${key} (${reason}). Eksport to'xtatildi.`);
+    this.name = "ExportImageError";
+  }
+}
 
 /** Raw bytes of a stored image; throws when it can't be read. */
 export type FetchBytes = (storageKey: string) => Promise<Uint8Array>;
@@ -569,7 +598,7 @@ export interface BuiltPart {
 export interface StreamedPart {
   /** Problems in the part (known before streaming starts). */
   count: number;
-  /** Images the part references (some may turn out missing). */
+  /** Image files the part holds (all of them, or the stream fails). */
   plannedImages: number;
   /** The ZIP, produced as it is read. */
   stream: ReadableStream<Uint8Array>;
@@ -584,8 +613,9 @@ const LOOKAHEAD = 4;
  * One problems_NN.zip: the filter's problems with codes in [from, to].
  * Streamed (see ./zip-stream.ts): each image is fetched, written and
  * dropped, so a 20 MB part fits a 128 MB Worker. Images go in byte for
- * byte; a missing one keeps its original reference and is reported in
- * `_eksport_ogohlantirishlar.csv` at the end of the archive.
+ * byte. An image that can't be read, or a `.md` that would still hold an
+ * `r2:` ref, errors the stream (ExportImageError / ExportIntegrityError):
+ * no ZIP with a lost image is ever completed.
  */
 export async function streamPart(params: {
   ownerId: string;
@@ -607,12 +637,12 @@ export async function streamPart(params: {
 
   // Every (problem, image) in write order, fetched LOOKAHEAD ahead.
   const queue = plans.flatMap((pl) => pl.imageKeys.map((k) => ({ pl, k })));
-  const pending: Promise<Uint8Array | null>[] = [];
+  const pending: Promise<Uint8Array | Error>[] = [];
   let started = 0;
   const fill = () => {
     while (started < queue.length && pending.length < LOOKAHEAD) {
       const k = queue[started++]!.k;
-      pending.push(fetchBytes(k).catch(() => null));
+      pending.push(fetchBytes(k).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))));
     }
   };
 
@@ -628,15 +658,18 @@ export async function streamPart(params: {
       for (const k of pl.imageKeys) {
         fill();
         const b = await pending.shift()!;
-        if (!b) {
-          names.delete(k);
-          warnings.push({ ref: pl.problem.code, level: "xato", message: `rasm omborda topilmadi: ${k} (havola o'zgarmay qoldi)` });
-          continue;
+        if (b instanceof Error) {
+          const err = new ExportImageError(pl.problem.code, k, b.message);
+          console.error("[export]", err.message);
+          throw err;
         }
         imageCount++;
         yield { name: `images/${names.get(k)}`, data: b };
       }
       yield { name: `problems/${stem}.md`, data: new TextEncoder().encode(renderProblem(pl, names, baseUrl).md) };
+    }
+    if (imageCount !== queue.length) {
+      throw new ExportIntegrityError(`ZIP'da ${imageCount} ta rasm, rejada ${queue.length} ta — eksport to'xtatildi`);
     }
     if (warnings.length) {
       yield { name: "_eksport_ogohlantirishlar.csv", data: new TextEncoder().encode(warningsCsv(warnings)) };
@@ -658,4 +691,33 @@ export async function buildPart(params: Parameters<typeof streamPart>[0]): Promi
   const zip = await streamToBytes(part.stream);
   const { imageCount, warnings } = await part.done;
   return { zip, count: part.count, imageCount, warnings };
+}
+
+/**
+ * Which images of the part [from, to] storage can't give (a part whose
+ * stream failed: the browser can't read the stream's error, so it asks
+ * this for the reason). Reads every image once; nothing is kept.
+ */
+export async function checkPartImages(params: {
+  ownerId: string;
+  filter: ExportFilter;
+  baseUrl: string;
+  from: string;
+  to: string;
+  fetchBytes: FetchBytes;
+}): Promise<{ code: string; key: string; reason: string }[]> {
+  const { ownerId, filter, baseUrl, from, to, fetchBytes } = params;
+  const taxo = await loadTaxonomy(ownerId);
+  const tidx = indexTaxonomy(taxo);
+  const list = await loadProblems(ownerId, filter, taxo, { from, to });
+  const pairs = list.map((p) => planProblem(p, tidx, baseUrl)).flatMap((pl) => pl.imageKeys.map((key) => ({ code: pl.problem.code, key })));
+  const res = await mapLimit(pairs, 4, async ({ code, key }) => {
+    try {
+      await fetchBytes(key);
+      return null;
+    } catch (e) {
+      return { code, key, reason: e instanceof Error ? e.message : String(e) };
+    }
+  });
+  return res.filter((x) => x !== null);
 }

@@ -1,6 +1,7 @@
 import { auditExport, exportGate, resolveTarget } from "@/lib/export/auth";
 import { buildManifest, ExportFilterError } from "@/lib/export/problems";
-import { getObjectSize, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { imageSize } from "@/lib/export/storage";
+import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET(request: Request): Promise<Response> {
       ownerId: target.owner.id,
       filter: target.filter,
       baseUrl: getR2PublicUrlOrEmpty(),
-      sizeOf: getObjectSize,
+      sizeOf: imageSize,
       deep: params.get("deep") === "1",
     });
     await auditExport(gate.user, "export.problems", target, {

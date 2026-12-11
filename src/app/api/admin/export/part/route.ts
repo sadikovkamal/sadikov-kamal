@@ -1,7 +1,8 @@
 import { auditExport, exportGate, PROBLEM_CODE, resolveTarget } from "@/lib/export/auth";
 import { partFileName } from "@/lib/export/format";
-import { ExportFilterError, streamPart } from "@/lib/export/problems";
-import { getObjectBytes, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { checkPartImages, ExportFilterError, streamPart } from "@/lib/export/problems";
+import { readImageBytes } from "@/lib/export/storage";
+import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,10 @@ export const dynamic = "force-dynamic";
  * One problems_NN.zip (import v3: problems/*.md + images/) — the
  * filter's problems with codes in [from, to], as planned by the
  * manifest, streamed. Reads only; one audit row.
+ *
+ * `&check=1`: no ZIP — JSON { ok, missing: [{code, key, reason}] }, the
+ * images of the part storage can't give. A part's stream stops at such an
+ * image (a lost image is never exported), and the browser asks this then.
  */
 export async function GET(request: Request): Promise<Response> {
   const gate = await exportGate();
@@ -27,6 +32,23 @@ export async function GET(request: Request): Promise<Response> {
   }
   const file = partFileName(n, total);
 
+  if (params.get("check") === "1") {
+    try {
+      const missing = await checkPartImages({
+        ownerId: target.owner.id,
+        filter: target.filter,
+        baseUrl: getR2PublicUrlOrEmpty(),
+        from,
+        to,
+        fetchBytes: readImageBytes,
+      });
+      return Response.json({ ok: true, missing }, { headers: { "Cache-Control": "private, no-store" } });
+    } catch (e) {
+      console.error("[export] part check failed", e);
+      return Response.json({ ok: false, error: "Rasmlarni tekshirib bo'lmadi" }, { status: 500 });
+    }
+  }
+
   try {
     // Streamed: images are fetched, written and dropped one by one, so a
     // 20 MB part stays well inside the Worker's 128 MB (a buffered ZIP
@@ -37,7 +59,7 @@ export async function GET(request: Request): Promise<Response> {
       baseUrl: getR2PublicUrlOrEmpty(),
       from,
       to,
-      fetchBytes: (k) => getObjectBytes(k),
+      fetchBytes: readImageBytes,
     });
     await auditExport(gate.user, "export.part", target, {
       file,

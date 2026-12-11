@@ -82,14 +82,24 @@ async function main() {
 
     const m = await get(routes[0]!, as.admin);
     assert(m.status === 200, `manifest ${m.status}`);
-    const mj = (await m.json()) as { total: number; parts: { file: string; from: string; to: string }[]; index: unknown[] };
-    assert(mj.total === 2 && mj.parts.length === 1 && mj.index.length === 2, JSON.stringify(mj));
+    const mj = (await m.json()) as {
+      total: number;
+      parts: { file: string; from: string; to: string }[];
+      index: unknown[];
+      missingImages: unknown[];
+    };
+    assert(mj.total === 2 && mj.parts.length === 1 && mj.index.length === 2 && mj.missingImages.length === 0, JSON.stringify(mj));
 
     const part = await get(routes[1]!, as.admin);
     assert(part.status === 200 && part.headers.get("content-disposition")?.includes("problems_01.zip"), `part ${part.status}`);
     const z = await JSZip.loadAsync(await part.arrayBuffer());
     const md = await z.file(`problems/OLD-${codes[0]}.md`)!.async("string");
     assert(md.includes(`Shart ${codes[0]}: $\\frac{1}{2}$`), "formula verbatim over HTTP");
+    assert(!md.includes("](r2:"), "no r2: ref over HTTP");
+    const chk = await get(`${routes[1]}&check=1`, as.admin);
+    const cj = (await chk.json()) as { ok: boolean; missing: unknown[] };
+    assert(chk.status === 200 && cj.ok && cj.missing.length === 0, `part check ${chk.status} ${JSON.stringify(cj)}`);
+    assert((await get(`${routes[1]}&check=1`, as.teacher)).status === 403, "part check is admin-only");
 
     const tax = await get(routes[2]!, as.admin);
     assert(tax.status === 200 && tax.headers.get("content-disposition")?.includes("taksonomiya.zip"), `taxonomy ${tax.status}`);

@@ -62,6 +62,33 @@ export function rewriteImageRefs(
   });
 }
 
+/**
+ * A storage ref left in exported text (`](r2:…`): the importer can't
+ * resolve it and the image would be lost, so the export must never write
+ * one. Checked on every `.md` before it goes into a ZIP.
+ */
+const STORAGE_REF_RE = /\]\(\s*r2:/;
+
+export function hasStorageRef(text: string): boolean {
+  return STORAGE_REF_RE.test(text);
+}
+
+/** Thrown when exported text still points at storage; stops the export. */
+export class ExportIntegrityError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExportIntegrityError";
+  }
+}
+
+/** Throws if `text` (the file `file`) still holds a `](r2:` reference. */
+export function assertNoStorageRefs(file: string, text: string): void {
+  const m = /.*\]\(\s*r2:[^)\n]*\)?.*/.exec(text);
+  if (m) {
+    throw new ExportIntegrityError(`${file}: rasm havolasi "r2:" bo'lib qoldi (${m[0].trim().slice(0, 120)}) — eksport to'xtatildi`);
+  }
+}
+
 /** YAML scalar: JSON strings are valid YAML double-quoted scalars. */
 const q = (s: string) => JSON.stringify(s);
 

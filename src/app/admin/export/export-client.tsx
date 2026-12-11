@@ -11,6 +11,7 @@ import {
   type ExportWarning,
   type IndexRow,
 } from "@/lib/export/format";
+import { verifyPartZip } from "@/lib/export/verify";
 
 export interface Option {
   id: string;
@@ -37,6 +38,7 @@ interface Manifest {
   index: IndexRow[];
   warnings: ExportWarning[];
   withMethods: number;
+  missingImages: { code: string; key: string }[];
 }
 
 const select = "inp h-11 w-full text-base sm:h-[30px] sm:text-[12.5px]";
@@ -115,6 +117,35 @@ export function ExportClient(props: {
   const partUrl = (pt: Part, total: number) =>
     `/api/admin/export/part?${query({ from: pt.from, to: pt.to, n: pt.n, total })}`;
 
+  /**
+   * One part, checked: every planned image file is there and no `.md`
+   * still points at storage (`](r2:`). The server stops a part's stream at
+   * an image it can't read; the reason is then asked with `&check=1`.
+   */
+  const getPart = async (pt: Part, total: number) => {
+    let f: { blob: Blob; name: string };
+    try {
+      f = await fetchFile(partUrl(pt, total), pt.file);
+    } catch (e) {
+      const res = await fetch(`/api/admin/export/part?${query({ from: pt.from, to: pt.to, n: pt.n, total, check: 1 })}`, {
+        cache: "no-store",
+      }).catch(() => null);
+      const j = (await res?.json().catch(() => null)) as { missing?: { code: string; key: string; reason: string }[] } | null;
+      if (j?.missing?.length) {
+        const list = j.missing.slice(0, 5).map((x) => `${x.code}: ${x.key} (${x.reason})`).join("; ");
+        throw new Error(`${pt.file}: ${j.missing.length} ta rasmni ombordan o'qib bo'lmadi — eksport to'xtatildi. ${list}`);
+      }
+      throw e;
+    }
+    const { default: JSZip } = await import("jszip");
+    await verifyPartZip(await JSZip.loadAsync(await f.blob.arrayBuffer()), {
+      file: pt.file,
+      problems: pt.count,
+      images: pt.imageCount,
+    });
+    return f;
+  };
+
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     setError(null);
@@ -149,7 +180,7 @@ export function ExportClient(props: {
       const stamp = exportStamp(new Date());
       for (const pt of m.parts) {
         setBusy(`${pt.file} (${pt.n}/${m.parts.length})…`);
-        const f = await fetchFile(partUrl(pt, m.parts.length), pt.file);
+        const f = await getPart(pt, m.parts.length);
         zip.file(f.name, await f.blob.arrayBuffer(), { compression: "STORE" });
       }
       setBusy("Taksonomiya…");
@@ -183,6 +214,7 @@ export function ExportClient(props: {
     });
 
   const errors = manifest?.warnings.filter((w) => w.level === "xato").length ?? 0;
+  const blocked = (manifest?.missingImages.length ?? 0) > 0;
   const notes = (manifest?.warnings.length ?? 0) - errors;
 
   return (
@@ -289,7 +321,7 @@ export function ExportClient(props: {
                 type="button"
                 className="btn p sm"
                 onClick={() => all(manifest)}
-                disabled={!!busy || manifest.total === 0}
+                disabled={!!busy || manifest.total === 0 || blocked}
               >
                 Hammasini bitta ZIP
               </button>
@@ -312,6 +344,19 @@ export function ExportClient(props: {
             </>
           }
         >
+          {blocked && (
+            <div className="px-4 pt-3">
+              <Notice
+                tone="err"
+                title={`${manifest.missingImages.length} ta rasm omborda topilmadi — eksport qilinmaydi (rasm yo'qolmasligi uchun)`}
+              >
+                {manifest.missingImages
+                  .slice(0, 10)
+                  .map((x) => `${x.code}: ${x.key}`)
+                  .join(", ")}
+              </Notice>
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5 px-4 pt-3">
             <StatusChip tone="neutral" dot={false}>Filtr: {manifest.filterLabel}</StatusChip>
             {errors > 0 && <StatusChip tone="err" dot={false}>{errors} ta import xatosi bo&apos;ladi</StatusChip>}
@@ -348,8 +393,13 @@ export function ExportClient(props: {
                       <button
                         type="button"
                         className="btn sm"
-                        disabled={!!busy}
-                        onClick={() => one(partUrl(pt, manifest.parts.length), `${pt.file}…`)}
+                        disabled={!!busy || blocked}
+                        onClick={() =>
+                          run(`${pt.file}…`, async () => {
+                            const f = await getPart(pt, manifest.parts.length);
+                            save(f.blob, f.name);
+                          })
+                        }
                       >
                         Yuklab olish
                       </button>

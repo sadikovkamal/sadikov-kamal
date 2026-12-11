@@ -44,10 +44,11 @@ import { insertTestsBulk } from "../src/lib/tests/mutations";
 import { parseTestInput } from "../src/lib/tests/validate";
 import { testQuestions } from "../src/db/schema";
 import { formatProblemCode } from "../src/lib/problems/codes";
-import { buildManifest, buildPart, streamPart, type FetchBytes, type SizeOf } from "../src/lib/export/problems";
+import { buildManifest, buildPart, ExportImageError, streamPart, type FetchBytes, type SizeOf } from "../src/lib/export/problems";
+import { verifyPartZip } from "../src/lib/export/verify";
 import { buildTaxonomyExport } from "../src/lib/export/taxonomy";
 import { buildTestsExport } from "../src/lib/export/tests";
-import { indexCsv, problemMarkdown } from "../src/lib/export/format";
+import { assertNoStorageRefs, ExportIntegrityError, hasStorageRef, indexCsv, problemMarkdown } from "../src/lib/export/format";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
@@ -162,7 +163,9 @@ async function main() {
     // ---- Problems ------------------------------------------------------
     const codes = await nextProblemCodes(5);
     const imgBody = "problems/smoke/body.png";
-    const imgLoose = "problems/smoke/loose.png";
+    // Shaped like the rows an outside (MCP) upload left: an `images` row
+    // under problems/mcp/, not referenced in the body.
+    const imgLoose = "problems/mcp/aB3xYz9QwErTy12.png";
     const imgSol = "problems/smoke/sol.png";
     store.set(imgBody, png(1));
     store.set(imgLoose, png(2, 80));
@@ -316,6 +319,23 @@ async function main() {
     assert(md3.includes("level: 0"), "level 0 kept");
     const mdNoLevel = await zipA.file(`problems/OLD-${codes[2]}.md`)!.async("string");
     assert(!mdNoLevel.includes("level:"), "null level not written");
+    // The loose (unreferenced) image: its own file, an images/ ref at the end of # Shart.
+    assert(
+      /\n\n!\[\]\(images\/OLD-P\d+_2\.png\)\n\n# Javob/.test(mdNoLevel) || /\n\n!\[\]\(images\/OLD-P\d+_2\.png\)\n*$/.test(mdNoLevel.split("# Yechim")[0]!),
+      `loose image ref:\n${mdNoLevel}`
+    );
+    for (const n of mdNames) {
+      const t = await zipA.file(n)!.async("string");
+      assert(!hasStorageRef(t) && !t.includes("](r2:"), `${n} still has an r2: ref`);
+    }
+    // index.csv image_count = the image files of that problem in its ZIP.
+    for (const r of manifest.index) {
+      const stem = r.external_id.replace(/[^A-Za-z0-9._-]/g, "_");
+      const files = imgs.filter((n) => n.startsWith(`images/${stem}_`)).length;
+      assert(r.image_count === files, `${r.platform_code} image_count ${r.image_count} ≠ ${files} files`);
+    }
+    await verifyPartZip(zipA, { file: "problems_01.zip", problems: manifest.parts[0]!.count, images: manifest.parts[0]!.imageCount });
+    assert(manifest.missingImages.length === 0, "nothing missing");
     console.log("[3] files: <external_id>.md, images/<external_id>_<n>.png, old- slugs, empty sections omitted, no BOM");
 
     // ---- Taxonomy files -----------------------------------------------
@@ -580,6 +600,70 @@ async function main() {
       assert(sha1(b0) === sha1(store.get(keys[0]!)!), "streamed image bytes");
       assert((await sp.done).imageCount === 40, "done count");
       console.log(`[11b] part streams: 40 × 512 KB images, ${ahead} fetched before the first chunk, ZIP parses`);
+    }
+
+    // ---- Images that must never be lost ----------------------------------
+    {
+      const [okCode, lostCode] = await nextProblemCodes(2);
+      // A key the ref regex can't match (space, parentheses): still a file.
+      const odd = "problems/mcp/Rasm (1) a.png";
+      const lost = "problems/mcp/yoq-rasm.png";
+      store.set(odd, png(7, 70));
+      const ins = await db
+        .insert(problems)
+        .values([
+          { code: okCode!, bodyMd: "Havolasiz rasm bor.", sourceId: cs!.id, createdBy: C },
+          { code: lostCode!, bodyMd: "Rasmi omborda yo'q.", sourceId: cs!.id, createdBy: C },
+        ])
+        .returning({ id: problems.id });
+      await db.insert(problemTopics).values(ins.map((p) => ({ problemId: p.id, topicId: ct!.id })));
+      await db.insert(problemAgeCategories).values(ins.map((p) => ({ problemId: p.id, ageCategoryId: ca!.id })));
+      await db.insert(images).values([
+        { problemId: ins[0]!.id, storageKey: odd, sizeBytes: 70, originalFilename: "a.png", mimeType: "image/png" },
+        { problemId: ins[1]!.id, storageKey: lost, sizeBytes: 50, originalFilename: "b.png", mimeType: "image/png" },
+      ]);
+
+      const okPart = await buildPart({ ownerId: C, filter: {}, baseUrl: "", from: okCode!, to: okCode!, fetchBytes });
+      const zo = await JSZip.loadAsync(okPart.zip);
+      const mdOk = await zo.file(`problems/OLD-${okCode}.md`)!.async("string");
+      assert(mdOk.includes(`Havolasiz rasm bor.\n\n![](images/OLD-${okCode}_1.png)\n`) && !hasStorageRef(mdOk), mdOk);
+      assert(sha1(await zo.file(`images/OLD-${okCode}_1.png`)!.async("uint8array")) === sha1(store.get(odd)!), "odd-key image bytes");
+      const ob = await parseBundle(okPart.zip);
+      assert(ob.bundleErrors.length === 0 && ob.images.size === 1, `odd-key part parses: ${ob.bundleErrors}`);
+
+      // An image storage can't give: the part fails, no ZIP is completed.
+      let failed: unknown = null;
+      try {
+        await buildPart({ ownerId: C, filter: {}, baseUrl: "", from: lostCode!, to: lostCode!, fetchBytes });
+      } catch (e) {
+        failed = e;
+      }
+      assert(failed instanceof ExportImageError && failed.key === lost && failed.code === lostCode, `missing image stops: ${failed}`);
+      // A body ref to a missing key is caught already at plan time.
+      await db.update(problems).set({ bodyMd: "Rasm: ![](r2:problems/mcp/yoq-2.png)" }).where(eq(problems.id, ins[1]!.id));
+      const m2 = await buildManifest({ ownerId: C, filter: {}, baseUrl: "", sizeOf });
+      assert(
+        m2.missingImages.length === 1 && m2.missingImages[0]!.code === lostCode && m2.missingImages[0]!.key === "problems/mcp/yoq-2.png",
+        `missingImages ${JSON.stringify(m2.missingImages)}`
+      );
+
+      // The guard itself, and the part check.
+      let guard: unknown = null;
+      try {
+        assertNoStorageRefs("x.md", "Matn\n\n![](r2:problems/mcp/k.png)\n");
+      } catch (e) {
+        guard = e;
+      }
+      assert(guard instanceof ExportIntegrityError, "](r2: in an .md stops the export");
+      let short: unknown = null;
+      try {
+        await verifyPartZip(zo, { file: "p.zip", problems: 1, images: 2 });
+      } catch (e) {
+        short = e;
+      }
+      assert(short instanceof ExportIntegrityError, "fewer image files than planned stops the export");
+      await db.delete(problems).where(inArray(problems.id, ins.map((p) => p.id)));
+      console.log("[11c] loose image under any key → images/ file + ref; missing image or r2: ref → export stops");
     }
 
     // ---- Pure doc builder ---------------------------------------------

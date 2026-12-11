@@ -25,7 +25,9 @@ import { exportStamp, indexCsv, readmeText, warningsCsv } from "../src/lib/expor
 import { buildManifest, buildPart, loadTaxonomy, type ExportFilter } from "../src/lib/export/problems";
 import { buildTaxonomyExport } from "../src/lib/export/taxonomy";
 import { buildTestsExport } from "../src/lib/export/tests";
-import { getObjectBytes, getObjectSize, getR2PublicUrlOrEmpty } from "../src/lib/storage/r2";
+import { imageSize, readImageBytes } from "../src/lib/export/storage";
+import { verifyPartZip } from "../src/lib/export/verify";
+import { getR2PublicUrlOrEmpty } from "../src/lib/storage/r2";
 
 function arg(name: string): string | null {
   const i = process.argv.indexOf(`--${name}`);
@@ -62,17 +64,22 @@ async function main() {
       .join(", ") || "hammasi";
 
   const baseUrl = getR2PublicUrlOrEmpty();
-  if (!baseUrl) console.warn("! R2 sozlanmagan: rasmlar yuklanmaydi (ogohlantirishlarga yoziladi)");
-  const fetchBytes = (k: string) => getObjectBytes(k);
+  if (!baseUrl) console.warn("! R2 sozlanmagan: rasmli masala uchraganda eksport to'xtaydi");
+  const fetchBytes = readImageBytes;
 
   console.log(`${owner.fullName}: reja tuzilmoqda (${filterLabel})…`);
-  const m = await buildManifest({ ownerId: owner.id, filter, baseUrl, sizeOf: getObjectSize, deep: process.argv.includes("--deep") });
+  const m = await buildManifest({ ownerId: owner.id, filter, baseUrl, sizeOf: imageSize, deep: process.argv.includes("--deep") });
   console.log(`  ${m.total} ta masala, ${m.parts.length} ta ZIP, ${m.warnings.length} ta ogohlantirish`);
+  if (m.missingImages.length) {
+    for (const x of m.missingImages.slice(0, 50)) console.error(`  ! ${x.code}: ${x.key}`);
+    throw new Error(`${m.missingImages.length} ta rasm omborda topilmadi — eksport to'xtatildi`);
+  }
 
   const zip = new JSZip();
   const warnings = [...m.warnings];
   for (const pt of m.parts) {
     const part = await buildPart({ ownerId: owner.id, filter, baseUrl, from: pt.from, to: pt.to, fetchBytes });
+    await verifyPartZip(await JSZip.loadAsync(part.zip), { file: pt.file, problems: pt.count, images: pt.imageCount });
     zip.file(pt.file, part.zip, { compression: "STORE" });
     warnings.push(...part.warnings);
     console.log(`  ${pt.file}: ${part.count} masala, ${part.imageCount} rasm, ${(part.zip.byteLength / 1024 / 1024).toFixed(1)} MB`);

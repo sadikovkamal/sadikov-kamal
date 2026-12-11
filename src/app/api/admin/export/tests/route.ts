@@ -2,7 +2,8 @@ import JSZip from "jszip";
 import { auditExport, exportGate, fileResponse, resolveTarget } from "@/lib/export/auth";
 import { warningsCsv } from "@/lib/export/format";
 import { buildTestsExport } from "@/lib/export/tests";
-import { getObjectBytes, getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { readImageBytes } from "@/lib/export/storage";
+import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET(request: Request): Promise<Response> {
     const out = await buildTestsExport({
       ownerId: target.owner.id,
       baseUrl: getR2PublicUrlOrEmpty(),
-      fetchBytes: (k) => getObjectBytes(k),
+      fetchBytes: readImageBytes,
     });
     await auditExport(gate.user, "export.tests", { ...target, filterLabel: "hammasi" }, {
       tests: out.count,
