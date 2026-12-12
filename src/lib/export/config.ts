@@ -27,9 +27,26 @@ export const PART_LIMITS = {
   maxProblems: 500,
   /** Markdown + image bytes, before zipping. */
   maxBytes: 24 * 1024 * 1024,
-  /** Image files in one part — also bounds the R2 fetches of one request. */
-  maxImages: 900,
+  /**
+   * Image files in one part. Each is one R2 read, and a Worker request may
+   * make only 50 subrequests (Workers Free plan): past that every read fails
+   * with "Too many subrequests". 40 leaves room for the database connection
+   * and a retry. Raise it only with a plan / `limits.subrequests` that
+   * allows more.
+   */
+  maxImages: 40,
 } as const;
+
+/**
+ * Storage lookups the plan (manifest) request makes for images the
+ * `images` table doesn't size (answer, solution, original-text refs), for
+ * the same subrequest budget. Keys past it aren't checked at plan time; a
+ * part that can't read one still stops with the reason.
+ */
+export const MAX_PLAN_LOOKUPS = 40;
+
+/** Size assumed for an image the plan didn't look up (for the byte budget). */
+export const UNCHECKED_IMAGE_BYTES = 512 * 1024;
 
 /** Rows per taxonomy / tests XLSX (the importers' MAX_ROWS). */
 export const XLSX_MAX_ROWS = 500;

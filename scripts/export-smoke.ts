@@ -54,6 +54,7 @@ import {
   type SizeOf,
 } from "../src/lib/export/problems";
 import { streamToBytes } from "../src/lib/export/zip-stream";
+import { MAX_PLAN_LOOKUPS, PART_LIMITS } from "../src/lib/export/config";
 import { verifyPartZip } from "../src/lib/export/verify";
 import { buildTaxonomyExport } from "../src/lib/export/taxonomy";
 import { buildTestsExport } from "../src/lib/export/tests";
@@ -614,6 +615,7 @@ async function main() {
     // ---- Images that must never be lost ----------------------------------
     {
       const [okCode, lostCode] = await nextProblemCodes(2);
+      const [cs2] = await db.insert(sources).values({ ownerId: C, code: "S000002", name: "Rasmlar" }).returning();
       // A key the ref regex can't match (space, parentheses): still a file.
       const odd = "problems/mcp/Rasm (1) a.png";
       const lost = "problems/mcp/yoq-rasm.png";
@@ -621,8 +623,8 @@ async function main() {
       const ins = await db
         .insert(problems)
         .values([
-          { code: okCode!, bodyMd: "Havolasiz rasm bor.", sourceId: cs!.id, createdBy: C },
-          { code: lostCode!, bodyMd: "Rasmi omborda yo'q.", sourceId: cs!.id, createdBy: C },
+          { code: okCode!, bodyMd: "Havolasiz rasm bor.", sourceId: cs2!.id, createdBy: C },
+          { code: lostCode!, bodyMd: "Rasmi omborda yo'q.", sourceId: cs2!.id, createdBy: C },
         ])
         .returning({ id: problems.id });
       await db.insert(problemTopics).values(ins.map((p) => ({ problemId: p.id, topicId: ct!.id })));
@@ -667,7 +669,7 @@ async function main() {
       assert(told instanceof ExportIntegrityError && told.message.includes(lost), `browser check reports the reason: ${told}`);
       // A body ref to a missing key is caught already at plan time.
       await db.update(problems).set({ bodyMd: "Rasm: ![](r2:problems/mcp/yoq-2.png)" }).where(eq(problems.id, ins[1]!.id));
-      const m2 = await buildManifest({ ownerId: C, filter: {}, baseUrl: "", sizeOf });
+      const m2 = await buildManifest({ ownerId: C, filter: { sourceId: cs2!.id }, baseUrl: "", sizeOf });
       assert(
         m2.missingImages.length === 1 && m2.missingImages[0]!.code === lostCode && m2.missingImages[0]!.key === "problems/mcp/yoq-2.png",
         `missingImages ${JSON.stringify(m2.missingImages)}`
@@ -688,6 +690,17 @@ async function main() {
         short = e;
       }
       assert(short instanceof ExportIntegrityError, "fewer image files than planned stops the export");
+      // Plan requests stay inside a Worker's subrequest budget: at most
+      // MAX_PLAN_LOOKUPS storage lookups; parts hold ≤ PART_LIMITS.maxImages.
+      let lookups = 0;
+      const counted: SizeOf = async (k) => {
+        lookups++;
+        return sizeOf(k);
+      };
+      const mC = await buildManifest({ ownerId: C, filter: {}, baseUrl: "", sizeOf: counted });
+      assert(lookups <= MAX_PLAN_LOOKUPS, `plan made ${lookups} lookups`);
+      assert(mC.parts.every((pt) => pt.imageCount <= PART_LIMITS.maxImages), `part images ${mC.parts.map((p) => p.imageCount)}`);
+      assert(mC.parts.filter((pt) => pt.imageCount > 0).length >= 2, "40+ images split over parts");
       await db.delete(problems).where(inArray(problems.id, ins.map((p) => p.id)));
       console.log("[11c] loose image under any key → images/ file + ref; missing image or r2: ref → export stops");
     }

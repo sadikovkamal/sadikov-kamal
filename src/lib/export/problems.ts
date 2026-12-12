@@ -17,7 +17,7 @@ import {
 import { BUNDLE_LIMITS } from "@/lib/import/schema";
 import { validateBodyMath } from "@/lib/import/validate-math";
 import { parentIdSet, withDescendants } from "@/lib/taxonomy/hierarchy";
-import { PART_LIMITS } from "./config";
+import { MAX_PLAN_LOOKUPS, PART_LIMITS, UNCHECKED_IMAGE_BYTES } from "./config";
 import {
   exportExternalId,
   headingConflicts,
@@ -459,10 +459,13 @@ export async function buildManifest(params: {
   const warnings: ExportWarning[] = plans.flatMap((pl) => problemWarnings(pl, tidx, deep));
 
   // Image sizes: `images` rows know theirs; the rest (solution, answer,
-  // original-text images) are asked from storage once each.
+  // original-text images) are asked from storage once each, up to
+  // MAX_PLAN_LOOKUPS (one Worker request's subrequest budget).
   const known = new Map<string, number>();
   for (const p of list) for (const r of p.imageRows) known.set(r.storageKey, r.sizeBytes);
-  const unknown = [...new Set(plans.flatMap((pl) => pl.imageKeys))].filter((k) => !known.has(k));
+  const unknownAll = [...new Set(plans.flatMap((pl) => pl.imageKeys))].filter((k) => !known.has(k));
+  const unknown = unknownAll.slice(0, MAX_PLAN_LOOKUPS);
+  for (const k of unknownAll.slice(MAX_PLAN_LOOKUPS)) known.set(k, UNCHECKED_IMAGE_BYTES);
   const sizes = await mapLimit(unknown, 5, async (k) => {
     try {
       return await sizeOf(k);
