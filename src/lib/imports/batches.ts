@@ -102,6 +102,8 @@ export interface ImportBatchListRow {
   /** File row the run stopped at (partial runs). */
   nextRow: string | null;
   lastError: string | null;
+  /** A chunked problems import that can be continued from here. */
+  resumable: boolean;
   /** Created rows still linked to the batch (not undone / deleted). */
   remaining: number;
   ownerName: string | null;
@@ -113,6 +115,7 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
     SELECT b.id, b.kind, b.filename, b.mode, b.created_count, b.updated_count, b.skipped_count,
            b.created_at, b.undone_at, u.full_name AS owner_name,
            b.status, b.total_count, b.processed_count, b.next_row, b.last_error, b.updated_at,
+           (b.storage_key IS NOT NULL) AS has_zip,
            CASE b.kind
              WHEN 'problems' THEN (SELECT count(*) FROM problems x WHERE x.import_batch_id = b.id)
              WHEN 'tests' THEN (SELECT count(*) FROM test_questions x WHERE x.import_batch_id = b.id)
@@ -144,6 +147,7 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
     processedCount: Number(r.processed_count),
     nextRow: (r.next_row as string | null) ?? null,
     lastError: (r.last_error as string | null) ?? null,
+    resumable: r.kind === "problems" && Boolean(r.has_zip) && r.status !== "done" && !r.undone_at,
     remaining: Number(r.remaining),
     ownerName: (r.owner_name as string | null) ?? null,
   }));

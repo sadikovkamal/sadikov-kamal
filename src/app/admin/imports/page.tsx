@@ -5,6 +5,7 @@ import { IMPORT_KIND_LABEL, listBatches, type ImportBatchListRow } from "@/lib/i
 import { EmptyState, StatusChip, TableScroll } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
 import { UndoImportButton } from "./undo-button";
+import { ResumeImportButton } from "./resume-button";
 
 export const metadata: Metadata = {
   title: "Importlar — Admin",
@@ -112,6 +113,7 @@ export default async function ImportsPage() {
                         >
                           CSV
                         </a>
+                        {!readOnly && b.resumable && <ResumeImportButton batchId={b.id} />}
                         {!readOnly && b.remaining > 0 && (
                           <UndoImportButton batchId={b.id} label={`${IMPORT_KIND_LABEL[b.kind]} · ${fmt(b.createdAt)}`} />
                         )}

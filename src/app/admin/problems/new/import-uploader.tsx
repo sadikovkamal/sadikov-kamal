@@ -20,17 +20,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { PreviewSuccess } from "@/lib/import/api-types";
 import {
-  createImportUploadUrlAction,
-  previewImportAction,
-  startImportAction,
-  importChunkAction,
-  stopImportAction,
-  resumeImportAction,
-  finishImportAction,
-  type PreviewSuccess,
-  type FinishResult,
-} from "./_actions";
+  importApi,
+  failureMessage,
+  resumeImport,
+  runImport,
+  type ImportSummary,
+  type RunState,
+} from "../../_components/import-api";
 import {
   ImportModeToggle,
   ImportResultLinks,
@@ -40,37 +38,6 @@ import {
 
 /** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
 const MAX_IMPORT_MB = 25;
-
-type ImportSummary = Extract<FinishResult, { success: true }>;
-
-/** A run in progress (or stopped): the batch and how far it got. */
-interface RunState {
-  batchId: string;
-  processed: number;
-  total: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  /** Set when the run stopped; it can be resumed from `processed`. */
-  error: string | null;
-}
-
-/**
- * Server actions that end in a platform error (503, network) reject;
- * each chunk is idempotent on the server, so it is safe to try again.
- */
-async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
-  let last: unknown;
-  for (let i = 0; i < tries; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      last = e;
-      if (i < tries - 1) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
-    }
-  }
-  throw last;
-}
 
 /** Merge one validated slice into the report so far. */
 function mergePreview(acc: PreviewSuccess, part: PreviewSuccess): PreviewSuccess {
@@ -176,7 +143,12 @@ export function ImportUploader() {
     setStorageKey(null);
     startPreview(async () => {
       // 1. Ask the server for a short-lived presigned PUT.
-      const urlRes = await createImportUploadUrlAction();
+      let urlRes;
+      try {
+        urlRes = await importApi.uploadUrl();
+      } catch (e) {
+        urlRes = { error: failureMessage(e) };
+      }
       if ("error" in urlRes) {
         setError(urlRes.error);
         return;
@@ -202,7 +174,7 @@ export function ImportUploader() {
       let from = 0;
       try {
         for (;;) {
-          const res = await withRetry(() => previewImportAction(urlRes.storageKey, from));
+          const res = await importApi.preview(urlRes.storageKey, from);
           if ("error" in res) {
             setError(res.error);
             return;
@@ -217,8 +189,8 @@ export function ImportUploader() {
           if (res.next === null) break;
           from = res.next;
         }
-      } catch {
-        setError("Server javob bermadi. Birozdan keyin qaytadan urinib ko'ring.");
+      } catch (e) {
+        setError(`${failureMessage(e)}. Birozdan keyin qaytadan urinib ko'ring.`);
         return;
       } finally {
         setChecked(null);
@@ -228,38 +200,13 @@ export function ImportUploader() {
     });
   }
 
-  /** Write chunks from `from` until the run is done or stops. */
-  async function runChunks(start: RunState) {
-    let state = start;
-    setRun(state);
-    while (state.processed < state.total) {
-      const from = state.processed;
-      let res;
-      try {
-        res = await withRetry(() => importChunkAction(state.batchId, from));
-      } catch {
-        const msg = "Server javob bermadi";
-        await stopImportAction(state.batchId, msg).catch(() => {});
-        setRun({ ...state, error: `${msg}. Yozilganlar saqlandi — davom ettirishingiz mumkin.` });
-        return;
-      }
-      if ("error" in res) {
-        setRun({ ...state, error: res.error });
-        return;
-      }
-      state = { ...state, ...res, error: null };
-      setRun(state);
-      if (res.done) break;
-    }
-    const fin = await withRetry(() => finishImportAction(state.batchId)).catch(() => null);
-    if (!fin || "error" in fin) {
-      setRun({ ...state, error: fin?.error ?? "Natijani olib bo'lmadi" });
-      return;
-    }
+  /** After the loop: show the result, or leave the stopped state up. */
+  function settle(res: Awaited<ReturnType<typeof runImport>>) {
+    if (!res.done) return;
     setRun(null);
     setPreview(null);
     setConfirmOpen(false);
-    setSuccess(fin);
+    setSuccess(res.summary);
     router.refresh();
   }
 
@@ -270,24 +217,21 @@ export function ImportUploader() {
     startImport(async () => {
       let st;
       try {
-        st = await startImportAction(storageKey, { mode, filename: file?.name, bundleSha });
-      } catch {
-        st = { error: "Server javob bermadi. Qaytadan urinib ko'ring." };
+        st = await importApi.start(storageKey, { mode, filename: file?.name, bundleSha });
+      } catch (e) {
+        st = { error: `${failureMessage(e)}. Qaytadan urinib ko'ring.` };
       }
       if ("error" in st) {
         setError(st.error);
         setConfirmOpen(false);
         return;
       }
-      await runChunks({
-        batchId: st.batchId,
-        processed: 0,
-        total: st.total,
-        created: 0,
-        updated: 0,
-        skipped: 0,
-        error: null,
-      });
+      settle(
+        await runImport(
+          { batchId: st.batchId, processed: 0, total: st.total, created: 0, updated: 0, skipped: 0, error: null },
+          setRun
+        )
+      );
     });
   }
 
@@ -295,12 +239,7 @@ export function ImportUploader() {
     if (!run) return;
     const batchId = run.batchId;
     startImport(async () => {
-      const r = await resumeImportAction(batchId).catch(() => null);
-      if (!r || "error" in r) {
-        setRun((cur) => (cur ? { ...cur, error: r?.error ?? "Server javob bermadi" } : cur));
-        return;
-      }
-      await runChunks({ batchId, ...r, error: null });
+      settle(await resumeImport(batchId, (s) => setRun(s.total ? s : (cur) => (cur ? { ...cur, error: s.error } : cur))));
     });
   }
 

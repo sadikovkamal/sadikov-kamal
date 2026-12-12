@@ -7,6 +7,9 @@ import { parseBundle, type ParsedBundle } from "./parse";
 import { validateBundle, type ValidationReport } from "./validate";
 import { executeImport, ImportWriteError, type ExecuteRow, type ImageUploader } from "./execute";
 import type { ImportMode } from "@/lib/imports/batches";
+import type { ChunkProgress, RunSummary } from "./api-types";
+
+export type { ChunkProgress, RunSummary };
 
 /**
  * Chunked problem import.
@@ -105,15 +108,6 @@ export async function startChunkedImport(p: {
     })
     .returning({ id: importBatches.id });
   return { batchId: row!.id, total };
-}
-
-export interface ChunkProgress {
-  processed: number;
-  total: number;
-  done: boolean;
-  created: number;
-  updated: number;
-  skipped: number;
 }
 
 function progressOf(b: ImportBatch): ChunkProgress {
@@ -257,12 +251,6 @@ export async function resumeRun(batchId: string, ownerId: string): Promise<Chunk
       .where(eq(importBatches.id, batchId));
   }
   return progressOf(b);
-}
-
-export interface RunSummary extends ChunkProgress {
-  createdCodes: string[];
-  updatedCodes: string[];
-  errors: string[];
 }
 
 export async function runSummary(batchId: string, ownerId: string): Promise<RunSummary> {
