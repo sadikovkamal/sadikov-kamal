@@ -1,6 +1,9 @@
 import type JSZip from "jszip";
 import { assertNoStorageRefs, ExportIntegrityError } from "./format";
 
+/** Same name as EXPORT_ERROR_FILE in ./problems (server-only module). */
+const ERROR_FILE = "_EKSPORT_XATO.txt";
+
 /**
  * Last check of a downloaded problems_NN.zip, run where the ZIP is put
  * together (the admin page's all-in-one ZIP, the CLI, the smokes): the
@@ -12,6 +15,8 @@ export async function verifyPartZip(
   zip: JSZip,
   expected: { file: string; problems: number; images: number }
 ): Promise<{ problems: number; images: number }> {
+  const failed = zip.file(ERROR_FILE);
+  if (failed) throw new ExportIntegrityError(`${expected.file}: ${(await failed.async("string")).trim()}`);
   const files = Object.values(zip.files).filter((f) => !f.dir);
   const md = files.filter((f) => /^problems\/[^/]+\.md$/.test(f.name));
   const images = files.filter((f) => /^images\/[^/]+$/.test(f.name));

@@ -603,8 +603,22 @@ export interface StreamedPart {
   /** The ZIP, produced as it is read. */
   stream: ReadableStream<Uint8Array>;
   /** Settles once the stream has been read to the end. */
-  done: Promise<{ imageCount: number; warnings: ExportWarning[] }>;
+  done: Promise<PartResult>;
 }
+
+export interface PartResult {
+  imageCount: number;
+  warnings: ExportWarning[];
+  /** Set when the part stopped (its ZIP then ends with EXPORT_ERROR_FILE). */
+  error?: Error;
+  failures: ExportImageError[];
+}
+
+/**
+ * Last entry of a part that stopped: why. The browser and the CLI stop
+ * the export when a part holds it.
+ */
+export const EXPORT_ERROR_FILE = "_EKSPORT_XATO.txt";
 
 /** Images fetched ahead of the writer: bounds memory to a few images. */
 const LOOKAHEAD = 4;
@@ -614,8 +628,9 @@ const LOOKAHEAD = 4;
  * Streamed (see ./zip-stream.ts): each image is fetched, written and
  * dropped, so a 20 MB part fits a 128 MB Worker. Images go in byte for
  * byte. An image that can't be read, or a `.md` that would still hold an
- * `r2:` ref, errors the stream (ExportImageError / ExportIntegrityError):
- * no ZIP with a lost image is ever completed.
+ * `r2:` ref, stops the part (ExportImageError / ExportIntegrityError):
+ * nothing more is written and the ZIP closes with EXPORT_ERROR_FILE giving
+ * the reasons — never a problem with a lost image.
  */
 export async function streamPart(params: {
   ownerId: string;
@@ -648,33 +663,56 @@ export async function streamPart(params: {
 
   const warnings: ExportWarning[] = [];
   let imageCount = 0;
-  let settle!: (v: { imageCount: number; warnings: ExportWarning[] }) => void;
-  const done = new Promise<{ imageCount: number; warnings: ExportWarning[] }>((r) => (settle = r));
+  let settle!: (v: PartResult) => void;
+  const done = new Promise<PartResult>((r) => (settle = r));
 
+  // After the first image that can't be read nothing more is written: the
+  // rest are still read (to list every failure), and the ZIP is closed with
+  // EXPORT_ERROR_FILE saying why. A stream that just errored reached
+  // the browser as a truncated "corrupted" ZIP with no reason.
+  const failures: ExportImageError[] = [];
   async function* entries(): AsyncGenerator<ZipEntry> {
-    for (const pl of plans) {
-      const stem = stems.get(pl.problem.id)!;
-      const names = imageNames(pl, stem);
-      for (const k of pl.imageKeys) {
-        fill();
-        const b = await pending.shift()!;
-        if (b instanceof Error) {
-          const err = new ExportImageError(pl.problem.code, k, b.message);
-          console.error("[export]", err.message);
-          throw err;
+    try {
+      for (const pl of plans) {
+        const stem = stems.get(pl.problem.id)!;
+        const names = imageNames(pl, stem);
+        for (const k of pl.imageKeys) {
+          fill();
+          const b = await pending.shift()!;
+          if (b instanceof Error) {
+            const err = new ExportImageError(pl.problem.code, k, b.message);
+            console.error("[export]", err.message);
+            failures.push(err);
+            continue;
+          }
+          if (failures.length) continue;
+          imageCount++;
+          yield { name: `images/${names.get(k)}`, data: b };
         }
-        imageCount++;
-        yield { name: `images/${names.get(k)}`, data: b };
+        if (failures.length) continue;
+        yield { name: `problems/${stem}.md`, data: new TextEncoder().encode(renderProblem(pl, names, baseUrl).md) };
       }
-      yield { name: `problems/${stem}.md`, data: new TextEncoder().encode(renderProblem(pl, names, baseUrl).md) };
-    }
-    if (imageCount !== queue.length) {
-      throw new ExportIntegrityError(`ZIP'da ${imageCount} ta rasm, rejada ${queue.length} ta — eksport to'xtatildi`);
+      if (failures.length) throw failures[0];
+      if (imageCount !== queue.length) {
+        throw new ExportIntegrityError(`ZIP'da ${imageCount} ta rasm, rejada ${queue.length} ta — eksport to'xtatildi`);
+      }
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      const lines = failures.length
+        ? [
+            `${failures.length} ta rasmni ombordan o'qib bo'lmadi — eksport to'xtatildi (rasm yo'qolmasligi uchun).`,
+            "",
+            ...failures.map((f) => f.message),
+          ]
+        : [error.message];
+      yield { name: EXPORT_ERROR_FILE, data: new TextEncoder().encode(lines.join("\n") + "\n") };
+      settle({ imageCount, warnings, error, failures });
+      return;
     }
     if (warnings.length) {
       yield { name: "_eksport_ogohlantirishlar.csv", data: new TextEncoder().encode(warningsCsv(warnings)) };
     }
-    settle({ imageCount, warnings });
+    settle({ imageCount, warnings, failures });
   }
 
   return {
@@ -689,7 +727,8 @@ export async function streamPart(params: {
 export async function buildPart(params: Parameters<typeof streamPart>[0]): Promise<BuiltPart> {
   const part = await streamPart(params);
   const zip = await streamToBytes(part.stream);
-  const { imageCount, warnings } = await part.done;
+  const { imageCount, warnings, error } = await part.done;
+  if (error) throw error;
   return { zip, count: part.count, imageCount, warnings };
 }
 

@@ -52,7 +52,7 @@ export async function readImageBytes(key: string): Promise<Uint8Array> {
   }
   for (const url of publicUrls(key)) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
       if (res.ok) return new Uint8Array(await res.arrayBuffer());
       errors.push(`${url}: HTTP ${res.status}`);
     } catch (e) {
@@ -74,7 +74,7 @@ export async function imageSize(key: string): Promise<number | null> {
   }
   for (const url of publicUrls(key)) {
     try {
-      const res = await fetch(url, { method: "HEAD" });
+      const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(20_000) });
       if (res.ok) return Number(res.headers.get("content-length") ?? 0);
     } catch {
       /* next */

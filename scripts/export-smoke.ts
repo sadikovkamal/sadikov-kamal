@@ -44,7 +44,16 @@ import { insertTestsBulk } from "../src/lib/tests/mutations";
 import { parseTestInput } from "../src/lib/tests/validate";
 import { testQuestions } from "../src/db/schema";
 import { formatProblemCode } from "../src/lib/problems/codes";
-import { buildManifest, buildPart, ExportImageError, streamPart, type FetchBytes, type SizeOf } from "../src/lib/export/problems";
+import {
+  buildManifest,
+  buildPart,
+  EXPORT_ERROR_FILE,
+  ExportImageError,
+  streamPart,
+  type FetchBytes,
+  type SizeOf,
+} from "../src/lib/export/problems";
+import { streamToBytes } from "../src/lib/export/zip-stream";
 import { verifyPartZip } from "../src/lib/export/verify";
 import { buildTaxonomyExport } from "../src/lib/export/taxonomy";
 import { buildTestsExport } from "../src/lib/export/tests";
@@ -639,6 +648,23 @@ async function main() {
         failed = e;
       }
       assert(failed instanceof ExportImageError && failed.key === lost && failed.code === lostCode, `missing image stops: ${failed}`);
+      // Over HTTP the part still closes as a valid ZIP, ending with the error file.
+      const fz = await JSZip.loadAsync(
+        await streamToBytes((await streamPart({ ownerId: C, filter: {}, baseUrl: "", from: okCode!, to: lostCode!, fetchBytes })).stream)
+      );
+      const fnames = Object.keys(fz.files);
+      assert(
+        fnames.at(-1) === EXPORT_ERROR_FILE && !fnames.some((n) => n.includes(lostCode!)),
+        `failed part ends with the error file, nothing of the failed problem: ${fnames}`
+      );
+      assert((await fz.file(EXPORT_ERROR_FILE)!.async("string")).includes(lost), "error file names the key");
+      let told: unknown = null;
+      try {
+        await verifyPartZip(fz, { file: "problems_01.zip", problems: 2, images: 2 });
+      } catch (e) {
+        told = e;
+      }
+      assert(told instanceof ExportIntegrityError && told.message.includes(lost), `browser check reports the reason: ${told}`);
       // A body ref to a missing key is caught already at plan time.
       await db.update(problems).set({ bodyMd: "Rasm: ![](r2:problems/mcp/yoq-2.png)" }).where(eq(problems.id, ins[1]!.id));
       const m2 = await buildManifest({ ownerId: C, filter: {}, baseUrl: "", sizeOf });

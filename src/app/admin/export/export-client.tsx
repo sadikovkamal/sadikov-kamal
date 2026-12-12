@@ -123,10 +123,9 @@ export function ExportClient(props: {
    * an image it can't read; the reason is then asked with `&check=1`.
    */
   const getPart = async (pt: Part, total: number) => {
-    let f: { blob: Blob; name: string };
-    try {
-      f = await fetchFile(partUrl(pt, total), pt.file);
-    } catch (e) {
+    // Which images storage can't give — asked when a part came back broken.
+    const reason = async (why: string): Promise<never> => {
+      setBusy(`${pt.file}: rasmlar tekshirilmoqda…`);
       const res = await fetch(`/api/admin/export/part?${query({ from: pt.from, to: pt.to, n: pt.n, total, check: 1 })}`, {
         cache: "no-store",
       }).catch(() => null);
@@ -135,14 +134,23 @@ export function ExportClient(props: {
         const list = j.missing.slice(0, 5).map((x) => `${x.code}: ${x.key} (${x.reason})`).join("; ");
         throw new Error(`${pt.file}: ${j.missing.length} ta rasmni ombordan o'qib bo'lmadi — eksport to'xtatildi. ${list}`);
       }
-      throw e;
+      throw new Error(`${pt.file}: ${why}`);
+    };
+    let f: { blob: Blob; name: string };
+    try {
+      f = await fetchFile(partUrl(pt, total), pt.file);
+    } catch (e) {
+      return reason(e instanceof Error ? e.message : String(e));
     }
     const { default: JSZip } = await import("jszip");
-    await verifyPartZip(await JSZip.loadAsync(await f.blob.arrayBuffer()), {
-      file: pt.file,
-      problems: pt.count,
-      images: pt.imageCount,
-    });
+    let zip: InstanceType<typeof JSZip>;
+    try {
+      zip = await JSZip.loadAsync(await f.blob.arrayBuffer());
+    } catch {
+      // The server cut the stream (a Worker limit): the ZIP never closed.
+      return reason("ZIP oxirigacha kelmadi (server ulanishni uzdi)");
+    }
+    await verifyPartZip(zip, { file: pt.file, problems: pt.count, images: pt.imageCount });
     return f;
   };
 
