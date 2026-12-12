@@ -388,7 +388,7 @@ async function auditExistingData() {
     topicParents.has(r.topicId)
   );
   const badSourceRows = problemSourcePairs.filter((r) =>
-    sourceParents.has(r.sourceId)
+    r.sourceId !== null && sourceParents.has(r.sourceId)
   );
 
   assert(

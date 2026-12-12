@@ -441,7 +441,7 @@ async function main() {
       assert(pb.originalMd === pa.originalMd && pb.originalLang === pa.originalLang, `${ext} original`);
       assert(JSON.stringify(solsB) === JSON.stringify(solsA), `${ext} solutions ${JSON.stringify({ solsA, solsB })}`);
       assert(pb.level === pa.level, `${ext} level`);
-      assert(SA.path(SA.src, pa.sourceId) === SB.path(SB.src, pb.sourceId), `${ext} source`);
+      assert((pa.sourceId && SA.path(SA.src, pa.sourceId)) === (pb.sourceId && SB.path(SB.src, pb.sourceId)), `${ext} source`);
       const names = (S: typeof SA, list: { topicId?: string; ageCategoryId?: string }[], kind: "tp" | "ag") =>
         list
           .map((x) => S.path((kind === "tp" ? S.tp : S.ag.map((a) => ({ ...a, parentId: null }))), (x.topicId ?? x.ageCategoryId)!))
