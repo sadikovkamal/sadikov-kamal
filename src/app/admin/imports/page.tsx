@@ -37,6 +37,19 @@ function Counts({ b }: { b: ImportBatchListRow }) {
 }
 
 function State({ b }: { b: ImportBatchListRow }) {
+  if (b.status !== "done" && !b.undoneAt) {
+    const of = `${b.processedCount} / ${b.totalCount ?? "?"}`;
+    if (b.status === "running") return <StatusChip tone="info">davom etmoqda · {of}</StatusChip>;
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <StatusChip tone="warn">qisman · {of} ishlandi</StatusChip>
+        {b.nextRow && (
+          <span className="mono text-[11px] text-ink3">to&apos;xtadi: {b.nextRow}</span>
+        )}
+        {b.lastError && <span className="text-[11px] text-err">{b.lastError}</span>}
+      </span>
+    );
+  }
   if (b.undoneAt && b.remaining === 0) return <StatusChip tone="neutral">bekor qilingan</StatusChip>;
   if (b.undoneAt) return <StatusChip tone="warn">qisman bekor ({b.remaining} qoldi)</StatusChip>;
   if (b.createdCount > 0 && b.remaining < b.createdCount)

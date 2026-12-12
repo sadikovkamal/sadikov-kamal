@@ -23,9 +23,13 @@ import {
 import {
   createImportUploadUrlAction,
   previewImportAction,
-  executeImportAction,
+  startImportAction,
+  importChunkAction,
+  stopImportAction,
+  resumeImportAction,
+  finishImportAction,
   type PreviewSuccess,
-  type ExecuteSuccess,
+  type FinishResult,
 } from "./_actions";
 import {
   ImportModeToggle,
@@ -36,6 +40,50 @@ import {
 
 /** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
 const MAX_IMPORT_MB = 25;
+
+type ImportSummary = Extract<FinishResult, { success: true }>;
+
+/** A run in progress (or stopped): the batch and how far it got. */
+interface RunState {
+  batchId: string;
+  processed: number;
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  /** Set when the run stopped; it can be resumed from `processed`. */
+  error: string | null;
+}
+
+/**
+ * Server actions that end in a platform error (503, network) reject;
+ * each chunk is idempotent on the server, so it is safe to try again.
+ */
+async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  throw last;
+}
+
+/** Merge one validated slice into the report so far. */
+function mergePreview(acc: PreviewSuccess, part: PreviewSuccess): PreviewSuccess {
+  return {
+    ...part,
+    validation: {
+      bundleErrors: acc.validation.bundleErrors,
+      problems: [...acc.validation.problems, ...part.validation.problems],
+      okCount: acc.validation.okCount + part.validation.okCount,
+      errorCount: acc.validation.errorCount + part.validation.errorCount,
+    },
+  };
+}
 
 /**
  * PUT a file straight to R2 via a presigned URL, reporting upload
@@ -93,7 +141,10 @@ export function ImportUploader() {
   // Direct-to-R2 upload progress (0-100), or null when not uploading.
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [preview, setPreview] = useState<PreviewSuccess | null>(null);
-  const [success, setSuccess] = useState<ExecuteSuccess | null>(null);
+  const [success, setSuccess] = useState<ImportSummary | null>(null);
+  // Preview slices validated so far.
+  const [checked, setChecked] = useState<{ done: number; total: number } | null>(null);
+  const [run, setRun] = useState<RunState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [mode, setMode] = useState<ImportMode>("all");
@@ -108,6 +159,8 @@ export function ImportUploader() {
     setSuccess(null);
     setError(null);
     setConfirmOpen(false);
+    setChecked(null);
+    setRun(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -143,30 +196,111 @@ export function ImportUploader() {
         return;
       }
       setUploadPct(null);
-      // 3. Parse + validate from the staged object.
-      const res = await previewImportAction(urlRes.storageKey);
-      if ("error" in res) {
-        setError(res.error);
-      } else {
-        setStorageKey(urlRes.storageKey);
-        setPreview(res);
+      // 3. Validate the staged object slice by slice (KaTeX checks are
+      //    heavy: one request per ~50 problems keeps each one small).
+      let merged: PreviewSuccess | null = null;
+      let from = 0;
+      try {
+        for (;;) {
+          const res = await withRetry(() => previewImportAction(urlRes.storageKey, from));
+          if ("error" in res) {
+            setError(res.error);
+            return;
+          }
+          if (merged && res.bundleSha !== merged.bundleSha) {
+            setError("Fayl tekshiruv paytida o'zgardi — qaytadan yuklang.");
+            return;
+          }
+          merged = merged ? mergePreview(merged, res) : res;
+          const total = res.parsedSummary.problemCount;
+          setChecked({ done: res.next ?? total, total });
+          if (res.next === null) break;
+          from = res.next;
+        }
+      } catch {
+        setError("Server javob bermadi. Birozdan keyin qaytadan urinib ko'ring.");
+        return;
+      } finally {
+        setChecked(null);
       }
+      setStorageKey(urlRes.storageKey);
+      setPreview(merged);
     });
   }
 
-  function onExecute() {
-    if (!storageKey) return;
-    setError(null);
-    startImport(async () => {
-      const res = await executeImportAction(storageKey, { mode, filename: file?.name });
-      if ("error" in res) {
-        setError(res.error);
-        setConfirmOpen(false);
-      } else {
-        setPreview(null);
-        setConfirmOpen(false);
-        setSuccess(res);
+  /** Write chunks from `from` until the run is done or stops. */
+  async function runChunks(start: RunState) {
+    let state = start;
+    setRun(state);
+    while (state.processed < state.total) {
+      const from = state.processed;
+      let res;
+      try {
+        res = await withRetry(() => importChunkAction(state.batchId, from));
+      } catch {
+        const msg = "Server javob bermadi";
+        await stopImportAction(state.batchId, msg).catch(() => {});
+        setRun({ ...state, error: `${msg}. Yozilganlar saqlandi — davom ettirishingiz mumkin.` });
+        return;
       }
+      if ("error" in res) {
+        setRun({ ...state, error: res.error });
+        return;
+      }
+      state = { ...state, ...res, error: null };
+      setRun(state);
+      if (res.done) break;
+    }
+    const fin = await withRetry(() => finishImportAction(state.batchId)).catch(() => null);
+    if (!fin || "error" in fin) {
+      setRun({ ...state, error: fin?.error ?? "Natijani olib bo'lmadi" });
+      return;
+    }
+    setRun(null);
+    setPreview(null);
+    setConfirmOpen(false);
+    setSuccess(fin);
+    router.refresh();
+  }
+
+  function onExecute() {
+    if (!storageKey || !preview) return;
+    setError(null);
+    const bundleSha = preview.bundleSha;
+    startImport(async () => {
+      let st;
+      try {
+        st = await startImportAction(storageKey, { mode, filename: file?.name, bundleSha });
+      } catch {
+        st = { error: "Server javob bermadi. Qaytadan urinib ko'ring." };
+      }
+      if ("error" in st) {
+        setError(st.error);
+        setConfirmOpen(false);
+        return;
+      }
+      await runChunks({
+        batchId: st.batchId,
+        processed: 0,
+        total: st.total,
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        error: null,
+      });
+    });
+  }
+
+  function onResume() {
+    if (!run) return;
+    const batchId = run.batchId;
+    startImport(async () => {
+      const r = await resumeImportAction(batchId).catch(() => null);
+      if (!r || "error" in r) {
+        setRun((cur) => (cur ? { ...cur, error: r?.error ?? "Server javob bermadi" } : cur));
+        return;
+      }
+      await runChunks({ batchId, ...r, error: null });
     });
   }
 
@@ -314,7 +448,9 @@ export function ImportUploader() {
             <span className="spin" aria-hidden />
             {uploadPct !== null
               ? `Yuklanmoqda… ${uploadPct}%`
-              : "Tekshirilmoqda…"}
+              : checked
+                ? `Tekshirilmoqda… ${checked.done} / ${checked.total}`
+                : "Tekshirilmoqda…"}
           </>
         ) : (
           <>
@@ -404,10 +540,21 @@ export function ImportUploader() {
       <Dialog
         open={confirmOpen}
         onOpenChange={(o) => {
-          if (!isImporting) setConfirmOpen(o);
+          if (isImporting) return;
+          setConfirmOpen(o);
+          if (!o && run) {
+            // A stopped run stays "qisman" in /admin/imports.
+            setRun(null);
+            setPreview(null);
+            router.refresh();
+          }
         }}
       >
         <DialogContent className="sm:max-w-sm">
+          {run ? (
+            <RunProgress run={run} busy={isImporting} onResume={onResume} />
+          ) : (
+          <>
           <DialogHeader>
             <DialogTitle>Importni tasdiqlang</DialogTitle>
             <DialogDescription>
@@ -449,6 +596,8 @@ export function ImportUploader() {
               )}
             </Button>
           </DialogFooter>
+          </>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -479,7 +628,7 @@ export function ImportUploader() {
             >
               <p className="flex items-center gap-2 text-[12.5px] font-medium">
                 <span className="dot" aria-hidden />
-                {success.totalCount - success.successCount} ta masala
+                {success.skipped} ta masala
                 o&apos;tkazib yuborildi
               </p>
               <ul className="mt-1.5 flex flex-col gap-0.5 pl-4 text-[12px] text-ink2">
@@ -518,6 +667,83 @@ export function ImportUploader() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Live progress of a run: written / total, and the stop + resume state. */
+function RunProgress({
+  run,
+  busy,
+  onResume,
+}: {
+  run: RunState;
+  busy: boolean;
+  onResume: () => void;
+}) {
+  const pct = run.total ? Math.round((run.processed / run.total) * 100) : 0;
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="flex items-center gap-2">
+          {run.error ? (
+            <>
+              <AlertTriangle className="size-4 text-warn" aria-hidden />
+              Import to&apos;xtadi
+            </>
+          ) : (
+            <>
+              <span className="spin" aria-hidden />
+              Import davom etmoqda
+            </>
+          )}
+        </DialogTitle>
+        <DialogDescription>
+          Masalalar 50 tadan bo&apos;laklab yoziladi. Sahifani yopmang.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-2" aria-live="polite">
+        <p className="mono text-[13px] text-ink tnum" data-testid="import-progress">
+          {run.processed} / {run.total} ishlandi
+        </p>
+        <span
+          className="bar"
+          role="progressbar"
+          aria-label="Import"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <i style={{ width: `${pct}%` }} />
+        </span>
+        <p className="subtle text-[12px] tnum">
+          {run.created} yangi · {run.updated} yangilandi
+          {run.skipped > 0 && ` · ${run.skipped} o'tkazildi`}
+        </p>
+        {run.error && (
+          <p
+            role="alert"
+            className="rounded-[8px] border border-[color-mix(in_oklab,var(--g-err)_35%,transparent)] bg-err-soft px-3 py-2 text-[12.5px] leading-relaxed text-err"
+          >
+            {run.error}
+          </p>
+        )}
+      </div>
+      {run.error && (
+        <DialogFooter>
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/admin/imports" />}
+          >
+            Importlar tarixi
+          </Button>
+          <Button onClick={onResume} disabled={busy}>
+            {busy ? <span className="spin" aria-hidden /> : null}
+            Davom ettirish
+          </Button>
+        </DialogFooter>
+      )}
+    </>
   );
 }
 

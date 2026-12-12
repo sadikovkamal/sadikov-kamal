@@ -69,6 +69,7 @@ SERVER_ONLY=(
   "import-v3-smoke.ts"
   "export-smoke.ts" # export (temporary) — see src/lib/export/config.ts
   "import-batches-smoke.ts"
+  "import-chunked-smoke.ts"
   "import-v3-content-smoke.ts"
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"

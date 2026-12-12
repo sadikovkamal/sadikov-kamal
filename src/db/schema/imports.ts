@@ -5,6 +5,9 @@ import { users } from "./users";
 export const IMPORT_KINDS = ["problems", "tests", "topics", "sources", "age_categories"] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
+export const IMPORT_STATUSES = ["running", "done", "partial"] as const;
+export type ImportStatus = (typeof IMPORT_STATUSES)[number];
+
 /** One CSV report line, stored with the batch. */
 export interface ImportReportRow {
   /** Sheet row number, or the ZIP path (`problems/003.md`) for problems. */
@@ -36,6 +39,22 @@ export const importBatches = pgTable(
     report: jsonb("report").$type<ImportReportRow[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     undoneAt: timestamp("undone_at", { withTimezone: true }),
+    // Chunked problem import (migration 0038).
+    /** running: chunks still coming; partial: stopped before the end. */
+    status: text("status", { enum: IMPORT_STATUSES }).notNull().default("done"),
+    totalCount: integer("total_count"),
+    /** Problems of the file handled so far (a prefix of the file). */
+    processedCount: integer("processed_count").notNull().default(0),
+    /** File row the next chunk starts at (where a stopped run stopped). */
+    nextRow: text("next_row"),
+    lastError: text("last_error"),
+    /** Staged ZIP the chunks read (`imports/…`). */
+    storageKey: text("storage_key"),
+    /** R2 folder for this run's images. */
+    uploadPrefix: text("upload_prefix"),
+    /** SHA-256 of the ZIP: a chunk refuses a replaced file. */
+    bundleSha: text("bundle_sha"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("import_batches_owner_created_idx").on(t.ownerId, t.createdAt.desc())]
 );

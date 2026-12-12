@@ -11,15 +11,20 @@ import {
   MAX_IMPORT_BYTES,
 } from "@/lib/storage/r2";
 import { parseBundle } from "@/lib/import/parse";
-import { validateBundle, type ValidationReport } from "@/lib/import/validate";
-import { executeImport, type ExecuteRow } from "@/lib/import/execute";
+import type { ValidationReport } from "@/lib/import/validate";
 import {
-  discardBatch,
-  finishBatch,
-  parseImportMode,
-  startBatch,
-  type ImportMode,
-} from "@/lib/imports/batches";
+  ChunkError,
+  markStopped,
+  resumeRun,
+  runImportChunk,
+  runSummary,
+  sha256Hex,
+  startChunkedImport,
+  validateSlice,
+  type ChunkProgress,
+  type RunSummary,
+} from "@/lib/import/chunked";
+import { getBatch, parseImportMode, type ImportMode } from "@/lib/imports/batches";
 
 /**
  * Staging keys live under `imports/` and are random nanoids. The reader
@@ -43,6 +48,12 @@ export type UploadUrlResult = UploadUrlSuccess | { error: string };
 export interface PreviewSuccess {
   success: true;
   size: number;
+  /** SHA-256 of the ZIP: the import refuses a different file. */
+  bundleSha: string;
+  /** First problem (0-based) this slice validated. */
+  from: number;
+  /** Where the next slice starts; null after the last one. */
+  next: number | null;
   validation: ValidationReport;
   parsedSummary: {
     problemCount: number;
@@ -107,31 +118,15 @@ async function readStagedBundle(
   return { bytes };
 }
 
-export interface ExecuteSuccess {
-  success: true;
-  batchId: string;
-  successCount: number;
-  totalCount: number;
-  createdCodes: string[];
-  updatedCodes: string[];
-  skippedCount: number;
-  /**
-   * Per-problem failures that happened DURING execution (after validation
-   * passed) — e.g. a transient R2 upload failure that caused a problem to
-   * be skipped. Surfaced so a partially-successful import never hides a
-   * broken/skipped problem behind a green "success" modal.
-   */
-  errors: string[];
-}
-export type ExecuteResult = ExecuteSuccess | { error: string };
-
 /**
- * Stage 1: parse + validate the ZIP staged in R2, return a report. No
- * writes. The same `storageKey` is reused for execute, so the file is
- * uploaded only once.
+ * Stage 1: parse the ZIP staged in R2 and validate ONE slice of its
+ * problems (KaTeX checks are the CPU cost, so a whole file is never
+ * validated in one request). The browser calls again with `next` until
+ * it is null and merges the slices. No writes.
  */
 export async function previewImportAction(
-  storageKey: string
+  storageKey: string,
+  from = 0
 ): Promise<PreviewResult> {
   const ownerId = await requireWriteOwner();
 
@@ -139,11 +134,15 @@ export async function previewImportAction(
   if ("error" in read) return read;
 
   const bundle = await parseBundle(read.bytes);
-  const validation = await validateBundle(bundle, ownerId);
+  const start = Math.max(0, Math.min(Math.trunc(from) || 0, bundle.problems.length));
+  const { to, validation } = await validateSlice(bundle, ownerId, start);
 
   return {
     success: true,
     size: read.bytes.byteLength,
+    bundleSha: await sha256Hex(read.bytes),
+    from: start,
+    next: to < bundle.problems.length ? to : null,
     validation,
     parsedSummary: {
       problemCount: bundle.problems.length,
@@ -152,112 +151,112 @@ export async function previewImportAction(
   };
 }
 
+export type StartResult = { success: true; batchId: string; total: number } | { error: string };
+
 /**
- * Stage 2. Mode "all" (default) runs the executor only if validation is
- * fully clean; mode "skip" imports the valid problems and reports the
- * rest as skipped (bundle-level errors still stop everything). Every
- * run is recorded as an import batch (list, CSV report, undo).
+ * Stage 2a: record the run. The file must be the one the preview checked
+ * (same SHA-256). Writes nothing but the batch row; the chunks do the work.
  */
-export async function executeImportAction(
+export async function startImportAction(
   storageKey: string,
-  opts: { mode?: ImportMode; filename?: string } = {}
-): Promise<ExecuteResult> {
+  opts: { mode?: ImportMode; filename?: string; bundleSha: string }
+): Promise<StartResult> {
   const mode = parseImportMode(opts.mode);
   const ownerId = await requireWriteOwner();
 
   const read = await readStagedBundle(storageKey, ownerId);
   if ("error" in read) return read;
-
+  const bundleSha = await sha256Hex(read.bytes);
+  if (bundleSha !== opts.bundleSha) {
+    return { error: "Fayl tekshiruvdan keyin o'zgargan — arxivni qaytadan tekshiring." };
+  }
   const bundle = await parseBundle(read.bytes);
-  const validation = await validateBundle(bundle, ownerId);
-
-  // Mode "all": any error anywhere means we don't write a single row —
-  // the admin fixes the ZIP and retries. Bundle-level errors (manifest,
-  // limits) stop every mode.
-  if (validation.bundleErrors.length > 0) {
+  if (bundle.bundleErrors.length > 0) {
     return {
-      error:
-        "Arxivda xatolik bor. Avval xatolarni tuzating, so'ng qaytadan urinib ko'ring.",
+      error: "Arxivda xatolik bor. Avval xatolarni tuzating, so'ng qaytadan urinib ko'ring.",
     };
   }
-  if (mode === "all" && validation.errorCount > 0) {
-    return {
-      error:
-        "Arxivda xatolik bor. Avval xatolarni tuzating yoki «xatolarni o'tkazib yuborish» rejimini tanlang.",
-    };
-  }
-
-  if (bundle.problems.length === 0) {
-    return { error: "Arxivda hech qanday masala topilmadi" };
-  }
-  if (validation.okCount === 0) {
-    return { error: "Import qilinadigan to'g'ri masala yo'q" };
-  }
+  if (bundle.problems.length === 0) return { error: "Arxivda hech qanday masala topilmadi" };
 
   const filename = opts.filename?.trim() || storageKey.split("/").pop() || null;
-  const batchId = await startBatch(ownerId, "problems", filename, mode);
-  let result;
+  const { batchId, total } = await startChunkedImport({
+    ownerId,
+    storageKey,
+    bundle,
+    bundleSha,
+    mode,
+    filename,
+  });
+  revalidatePath("/admin/imports");
+  return { success: true, batchId, total };
+}
+
+export type ChunkResult = ({ success: true } & ChunkProgress) | { error: string };
+
+/** Stage 2b: validate + write the chunk that starts at `from`. */
+export async function importChunkAction(batchId: string, from: number): Promise<ChunkResult> {
+  const ownerId = await requireWriteOwner();
   try {
-    result = await executeImport({
-      bundle,
-      validation,
-      uploadedBy: ownerId,
-      importBatchId: batchId,
+    const progress = await runImportChunk({
+      ownerId,
+      batchId,
+      from: Math.max(0, Math.trunc(from) || 0),
+      readZip: async (key) => {
+        const read = await readStagedBundle(key, ownerId);
+        if ("error" in read) throw new ChunkError(read.error);
+        return read.bytes;
+      },
     });
+    return { success: true, ...progress };
   } catch (e) {
-    await discardBatch(batchId);
+    if (e instanceof ChunkError) return { error: e.message };
     throw e;
   }
+}
 
-  if (result.successCount === 0) {
-    await discardBatch(batchId);
-    const firstErr = result.errorLog[0]?.error ?? "Import muvaffaqiyatsiz";
-    return { error: firstErr };
-  }
-  await finishBatch(
-    batchId,
-    [...result.rows]
-      .sort((a: ExecuteRow, b: ExecuteRow) => a.index - b.index)
-      .map((r) => ({
-        row: r.sourcePath,
-        externalId: r.externalId,
-        code: r.code,
-        status: r.status,
-        error: r.error,
-      }))
-  );
+/** The browser gave up (network / server errors): mark the run "qisman". */
+export async function stopImportAction(batchId: string, reason: string): Promise<void> {
+  const ownerId = await requireWriteOwner();
+  if (!/^[0-9a-f-]{36}$/i.test(batchId)) return;
+  await markStopped(batchId, ownerId, String(reason || "To'xtatildi").slice(0, 300));
+  revalidatePath("/admin/imports");
+}
 
-  // Import succeeded — the staging ZIP is no longer needed. Best-effort
-  // delete: a failure here must not fail the import (and the `imports/`
-  // lifecycle rule sweeps anything left behind). Error paths above
-  // deliberately keep the object so a transient failure can be retried
-  // with the same key; orphans are reclaimed by the lifecycle rule.
+/** Where a run stands (resume after a stop). */
+export async function resumeImportAction(
+  batchId: string
+): Promise<({ success: true } & ChunkProgress) | { error: string }> {
+  const ownerId = await requireWriteOwner();
   try {
-    await deleteFile(storageKey);
-  } catch {
-    // ignore — lifecycle rule will reclaim it
+    return { success: true, ...(await resumeRun(batchId, ownerId)) };
+  } catch (e) {
+    if (e instanceof ChunkError) return { error: e.message };
+    throw e;
   }
+}
 
-  // Import affects per-source / per-topic problem counts, so the
-  // taxonomy pages must be revalidated too — otherwise the source
-  // explorer keeps showing the pre-import "0 ta masala" rollup until
-  // the next manual mutation. The dashboard reads taxonomy counts too.
+export type FinishResult = ({ success: true; batchId: string } & RunSummary) | { error: string };
+
+/** Stage 2c: the result of the run; drops the staged ZIP once complete. */
+export async function finishImportAction(batchId: string): Promise<FinishResult> {
+  const ownerId = await requireWriteOwner();
+  let summary: RunSummary;
+  try {
+    summary = await runSummary(batchId, ownerId);
+  } catch (e) {
+    if (e instanceof ChunkError) return { error: e.message };
+    throw e;
+  }
+  if (summary.done) {
+    const batch = await getBatch(batchId, ownerId);
+    // Best effort: the `imports/` lifecycle rule sweeps anything left.
+    if (batch?.storageKey) await deleteFile(batch.storageKey).catch(() => {});
+  }
+  // Problem counts per source / topic and the dashboard change too.
   revalidatePath("/admin/problems");
   revalidatePath("/admin/sources");
   revalidatePath("/admin/topics");
   revalidatePath("/admin");
   revalidatePath("/admin/imports");
-
-  return {
-    success: true,
-    batchId,
-    successCount: result.successCount,
-    totalCount: result.totalCount,
-    createdCodes: result.createdCodes,
-    updatedCodes: result.updatedCodes,
-    skippedCount: result.rows.filter((r) => r.status === "skipped").length,
-    errors: result.errorLog.map((e) =>
-      e.sourcePath ? `${e.sourcePath}: ${e.error}` : e.error
-    ),
-  };
+  return { success: true, batchId, ...summary };
 }

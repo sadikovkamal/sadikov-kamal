@@ -49,13 +49,21 @@ export interface ValidationReport {
  *
  * Any missing code, malformed frontmatter, empty `# Shart` body or
  * mismatched image is reported as an error against the specific problem.
- * The caller (UI / executeImportAction) decides whether any errors mean
+ * The caller (preview UI / chunked import) decides whether any errors mean
  * the entire bundle is rejected — per the v2 product decision, it does.
  */
 export async function validateBundle(
   bundle: ParsedBundle,
-  ownerId: string
+  ownerId: string,
+  /**
+   * Validate only `bundle.problems.slice(from, to)` (chunked import): the
+   * expensive per-problem checks (KaTeX) run for that slice, while the
+   * duplicate-`external_id` check still covers the whole file.
+   */
+  range?: { from: number; to: number }
 ): Promise<ValidationReport> {
+  const all = bundle.problems;
+  const slice = range ? all.slice(range.from, range.to) : all;
   const imageNames = new Set(bundle.images.keys());
   const imageErrors = bundle.imageErrors ?? new Map<string, string>();
 
@@ -92,14 +100,11 @@ export async function validateBundle(
   };
 
   // external_id → the owner's existing problem (upsert target).
-  const externalIds = [
-    ...new Set(
-      bundle.problems.flatMap((p) => {
-        const r = problemFrontmatterSchema.shape.external_id.safeParse(p.rawFrontmatter?.external_id);
-        return r.success && r.data ? [r.data] : [];
-      })
-    ),
-  ];
+  const extIdOf = (p: ParsedProblem): string | null => {
+    const r = problemFrontmatterSchema.shape.external_id.safeParse(p.rawFrontmatter?.external_id);
+    return r.success && r.data ? r.data : null;
+  };
+  const externalIds = [...new Set(slice.flatMap((p) => extIdOf(p) ?? []))];
   const existingByExternalId = new Map<string, { id: string; code: string }>();
   for (let i = 0; i < externalIds.length; i += 500) {
     const chunk = externalIds.slice(i, i + 500);
@@ -110,26 +115,26 @@ export async function validateBundle(
     for (const r of rows) existingByExternalId.set(r.externalId!, { id: r.id, code: r.code });
   }
 
-  const result: ProblemValidation[] = bundle.problems.map((p) =>
+  const result: ProblemValidation[] = slice.map((p) =>
     validateProblem(p, refs, imageNames, imageErrors, existingByExternalId)
   );
 
   // The same external_id twice in one file: which one wins is ambiguous.
-  const seen = new Map<string, ProblemValidation[]>();
-  for (const v of result) {
-    if (!v.externalId) continue;
-    const list = seen.get(v.externalId) ?? [];
-    list.push(v);
-    seen.set(v.externalId, list);
+  // Checked across the whole file, also when only a slice is validated.
+  const seen = new Map<string, number[]>();
+  for (const p of all) {
+    const id = extIdOf(p);
+    if (!id) continue;
+    const list = seen.get(id) ?? [];
+    list.push(p.index);
+    seen.set(id, list);
   }
-  for (const [id, list] of seen) {
-    if (list.length < 2) continue;
-    const where = list.map((v) => `#${v.index}`).join(", ");
-    for (const v of list) {
-      v.errors.push(`external_id takrorlangan: ${id} (${where})`);
-      v.status = "error";
-      v.resolved = null;
-    }
+  for (const v of result) {
+    const list = v.externalId ? seen.get(v.externalId) : undefined;
+    if (!list || list.length < 2) continue;
+    v.errors.push(`external_id takrorlangan: ${v.externalId} (${list.map((i) => `#${i}`).join(", ")})`);
+    v.status = "error";
+    v.resolved = null;
   }
 
   return {

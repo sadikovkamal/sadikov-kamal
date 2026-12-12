@@ -2,7 +2,7 @@
 //
 // Builds a ZIP with several broken problems and confirms the validator
 // surfaces each kind of error. Because v2 hard-stops on any error,
-// executeImportAction would never reach executeImport with these inputs
+// the chunked import would never reach executeImport with these inputs
 // — so this script only exercises the validator.
 
 import "../src/db/load-env";

@@ -35,6 +35,9 @@ export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
 
 export type ImportMode = "all" | "skip";
 
+/** A chunked run that has not moved for this long is shown as stopped. */
+export const STALE_RUN_MS = 3 * 60 * 1000;
+
 export function parseImportMode(v: unknown): ImportMode {
   return v === "skip" ? "skip" : "all";
 }
@@ -92,6 +95,13 @@ export interface ImportBatchListRow {
   skippedCount: number;
   createdAt: Date;
   undoneAt: Date | null;
+  /** done / running / partial; a running run idle too long reads as partial. */
+  status: "done" | "running" | "partial";
+  totalCount: number | null;
+  processedCount: number;
+  /** File row the run stopped at (partial runs). */
+  nextRow: string | null;
+  lastError: string | null;
   /** Created rows still linked to the batch (not undone / deleted). */
   remaining: number;
   ownerName: string | null;
@@ -102,6 +112,7 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
   const rows = (await db.execute(sql`
     SELECT b.id, b.kind, b.filename, b.mode, b.created_count, b.updated_count, b.skipped_count,
            b.created_at, b.undone_at, u.full_name AS owner_name,
+           b.status, b.total_count, b.processed_count, b.next_row, b.last_error, b.updated_at,
            CASE b.kind
              WHEN 'problems' THEN (SELECT count(*) FROM problems x WHERE x.import_batch_id = b.id)
              WHEN 'tests' THEN (SELECT count(*) FROM test_questions x WHERE x.import_batch_id = b.id)
@@ -125,6 +136,14 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
     skippedCount: Number(r.skipped_count),
     createdAt: new Date(r.created_at as string),
     undoneAt: r.undone_at ? new Date(r.undone_at as string) : null,
+    status:
+      r.status === "running" && Date.now() - new Date(r.updated_at as string).getTime() > STALE_RUN_MS
+        ? "partial"
+        : (r.status as ImportBatchListRow["status"]),
+    totalCount: r.total_count === null ? null : Number(r.total_count),
+    processedCount: Number(r.processed_count),
+    nextRow: (r.next_row as string | null) ?? null,
+    lastError: (r.last_error as string | null) ?? null,
     remaining: Number(r.remaining),
     ownerName: (r.owner_name as string | null) ?? null,
   }));

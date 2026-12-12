@@ -128,8 +128,17 @@ export async function uploadFile(params: {
    * renders it as a document. Pages show it only through <img>.
    */
   allowSvg?: boolean;
+  /**
+   * Fixed file name (without extension) instead of a random one, so a
+   * retried upload of the same image lands on the same key. Callers must
+   * keep it unique per content within `prefix`.
+   */
+  name?: string;
 }): Promise<UploadResult> {
-  const { prefix, maxBytes = MAX_SIZE_BYTES, allowSvg = false } = params;
+  const { prefix, maxBytes = MAX_SIZE_BYTES, allowSvg = false, name } = params;
+  if (name !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(name)) {
+    throw new Error("uploadFile: invalid name");
+  }
   let file = params.file;
 
   if (file.byteLength > maxBytes) {
@@ -148,7 +157,7 @@ export async function uploadFile(params: {
 
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
   const ext = mimeType === "image/svg+xml" ? ".svg" : IMAGE_EXTENSION[mimeType];
-  const storageKey = `${cleanPrefix}/${nanoid(16)}${ext}`;
+  const storageKey = `${cleanPrefix}/${name ?? nanoid(16)}${ext}`;
 
   await r2Fetch(storageKey, {
     method: "PUT",
@@ -156,7 +165,7 @@ export async function uploadFile(params: {
     body: file as Uint8Array<ArrayBuffer>,
     headers: {
       "Content-Type": mimeType,
-      // Keys are random, so contents are immutable.
+      // Keys are random (or fixed per content), so contents are immutable.
       "Cache-Control": "public, max-age=31536000, immutable",
       ...(mimeType === "image/svg+xml"
         ? { "Content-Disposition": 'attachment; filename="image.svg"' }
