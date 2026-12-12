@@ -54,6 +54,7 @@ export function SourceEditDialog({
   allSources,
   defaultParentId,
   onClose,
+  onRequestDelete,
 }: {
   mode: "create" | "edit";
   source?: SourceShape;
@@ -62,6 +63,8 @@ export function SourceEditDialog({
    *  parent picker with that parent's id. Ignored in edit mode. */
   defaultParentId?: string | null;
   onClose: () => void;
+  /** Admins: open the full delete dialog (lift / branch) instead of the inline confirm. */
+  onRequestDelete?: () => void;
 }) {
   const [name, setName] = useState(source?.name ?? "");
   const [parentId, setParentId] = useState<string>(
@@ -278,7 +281,7 @@ export function SourceEditDialog({
                 <button
                   type="button"
                   className="btn d sm:mr-auto"
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={() => (onRequestDelete ? onRequestDelete() : setConfirmDelete(true))}
                   disabled={isPending}
                 >
                   <Trash2 aria-hidden />

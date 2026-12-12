@@ -57,6 +57,11 @@ function describe(r: AuditRow): string {
       return `${str(d.owner)}: ${str(d.topics)} mavzu, ${str(d.sources)} manba, ${str(d.ageCategories)} yosh, ${str(d.methods)} metod`;
     case "export.tests":
       return `${str(d.owner)}: ${str(d.tests)} ta test`;
+    case "taxonomy.delete": {
+      const kind = { topics: "mavzular", sources: "manbalar", age_categories: "yosh toifalari" }[str(d.kind)] ?? str(d.kind);
+      const mode = { lift: "faqat tugun (bolalari yuqoriga)", branch: "ichidagilari bilan", all: "hammasi" }[str(d.mode)] ?? str(d.mode);
+      return `${kind} · ${mode}: ${str(d.nodes)} ta tugun o'chirildi, ${str(d.problems)} ta masala va ${str(d.tests)} ta test bog'lanishi uzildi`;
+    }
     case "import.undo":
       return `${str(d.kind)} · ${str(d.filename)}: ${str(d.deleted)} ta o'chirildi, ${str(d.kept)} ta qoldi`;
     case "course.archive":

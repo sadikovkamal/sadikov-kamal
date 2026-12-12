@@ -74,7 +74,8 @@ export default async function EditProblemPage({
         problemId={p.code}
         defaultValues={{
           bodyMd: p.bodyMd,
-          sourceId: p.sourceId,
+          // Empty when the source was deleted: the form asks for one again.
+          sourceId: p.sourceId ?? "",
           topicIds: p.topics.map((t) => t.id),
           ageCategoryIds: p.ageCategories.map((c) => c.id),
           methodIds: p.methods.map((m) => m.id),

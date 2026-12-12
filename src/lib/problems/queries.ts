@@ -65,7 +65,9 @@ async function hydrateProblem(problem: typeof problems.$inferSelect) {
         .innerJoin(methods, eq(methods.id, problemMethods.methodId))
         .where(eq(problemMethods.problemId, id))
         .orderBy(methods.code),
-      db.query.sources.findFirst({ where: eq(sources.id, problem.sourceId) }),
+      problem.sourceId
+        ? db.query.sources.findFirst({ where: eq(sources.id, problem.sourceId) })
+        : Promise.resolve(undefined),
       db.query.images.findMany({ where: eq(images.problemId, id) }),
     ]);
 

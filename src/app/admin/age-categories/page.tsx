@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function AgeCategoriesPage() {
-  const { ownerId } = await getOwnerScope();
+  const { ownerId, user, readOnly } = await getOwnerScope();
   const categories = await listAgeCategoriesWithCounts(ownerId);
 
-  return <AgeCategoriesList categories={categories} />;
+  return <AgeCategoriesList categories={categories} canManage={user.isAdmin && !readOnly} />;
 }

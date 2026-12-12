@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Search } from "lucide-react";
 import { EmptyState } from "@/components/grafit";
 import { cn } from "@/lib/utils";
+import { SelectCheckbox } from "../_components/taxonomy-delete";
 
 /** Neutral node shape shared by the topics and methods trees. */
 export interface TaxNode {
@@ -34,6 +35,7 @@ export function TaxonomyTreeView({
   emptyBody,
   emptyAction,
   searchPlaceholder,
+  selection,
 }: {
   nodes: TaxNode[];
   /** "mavzu" / "metod" — used in counts and aria labels. */
@@ -45,6 +47,8 @@ export function TaxonomyTreeView({
   emptyBody: string;
   emptyAction?: React.ReactNode;
   searchPlaceholder: string;
+  /** Row checkboxes + "hammasini belgilash" (admin bulk delete). */
+  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void };
 }) {
   const allParentIds = useMemo(() => collectParentIds(nodes), [nodes]);
   const totalCount = useMemo(() => countNodes(nodes), [nodes]);
@@ -78,6 +82,31 @@ export function TaxonomyTreeView({
   }, [q, nodes]);
 
   const allCollapsed = collapsed.size === allParentIds.length;
+
+  // "Select all" covers what the list shows: every node, or the search's
+  // matches while searching.
+  const allIds = useMemo(() => collectIds(nodes), [nodes]);
+  const scopeIds = useMemo(
+    () => (filter ? allIds.filter((id) => matchesOf(nodes, q).has(id)) : allIds),
+    [filter, allIds, nodes, q]
+  );
+  const selectedInScope = selection ? scopeIds.filter((id) => selection.selected.has(id)).length : 0;
+  function toggleSelect(id: string, on: boolean) {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    if (on) next.add(id);
+    else next.delete(id);
+    selection.onChange(next);
+  }
+  function toggleAll(on: boolean) {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    for (const id of scopeIds) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    selection.onChange(next);
+  }
 
   function toggle(id: string) {
     setCollapsed((prev) => {
@@ -117,6 +146,8 @@ export function TaxonomyTreeView({
           noun={noun}
           onToggle={() => toggle(n.id)}
           onEdit={() => onEdit(n.id)}
+          checked={selection ? selection.selected.has(n.id) : undefined}
+          onCheck={(on) => toggleSelect(n.id, on)}
         />
       );
       if (hasChildren && !isCollapsed) pushRows(n.children, depth + 1);
@@ -127,6 +158,17 @@ export function TaxonomyTreeView({
   return (
     <section className="card rise d1 min-w-0 overflow-hidden" aria-label={`${noun} daraxti`}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 sm:px-3.5">
+        {selection && (
+          <label className="flex min-h-11 items-center gap-2 pr-1 text-[12.5px] text-ink2 sm:min-h-0">
+            <SelectCheckbox
+              label={filter ? "Topilganlarning hammasini belgilash" : "Hammasini belgilash"}
+              checked={scopeIds.length > 0 && selectedInScope === scopeIds.length}
+              indeterminate={selectedInScope > 0}
+              onChange={toggleAll}
+            />
+            <span className="max-sm:sr-only">Hammasi</span>
+          </label>
+        )}
         <label className="relative min-w-0 flex-1 sm:max-w-64">
           <span className="sr-only">{searchPlaceholder}</span>
           <Search
@@ -194,6 +236,8 @@ function TreeRow({
   noun,
   onToggle,
   onEdit,
+  checked,
+  onCheck,
 }: {
   node: TaxNode;
   depth: number;
@@ -205,6 +249,9 @@ function TreeRow({
   noun: string;
   onToggle: () => void;
   onEdit: () => void;
+  /** Undefined: no checkbox. */
+  checked?: boolean;
+  onCheck: (on: boolean) => void;
 }) {
   const Chevron = isCollapsed ? ChevronRight : ChevronDown;
   const mainCls =
@@ -246,6 +293,11 @@ function TreeRow({
       )}
       style={{ "--d": depth } as React.CSSProperties}
     >
+      {checked !== undefined && (
+        <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center sm:size-8">
+          <SelectCheckbox label={`${node.name} — belgilash`} checked={checked} onChange={onCheck} />
+        </label>
+      )}
       {hasChildren ? (
         <button type="button" className={mainCls} aria-expanded={!isCollapsed} onClick={onToggle}>
           {body}
@@ -283,6 +335,30 @@ function collectParentIds(nodes: TaxNode[]): string[] {
   };
   walk(nodes);
   return ids;
+}
+
+function collectIds(nodes: TaxNode[]): string[] {
+  const ids: string[] = [];
+  const walk = (ns: TaxNode[]) => {
+    for (const n of ns) {
+      ids.push(n.id);
+      walk(n.children);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+function matchesOf(nodes: TaxNode[], q: string): Set<string> {
+  const out = new Set<string>();
+  const walk = (ns: TaxNode[]) => {
+    for (const n of ns) {
+      if (n.name.toLowerCase().includes(q) || n.code.toLowerCase().includes(q)) out.add(n.id);
+      walk(n.children);
+    }
+  };
+  walk(nodes);
+  return out;
 }
 
 function countNodes(nodes: TaxNode[]): number {

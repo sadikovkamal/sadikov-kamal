@@ -95,6 +95,7 @@ export const AUDIT_ACTIONS = {
   "export.part": "Eksport: masalalar ZIP",
   "export.taxonomy": "Eksport: taksonomiya",
   "export.tests": "Eksport: testlar",
+  "taxonomy.delete": "Taksonomiya: o'chirish",
 } as const;
 
 export interface AuditRow {

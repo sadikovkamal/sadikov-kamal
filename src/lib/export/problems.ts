@@ -141,7 +141,7 @@ export interface ExportProblem {
   originalLang: string | null;
   level: number | null;
   createdAt: Date;
-  sourceId: string;
+  sourceId: string | null;
   topicIds: string[];
   ageCategoryIds: string[];
   methodIds: string[];
@@ -263,7 +263,7 @@ export function planProblem(p: ExportProblem, taxo: TaxoIndex, baseUrl: string):
     problem: p,
     imageKeys,
     standaloneKeys,
-    sourceSlug: taxo.slug.sources.get(p.sourceId) ?? null,
+    sourceSlug: (p.sourceId && taxo.slug.sources.get(p.sourceId)) || null,
     topicSlugs: slugs(p.topicIds, taxo.slug.topics),
     ageSlugs: slugs(p.ageCategoryIds, taxo.slug.ageCategories),
     methodSlugs: slugs(p.methodIds, taxo.slug.methods),
@@ -385,7 +385,7 @@ function problemWarnings(pl: ProblemPlan, taxo: TaxoIndex, deep: boolean): Expor
     if (r.sizeBytes > cap) w("xato", `rasm ${r.storageKey} ${Math.round(r.sizeBytes / 1024)} KB — import chegarasidan katta`);
   }
   if (!pl.sourceSlug) w("xato", "Manba yo'q");
-  else if (taxo.sourceParents.has(p.sourceId)) w("xato", `Manba ${pl.sourceSlug} ichki bo'limlarga ega (import faqat oxirgi manbani qabul qiladi)`);
+  else if (p.sourceId && taxo.sourceParents.has(p.sourceId)) w("xato", `Manba ${pl.sourceSlug} ichki bo'limlarga ega (import faqat oxirgi manbani qabul qiladi)`);
   if (pl.topicSlugs.length === 0) w("xato", "Mavzu biriktirilmagan (import kamida bittasini talab qiladi)");
   for (const id of p.topicIds) {
     if (taxo.topicParents.has(id)) w("xato", `Mavzu ${taxo.slug.topics.get(id)} ichki mavzularga ega (import faqat oxirgi mavzuni qabul qiladi)`);

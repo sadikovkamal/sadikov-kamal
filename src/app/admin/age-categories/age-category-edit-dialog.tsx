@@ -32,10 +32,13 @@ export function AgeCategoryEditDialog({
   mode,
   category,
   onClose,
+  onRequestDelete,
 }: {
   mode: "create" | "edit";
   category?: AgeCategoryShape;
   onClose: () => void;
+  /** Admins: open the delete dialog with the exact counts instead of the inline confirm. */
+  onRequestDelete?: () => void;
 }) {
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
@@ -159,7 +162,7 @@ export function AgeCategoryEditDialog({
                 <button
                   type="button"
                   className="btn d sm:mr-auto"
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={() => (onRequestDelete ? onRequestDelete() : setConfirmDelete(true))}
                   disabled={isPending}
                 >
                   <Trash2 aria-hidden />

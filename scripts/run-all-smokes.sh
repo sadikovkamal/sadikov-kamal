@@ -60,6 +60,7 @@ SERVER_ONLY=(
   "import-smoke.ts"
   "import-failure-smoke.ts"
   "taxonomy-smoke.ts"
+  "taxonomy-delete-smoke.ts"
   "rate-limit-smoke.ts"
   "topics-xlsx-smoke.ts"
   "tests-xlsx-smoke.ts"

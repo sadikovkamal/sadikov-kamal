@@ -35,11 +35,14 @@ export function TopicEditDialog({
   topic,
   allTopics,
   onClose,
+  onRequestDelete,
 }: {
   mode: "create" | "edit";
   topic?: TopicShape;
   allTopics: TopicShape[];
   onClose: () => void;
+  /** Admins: open the full delete dialog (lift / branch) instead of the inline confirm. */
+  onRequestDelete?: () => void;
 }) {
   const [name, setName] = useState(topic?.name ?? "");
   const [parentId, setParentId] = useState<string | null>(
@@ -238,7 +241,7 @@ export function TopicEditDialog({
                 <button
                   type="button"
                   className="btn d sm:mr-auto"
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={() => (onRequestDelete ? onRequestDelete() : setConfirmDelete(true))}
                   disabled={isPending}
                 >
                   <Trash2 aria-hidden />

@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function SourcesPage() {
-  const { ownerId } = await getOwnerScope();
+  const { ownerId, user, readOnly } = await getOwnerScope();
   const sources = await listSourcesWithCounts(ownerId);
 
   // Header lives in the (client) explorer: its title and crumbs follow
   // the `?parent=<code>` folder the user is in.
-  return <SourcesExplorer sources={sources} />;
+  return <SourcesExplorer sources={sources} canManage={user.isAdmin && !readOnly} />;
 }

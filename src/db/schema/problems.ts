@@ -28,9 +28,8 @@ export const problems = pgTable(
      */
     code: text("code").notNull().unique(),
     bodyMd: text("body_md").notNull(),
-    sourceId: uuid("source_id")
-      .notNull()
-      .references(() => sources.id, { onDelete: "restrict" }),
+    // Nullable since 0037: deleting a source detaches its problems.
+    sourceId: uuid("source_id").references(() => sources.id, { onDelete: "restrict" }),
     /** The owning teacher. Every taxonomy row a problem links to must
      *  have the same `owner_id` (enforced in mutations + import). */
     createdBy: uuid("created_by")

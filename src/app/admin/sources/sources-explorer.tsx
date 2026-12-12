@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronRight, FileSpreadsheet, Info, Pencil, Plus, X, ZoomIn } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileSpreadsheet, Info, Pencil, Plus, Trash2, X, ZoomIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/grafit";
 import {
@@ -20,6 +20,13 @@ import { SourceEditDialog, type SourceShape } from "./source-edit-dialog";
 import { TaxonomyImportDialog } from "../_components/taxonomy-import-dialog";
 import { SourceLogo } from "./source-logo";
 import type { SourceWithCount } from "@/lib/taxonomy/queries";
+import {
+  SelectCheckbox,
+  SelectionBar,
+  TAXONOMY_WORDS,
+  TaxonomyDeleteAllDialog,
+  TaxonomyDeleteDialog,
+} from "../_components/taxonomy-delete";
 
 /**
  * Card-grid explorer for the sources taxonomy (board 41 · Manbalar). One
@@ -38,8 +45,11 @@ import type { SourceWithCount } from "@/lib/taxonomy/queries";
  */
 export function SourcesExplorer({
   sources,
+  canManage = false,
 }: {
   sources: SourceWithCount[];
+  /** Admin: checkboxes, bulk / branch delete, "Hammasini o'chirish". */
+  canManage?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -53,6 +63,20 @@ export function SourcesExplorer({
   const [importOpen, setImportOpen] = useState(false);
   const [infoId, setInfoId] = useState<string | null>(null);
   const [lightboxId, setLightboxId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<{ ids: string[]; title: string } | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
+  // Selections survive moving between folders; drop deleted ones.
+  const liveSelected = useMemo(() => {
+    const ids = new Set(sources.map((s) => s.id));
+    return new Set([...selected].filter((id) => ids.has(id)));
+  }, [selected, sources]);
+  function toggleSelect(id: string, on: boolean) {
+    const next = new Set(liveSelected);
+    if (on) next.add(id);
+    else next.delete(id);
+    setSelected(next);
+  }
 
   const byId = useMemo(() => {
     const map = new Map<string, SourceWithCount>();
@@ -159,6 +183,16 @@ export function SourcesExplorer({
                 </button>
               </>
             )}
+            {!current && canManage && sources.length > 0 && (
+              <button
+                type="button"
+                className="btn sm d max-sm:h-11 max-sm:flex-1"
+                onClick={() => setDeletingAll(true)}
+              >
+                <Trash2 aria-hidden />
+                Hammasini o&apos;chirish
+              </button>
+            )}
             {!current && (
               <button
                 type="button"
@@ -183,6 +217,15 @@ export function SourcesExplorer({
 
       <TaxonomyImportDialog kind="sources" open={importOpen} onOpenChange={setImportOpen} />
 
+      {canManage && (
+        <SelectionBar
+          count={liveSelected.size}
+          noun="manba"
+          onDelete={() => setDeleting({ ids: [...liveSelected], title: `${liveSelected.size} ta belgilangan manba` })}
+          onClear={() => setSelected(new Set())}
+        />
+      )}
+
       {visibleChildren.length === 0 ? (
         <section className="card rise d1">
           <EmptyState
@@ -200,10 +243,30 @@ export function SourcesExplorer({
         </section>
       ) : (
         <section className="rise d1 flex flex-col gap-3" aria-label="Manbalar">
-          <p className="mono tnum text-[12px] text-ink3">
-            {visibleChildren.length} ta manba
-            {current && <> · {current.name} ichida</>}
-          </p>
+          <div className="flex items-center gap-2">
+            {canManage && (
+              <label className="flex min-h-11 items-center gap-2 text-[12.5px] text-ink2 sm:min-h-0">
+                <SelectCheckbox
+                  label="Shu bo'limdagi hammasini belgilash"
+                  checked={visibleChildren.every((s) => liveSelected.has(s.id))}
+                  indeterminate={visibleChildren.some((s) => liveSelected.has(s.id))}
+                  onChange={(on) => {
+                    const next = new Set(liveSelected);
+                    for (const s of visibleChildren) {
+                      if (on) next.add(s.id);
+                      else next.delete(s.id);
+                    }
+                    setSelected(next);
+                  }}
+                />
+                Hammasini belgilash
+              </label>
+            )}
+            <p className="mono tnum ml-auto text-[12px] text-ink3">
+              {visibleChildren.length} ta manba
+              {current && <> · {current.name} ichida</>}
+            </p>
+          </div>
           <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {visibleChildren.map((s) => {
               const isParent = (childCountById.get(s.id) ?? 0) > 0;
@@ -220,6 +283,8 @@ export function SourcesExplorer({
                   onEdit={() => setEditingId(s.id)}
                   onInfo={() => setInfoId(s.id)}
                   onZoom={() => setLightboxId(s.id)}
+                  checked={canManage ? liveSelected.has(s.id) : undefined}
+                  onCheck={(on) => toggleSelect(s.id, on)}
                 />
               );
             })}
@@ -247,6 +312,35 @@ export function SourcesExplorer({
           // UUID before handing it off.
           defaultParentId={editingId === "new" ? currentId : null}
           onClose={() => setEditingId(null)}
+          onRequestDelete={
+            canManage && editingSource
+              ? () => {
+                  setEditingId(null);
+                  setDeleting({ ids: [editingSource.id], title: `«${editingSource.name}»` });
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {deleting && (
+        <TaxonomyDeleteDialog
+          words={TAXONOMY_WORDS.sources}
+          ids={deleting.ids}
+          title={deleting.title}
+          onClose={() => setDeleting(null)}
+          onDone={() => {
+            setSelected(new Set());
+            // The folder being viewed may be gone: back to the top.
+            if (currentId && deleting.ids.includes(currentId)) router.push("/admin/sources");
+          }}
+        />
+      )}
+      {deletingAll && (
+        <TaxonomyDeleteAllDialog
+          words={TAXONOMY_WORDS.sources}
+          onClose={() => setDeletingAll(false)}
+          onDone={() => setSelected(new Set())}
         />
       )}
 
@@ -281,6 +375,8 @@ function SourceCard({
   onEdit,
   onInfo,
   onZoom,
+  checked,
+  onCheck,
 }: {
   source: SourceWithCount;
   childCount: number;
@@ -288,6 +384,9 @@ function SourceCard({
   onEdit: () => void;
   onInfo: () => void;
   onZoom: () => void;
+  /** Undefined: no checkbox. */
+  checked?: boolean;
+  onCheck: (on: boolean) => void;
 }) {
   const hasChildren = childCount > 0;
   const hasLogo = !!source.logoPublicUrl;
@@ -309,6 +408,12 @@ function SourceCard({
           hasChildren ? `${source.name}ni ochish` : `${source.name} bo'yicha mavzularni ko'rish`
         }
       />
+
+      {checked !== undefined && (
+        <label className="relative z-10 -my-2 -ml-1 flex size-10 shrink-0 cursor-pointer items-center justify-center">
+          <SelectCheckbox label={`${source.name} — belgilash`} checked={checked} onChange={onCheck} />
+        </label>
+      )}
 
       <div className="relative shrink-0">
         <SourceLogo name={source.name} publicUrl={source.logoPublicUrl} size="md" />
