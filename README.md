@@ -91,6 +91,8 @@ run without it.
 Cloudflare Workers (Workers Paid plan) via `@opennextjs/cloudflare`.
 Pushes to `main` deploy through Cloudflare Workers Builds; migrations run
 after a successful build. Full guide: [`docs/deployment.md`](docs/deployment.md).
+To redeploy without code changes, use **Retry build** in the Worker's
+Deployments tab, or push any commit to `main`.
 
 > Don't run the OpenNext build on a machine whose `.env.local` holds
 > production secrets — they get inlined into the bundle. Build in CI.
