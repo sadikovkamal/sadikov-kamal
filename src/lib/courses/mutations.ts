@@ -521,8 +521,9 @@ export async function unenrollStudent(
  * Copy `ownerId`'s course: settings and the whole tree (chapters → stages →
  * points → visible steps), as a new draft titled "… (nusxa)". Not copied:
  * students, enrollments, invites, submissions, progress and step deadlines
- * (a new group gets new dates). Bank problems/tests are referenced, as in
- * the original; text-step images keep pointing at the same files.
+ * (a new group gets new dates), nor the import ids (`external_id`,
+ * `import_batch_id`: they name the original). Bank problems/tests are
+ * referenced, as in the original; text-step images keep pointing at the same files.
  */
 export async function copyCourse(ownerId: string, courseId: string): Promise<string> {
   return db.transaction(async (tx) => {
@@ -541,6 +542,10 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
         solutionVisibility: src.solutionVisibility,
         completionRule: src.completionRule,
         maxAttempts: src.maxAttempts,
+        programId: src.programId,
+        position: src.position,
+        outcome: src.outcome,
+        requires: src.requires,
       })
       .returning({ id: courses.id });
     const newId = copy!.id;
@@ -549,24 +554,34 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
     // the old id → new id map needs no RETURNING round trip per row.
     const copyLevel = async (level: Exclude<NodeLevel, "step">, parentMap: Map<string, string>) => {
       const { table, parent } = LEVEL[level];
+      const extra = sql.raw(level === "chapter" ? ", outcome, optional" : "");
       const map = new Map<string, string>();
       if (parentMap.size === 0) return map;
       const olds = sql.join([...parentMap.keys()].map((id) => sql`${id}::uuid`), sql`, `);
       const rows = (await tx.execute(sql`
-        SELECT id, ${sql.raw(parent)} AS parent_id, title, position FROM ${sql.raw(table)}
+        SELECT id, ${sql.raw(parent)} AS parent_id, title, position${extra} FROM ${sql.raw(table)}
         WHERE ${sql.raw(parent)} IN (${olds}) ORDER BY position, id
-      `)) as unknown as Array<{ id: string; parent_id: string; title: string; position: number }>;
+      `)) as unknown as Array<{
+        id: string;
+        parent_id: string;
+        title: string;
+        position: number;
+        outcome?: string | null;
+        optional?: boolean;
+      }>;
       if (rows.length === 0) return map;
       for (const r of rows) map.set(r.id, crypto.randomUUID());
       const values = sql.join(
         rows.map(
           (r) =>
-            sql`(${map.get(r.id)!}::uuid, ${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position}::int)`
+            sql`(${map.get(r.id)!}::uuid, ${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position}::int${
+              level === "chapter" ? sql`, ${r.outcome ?? null}::text, ${r.optional ?? false}::boolean` : sql``
+            })`
         ),
         sql`, `
       );
       await tx.execute(sql`
-        INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position) VALUES ${values}
+        INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position${extra}) VALUES ${values}
       `);
       return map;
     };

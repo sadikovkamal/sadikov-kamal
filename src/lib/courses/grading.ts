@@ -15,6 +15,7 @@ import {
   teacherStudents,
 } from "@/db/schema";
 import { getCourse, listEnrollments } from "./queries";
+import { countsInProgress, courseProgress } from "./progress-rule";
 import { checkStatus } from "./student";
 
 /**
@@ -33,6 +34,7 @@ async function stepsOfCourse(ownerId: string, courseId: string) {
       kind: courseSteps.kind,
       maxPoints: courseSteps.maxPoints,
       dueAt: courseSteps.dueAt,
+      optional: courseChapters.optional,
       pointTitle: coursePoints.title,
       problemCode: problems.code,
     })
@@ -66,7 +68,7 @@ async function stepsOfCourse(ownerId: string, courseId: string) {
  * A cell shows the latest verdict, the latest graded score, whether the
  * step is done, and `late` (test: not answered by the deadline; problem:
  * still not marked solved after it).
- * Progress counts every visible step done, like the student's "Kurslarim".
+ * Progress counts the steps of the required chapters, like the student's "Kurslarim".
  */
 export async function getGradebook(ownerId: string, courseId: string, onlyStudentId?: string) {
   const course = await getCourse(ownerId, courseId);
@@ -116,8 +118,6 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
     else subsByCell.set(key, [x]);
   }
   const doneCells = new Set(done.map((d) => `${d.stepId}:${d.studentId}`));
-  const doneByStudent = new Map<string, number>();
-  for (const d of done) doneByStudent.set(d.studentId, (doneByStudent.get(d.studentId) ?? 0) + 1);
 
   const now = Date.now();
   const rows = enrolled.map((p) => {
@@ -136,14 +136,16 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
         late: due !== undefined && due < now && !handedIn,
       };
     });
-    const completed = doneByStudent.get(p.id) ?? 0;
+    const progress = courseProgress(
+      allSteps.map((s) => ({ optional: s.optional, completed: doneCells.has(`${s.id}:${p.id}`) }))
+    );
     return {
       studentId: p.id,
       fullName: p.fullName,
       cells,
       total: cells.reduce((sum, c) => sum + (c.score ?? 0), 0),
-      completed,
-      percent: allSteps.length ? Math.round((100 * completed) / allSteps.length) : 0,
+      completed: progress.completed,
+      percent: progress.percent,
     };
   });
   return {
@@ -156,7 +158,7 @@ export async function getGradebook(ownerId: string, courseId: string, onlyStuden
       dueAt: s.dueAt,
     })),
     maxTotal: steps.reduce((sum, s) => sum + (s.maxPoints ?? 0), 0),
-    totalSteps: allSteps.length,
+    totalSteps: allSteps.filter(countsInProgress).length,
     rows,
   };
 }

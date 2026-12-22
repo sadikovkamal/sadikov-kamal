@@ -22,6 +22,7 @@ import { checkAnswer } from "@/lib/tests/check-answer";
 import { toCheckable } from "@/lib/tests/queries";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
+import { COUNTED_STEP, countsInProgress, courseProgress, lockedSteps, percent } from "./progress-rule";
 import { parseYouTubeId } from "./youtube";
 
 /**
@@ -102,8 +103,8 @@ async function activeCourse(studentId: string, courseId: string) {
 export type ActiveCourse = Awaited<ReturnType<typeof activeCourses>>[number];
 
 /**
- * Visible steps in course order with the student's completion. Sequential
- * mode locks everything after the first unfinished step (roadmap §2).
+ * Visible steps in course order with the student's completion; what is
+ * locked in sequential mode is decided in progress-rule.ts.
  */
 export async function orderedSteps(
   studentId: string,
@@ -123,6 +124,8 @@ export async function orderedSteps(
       stageTitle: courseStages.title,
       chapterId: courseChapters.id,
       chapterTitle: courseChapters.title,
+      outcome: courseChapters.outcome,
+      optional: courseChapters.optional,
       completed: sql<boolean>`${stepProgress.completedAt} IS NOT NULL`,
       opened: sql<boolean>`${stepProgress.stepId} IS NOT NULL`,
     })
@@ -145,17 +148,10 @@ export async function orderedSteps(
       asc(courseSteps.position),
       asc(courseSteps.id)
     );
-  // A step whose deadline has passed no longer blocks the ones after it:
-  // the student can't submit to it any more, so waiting for it to be
-  // "completed" would lock the rest of a sequential course for good.
   const now = Date.now();
-  let blocked = false;
-  return rows.map((r) => {
-    const locked = course.sequentialUnlock && blocked;
-    const pastDue = !!r.dueAt && r.dueAt.getTime() <= now;
-    if (!r.completed && !pastDue) blocked = true;
-    return { ...r, locked, pastDue };
-  });
+  const steps = rows.map((r) => ({ ...r, pastDue: !!r.dueAt && r.dueAt.getTime() <= now }));
+  const locked = lockedSteps(steps, course.sequentialUnlock);
+  return steps.map((s, i) => ({ ...s, locked: locked[i]! }));
 }
 
 /**
@@ -194,8 +190,6 @@ export async function stepResults(studentId: string, courseId: string) {
 
 export type OrderedStep = Awaited<ReturnType<typeof orderedSteps>>[number];
 
-const percent = (done: number, total: number) => (total ? Math.round((100 * done) / total) : 0);
-
 /** "Kurslarim": active enrollments in published courses, with progress. */
 export async function listMyCourses(studentId: string) {
   const rows = (await db.execute(sql`
@@ -207,7 +201,7 @@ export async function listMyCourses(studentId: string) {
     LEFT JOIN course_chapters ch ON ch.course_id = c.id
     LEFT JOIN course_stages st ON st.chapter_id = ch.id
     LEFT JOIN course_points p ON p.stage_id = st.id
-    LEFT JOIN course_steps s ON s.point_id = p.id AND s.hidden_at IS NULL
+    LEFT JOIN course_steps s ON s.point_id = p.id AND ${COUNTED_STEP}
     LEFT JOIN step_progress sp ON sp.step_id = s.id AND sp.student_id = e.student_id
     WHERE e.student_id = ${studentId} AND e.removed_at IS NULL
       AND c.status = 'published' AND u.disabled_at IS NULL
@@ -275,10 +269,11 @@ export async function getCourseView(studentId: string, courseId: string) {
       isCorrect: r?.isCorrect ?? null,
     });
   }
-  const done = steps.filter((s) => s.completed).length;
   // First step the student can open and still finish ("Davom etish"): a
   // past-due one takes no answers, so it would be a dead end every time.
-  const resume = steps.find((s) => !s.completed && !s.locked && !s.pastDue);
+  // Extra chapters come after the required work.
+  const open = steps.filter((s) => !s.completed && !s.locked && !s.pastDue);
+  const resume = open.find(countsInProgress) ?? open[0];
   return {
     course: {
       id: course.id,
@@ -287,7 +282,7 @@ export async function getCourseView(studentId: string, courseId: string) {
       mentorName: mentor,
       sequentialUnlock: course.sequentialUnlock,
     },
-    progress: { total: steps.length, completed: done, percent: percent(done, steps.length) },
+    progress: courseProgress(steps),
     resumeStepId: resume?.id ?? null,
     chapters,
   };
@@ -431,12 +426,8 @@ export async function openStep(studentId: string, stepId: string) {
     },
     prevId: steps[index - 1]?.id ?? null,
     nextId: next?.id ?? null,
-    // Sequential: the next step opens once everything up to here is done
-    // or past due (the rule of orderedSteps, after recordOpen).
-    nextLocked:
-      !!next &&
-      course.sequentialUnlock &&
-      !steps.slice(0, index + 1).every((s) => s.completed || s.pastDue),
+    // Asked again: recordOpen may just have completed this step.
+    nextLocked: !!next && lockedSteps(steps, course.sequentialUnlock)[index + 1]!,
   };
 
   if (step.kind === "text" || step.kind === "video") {

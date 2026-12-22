@@ -64,7 +64,7 @@ export type ImageUploader = (
   name?: string
 ) => Promise<UploadedImage>;
 
-const r2Uploader: ImageUploader = (bytes, prefix, name) =>
+export const r2Uploader: ImageUploader = (bytes, prefix, name) =>
   uploadFile({
     file: bytes,
     prefix,
@@ -448,7 +448,7 @@ export class ImportWriteError extends Error {}
  * preserved, but the result is collected by side effect via `worker` so
  * that doesn't matter here.
  */
-async function runWithConcurrency<T>(
+export async function runWithConcurrency<T>(
   items: T[],
   limit: number,
   worker: (item: T) => Promise<void>

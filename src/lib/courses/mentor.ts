@@ -19,6 +19,7 @@ import { mentorLink } from "@/lib/sales/links";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { appButton, background, deliver, notify } from "@/lib/telegram/notify";
+import { courseProgress, COUNTED_STEP } from "./progress-rule";
 import { checkStatus, loadQuestion, lockStep, orderedSteps, stepResults } from "./student";
 
 /**
@@ -225,7 +226,8 @@ export async function listMentees(mentorId: string) {
     JOIN students stu ON stu.id = e.student_id
     LEFT JOIN teacher_students ts ON ts.teacher_id = c.owner_id AND ts.student_id = e.student_id
     CROSS JOIN LATERAL (
-      SELECT count(*)::int AS total, count(sp.completed_at)::int AS completed,
+      SELECT count(*) FILTER (WHERE ${COUNTED_STEP})::int AS total,
+        count(sp.completed_at) FILTER (WHERE ${COUNTED_STEP})::int AS completed,
         count(*) FILTER (
           WHERE s.kind = 'problem' AND sp.completed_at IS NOT NULL
             AND coalesce(last.status, '') <> 'graded')::int AS waiting
@@ -292,16 +294,16 @@ async function menteeSteps(studentId: string, courseId: string) {
       },
     ];
   });
-  return { steps, total: all.length, completed: all.filter((s) => s.completed).length };
+  return { steps, progress: courseProgress(all) };
 }
 
 export async function getMenteeCourse(mentorId: string, studentId: string, courseId: string) {
   const e = await menteeEnrollment(mentorId, studentId, courseId);
-  const { steps, total, completed } = await menteeSteps(e.studentId, e.courseId);
+  const { steps, progress } = await menteeSteps(e.studentId, e.courseId);
   return {
     student: { id: e.studentId, name: e.studentName },
     course: { id: e.courseId, title: e.courseTitle },
-    progress: { total, completed, percent: total ? Math.round((100 * completed) / total) : 0 },
+    progress,
     score: steps.reduce((n, s) => n + (s.score ?? 0), 0),
     maxScore: steps.reduce((n, s) => n + (s.maxPoints ?? 0), 0),
     steps,
