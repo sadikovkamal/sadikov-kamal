@@ -308,6 +308,8 @@ export async function addSteps(
   return db.transaction(async (tx) => {
     await ownedCourseOf(tx, ownerId, "point", pointId);
     await assertOwnBankItems(tx, ownerId, items);
+    // Same lock as addNode: parallel adds must see each other's steps.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${pointId}, 0))`);
     const existing = await childIds(tx, "step", pointId);
     const at = afterStepId === null ? existing.length : existing.indexOf(afterStepId) + 1;
     if (at === 0 && afterStepId !== null) throw new CourseRuleError("Step topilmadi");

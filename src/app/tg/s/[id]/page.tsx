@@ -16,7 +16,7 @@ import { Progress, Screen } from "../../tg-ui";
 import { TestPanel, type Attempts, type Draft, type SubmissionRow } from "./test-panel";
 import { ProblemPanel } from "./problem-panel";
 
-const LEAVE_DRAFT = "Javobingiz hali yuborilmagan. Sahifadan chiqsangiz, u saqlanmaydi. Chiqasizmi?";
+const LEAVE_DRAFT = "Javobingiz hali yuborilmagan. U shu qurilmada qoralama bo'lib qoladi. Chiqasizmi?";
 
 interface StepView {
   course: { id: string; title: string };

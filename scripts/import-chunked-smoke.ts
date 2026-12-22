@@ -265,6 +265,30 @@ async function main() {
     assert(u.deleted === 50, `undo ${u.deleted}`);
     console.log("[10] partial run can be undone");
 
+    // [11] undo lands while a chunk is in flight (after its first check):
+    // the chunk must not write into the undone run.
+    const r7 = await startChunkedImport({ ownerId: OWNER, storageKey: `imports/${OWNER}_t.zip`, bundle, bundleSha: sha, mode: "all", filename: `${tag}-7.zip` });
+    batchIds.push(r7.batchId);
+    let undoneMsg = "";
+    try {
+      await runImportChunk({
+        ownerId: OWNER,
+        batchId: r7.batchId,
+        from: 0,
+        upload,
+        readZip: async () => {
+          await undoBatch(r7.batchId, OWNER, { confirmLinked: false });
+          return zip;
+        },
+      });
+    } catch (e) {
+      undoneMsg = (e as Error).message;
+    }
+    const n7 = await db.select({ n: sql<number>`count(*)::int` }).from(problems).where(like(problems.externalId, `${tag}-%`));
+    assert(n7[0]!.n === 0, `chunk wrote ${n7[0]!.n} problems into an undone run`);
+    assert(undoneMsg === "Bu import bekor qilingan", `undone run message: ${undoneMsg}`);
+    console.log("[11] a chunk in flight while the run is undone writes nothing");
+
     console.log("\nChunked import smoke: PASSED");
   } finally {
     await db.delete(problems).where(like(problems.externalId, `${tag}-%`));

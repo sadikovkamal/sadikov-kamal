@@ -66,8 +66,8 @@ export const problemFrontmatterSchema = z.object({
   source: ref("source"),
   age_categories: z
     .array(ref("age_categories"))
-    .min(1, "at least one age category required"),
-  topics: z.array(ref("topics")).min(1, "at least one topic required"),
+    .min(1, "kamida bitta yosh toifasi kerak"),
+  topics: z.array(ref("topics")).min(1, "kamida bitta mavzu kerak"),
 });
 
 export type ProblemFrontmatter = z.infer<typeof problemFrontmatterSchema>;

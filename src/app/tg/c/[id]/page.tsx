@@ -33,8 +33,8 @@ interface StepRow {
 interface CourseView {
   course: { id: string; title: string; descriptionMd: string; teacherName: string; sequentialUnlock: boolean };
   progress: { total: number; completed: number; percent: number };
-  /** First open, unfinished step (newer API answers). */
-  resumeStepId?: string | null;
+  /** First open step the student can still finish; null = none. */
+  resumeStepId: string | null;
   chapters: {
     id: string;
     title: string;
@@ -113,11 +113,10 @@ export default function StudentCoursePage() {
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
   const { course, progress, chapters } = state.data;
   const allSteps = chapters.flatMap((ch) => ch.stages.flatMap((st) => st.points.flatMap((p) => p.steps)));
-  // "Hozir": where to pick up — the server's resume step, else the first
-  // open step that isn't done yet.
+  // "Hozir": where to pick up. The server's answer is final: null means
+  // nothing is left to do (done, or the rest is past due).
   const resumeId = state.data.resumeStepId;
-  const resume =
-    (resumeId && allSteps.find((s) => s.id === resumeId)) || allSteps.find((s) => !s.locked && !s.completed);
+  const resume = resumeId ? allSteps.find((s) => s.id === resumeId) : undefined;
   const currentId = resume?.id ?? null;
   const started = progress.completed > 0;
 

@@ -153,7 +153,7 @@ async function orderedSteps(studentId: string, course: ActiveCourse) {
     const locked = course.sequentialUnlock && blocked;
     const pastDue = !!r.dueAt && r.dueAt.getTime() <= now;
     if (!r.completed && !pastDue) blocked = true;
-    return { ...r, locked };
+    return { ...r, locked, pastDue };
   });
 }
 
@@ -276,8 +276,9 @@ export async function getCourseView(studentId: string, courseId: string) {
     });
   }
   const done = steps.filter((s) => s.completed).length;
-  // First step the student can open and hasn't finished ("Davom etish").
-  const resume = steps.find((s) => !s.completed && !s.locked);
+  // First step the student can open and still finish ("Davom etish"): a
+  // past-due one takes no answers, so it would be a dead end every time.
+  const resume = steps.find((s) => !s.completed && !s.locked && !s.pastDue);
   return {
     course: {
       id: course.id,
@@ -449,9 +450,12 @@ export async function openStep(studentId: string, stepId: string) {
     },
     prevId: steps[index - 1]?.id ?? null,
     nextId: next?.id ?? null,
-    // Sequential: the next step opens once everything up to here is done.
+    // Sequential: the next step opens once everything up to here is done
+    // or past due (the rule of orderedSteps, after recordOpen).
     nextLocked:
-      !!next && course.sequentialUnlock && !steps.slice(0, index + 1).every((s) => s.completed),
+      !!next &&
+      course.sequentialUnlock &&
+      !steps.slice(0, index + 1).every((s) => s.completed || s.pastDue),
   };
 
   if (step.kind === "text" || step.kind === "video") {

@@ -33,8 +33,6 @@ import { lockOwnerCodes, TaxonomyRuleError } from "./mutations";
 export type TaxonomyKind = "topics" | "sources" | "age_categories";
 export type DeleteMode = "lift" | "branch" | "all";
 
-export const TAXONOMY_KINDS: readonly TaxonomyKind[] = ["topics", "sources", "age_categories"];
-
 /** The word an admin types to confirm "Hammasini o'chirish" — the page's name. */
 export const DELETE_ALL_WORD: Record<TaxonomyKind, string> = {
   topics: "mavzular",

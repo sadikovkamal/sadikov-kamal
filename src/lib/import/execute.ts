@@ -411,6 +411,8 @@ export async function executeImport(params: {
       return unreferencedKeys(tx, oldKeys);
     });
   } catch (e) {
+    // `inTx` refused the write with a message of its own.
+    if (e instanceof ImportWriteError) throw e;
     // A parallel import may have taken the same external_id meanwhile.
     const unique = /23505|unique/i.test(e instanceof Error ? e.message : String(e));
     console.error("[import] write failed", e);

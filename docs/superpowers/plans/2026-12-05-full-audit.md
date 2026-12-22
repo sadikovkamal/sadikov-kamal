@@ -112,3 +112,15 @@ Har bir band kod bo'yicha qayta tekshirildi; topilgan kamchiliklar tuzatildi:
 Tekshiruv: `tsc`, `eslint`, OpenNext build, toza bazada 0000–0033 migratsiyalar,
 31/31 smoke (yangi [9] bo'lim bilan), brauzerda tasdiqlash dialogi.
 Haqiqiy Telegram qurilmasida sinash va prod migratsiyalari hali qo'lda qoladi.
+
+## Ikkinchi qayta tekshiruv (2026-12-22)
+Bandlar hozirgi kod bilan yana solishtirildi. Tuzatildi:
+- Muddati o'tgan qadam: qadam sahifasidagi "Keyingi" endi kurs daraxti bilan bir
+  xil ochiladi, "Davom etish" esa javob qabul qilmaydigan qadamga qaytarmaydi.
+- Import bekor qilinayotganda yo'ldagi bo'lak endi hech narsa yozmaydi.
+- Import hisoboti fayl nomidagi sana Toshkent vaqti bilan.
+- ZIP import frontmatter xatolari to'liq o'zbekcha ("majburiy maydon" va h.k.).
+- Markdown rejimida rasm yuklanayotganda yozilgan matn yo'qolmaydi.
+- Mini App: qoralama saqlanishi haqidagi matn to'g'rilandi; yuborilgan
+  rasmlar qoralamasi sahifadan chiqib ketilganda ham tozalanadi.
+- Parallel qadam qo'shishda pozitsiya poygasi `addNode` kabi qulf bilan yopildi.

@@ -421,6 +421,12 @@ function SourceImageUploadButton({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The text as it is when the upload finishes, not when it started:
+  // whatever was typed meanwhile must survive.
+  const latest = useRef({ value, onChange });
+  useEffect(() => {
+    latest.current = { value, onChange };
+  });
 
   const onFile = useCallback(
     async (file: File) => {
@@ -445,6 +451,7 @@ function SourceImageUploadButton({
         // Persist the portable ref, not an absolute URL (source mode writes
         // straight into body_md, bypassing the visual serializer).
         const snippet = `![${file.name}](${toImageRef(res.storageKey)})`;
+        const { value, onChange } = latest.current;
         const sep = value.length === 0 || value.endsWith("\n") ? "" : "\n";
         onChange(`${value}${sep}${snippet}\n`);
       } catch (e) {
@@ -454,7 +461,7 @@ function SourceImageUploadButton({
         if (inputRef.current) inputRef.current.value = "";
       }
     },
-    [value, onChange, uploadPrefix]
+    [uploadPrefix]
   );
 
   return (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getBatch, reportCsv } from "@/lib/imports/batches";
+import { tashkentDayKey } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { ownerId } = await getOwnerScope();
   const batch = await getBatch(id, ownerId);
   if (!batch) return NextResponse.json({ error: "Topilmadi" }, { status: 404 });
-  const stamp = batch.createdAt.toISOString().slice(0, 10);
+  const stamp = tashkentDayKey(batch.createdAt);
   return new Response(reportCsv(batch.report), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

@@ -502,7 +502,12 @@ async function main() {
     // so the step must stop blocking the rest of the course.
     await updateStep(A, fTest!, { dueAt: new Date(Date.now() - 1000) });
     assert((await locksF()) === "false,false", `past-due step no longer blocks (${await locksF()})`);
+    // The step page and "Davom etish" must agree with the tree.
+    assert((await call(stepRoute, s3a, fTest!)).body.nextLocked === false, "past-due step page: next is open");
+    const resumeF = async () => (await call(courseRoute, s3a, F)).body.resumeStepId;
+    assert((await resumeF()) === fText, "resume skips a past-due step that can't be answered");
     assert((await call(stepRoute, s3a, fText!)).status === 200, "step after a past-due one opens");
+    assert((await resumeF()) === null, "only past-due steps left → nothing to resume");
     await updateStep(A, fTest!, { dueAt: null });
     assert((await locksF()) === "false,true", "deadline removed → locked again");
     // Re-grading works both ways: correct → step done; key moved away →

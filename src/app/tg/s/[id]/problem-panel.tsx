@@ -310,15 +310,19 @@ export function ProblemPanel({
     for (const p of ready) form.append("images", p.blob!, "photo.jpg");
     const res = await upload(`/api/tg/student/steps/${stepId}/submit`, form, initData, setPercent);
     inFlight.current = false;
+    // Sent even if the student left the step meanwhile: the draft must go,
+    // or the same photos would come back on the next visit.
+    if (res.ok) {
+      void clearPhotoDraft(stepId);
+      invalidateProgress();
+    }
     if (!live.current) return;
     setBusy(false);
     if (res.ok) {
-      void clearPhotoDraft(stepId);
       haptic("success");
       release(picked);
       setPicked([]);
       setSent(true);
-      invalidateProgress();
       return onDone();
     }
     haptic("error");

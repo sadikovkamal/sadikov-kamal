@@ -181,6 +181,11 @@ function validateProblem(
       resolved: null,
       errors: parsedFm.error.issues.map((i) => {
         const path = i.path.length > 0 ? i.path.join(".") : "(frontmatter)";
+        // Zod's own texts are English; the schema's messages aren't.
+        if (i.code === "invalid_type" || i.code === "invalid_union") {
+          const missing = i.path.length === 1 && parsed.rawFrontmatter?.[String(i.path[0])] == null;
+          return `${path}: ${missing ? "majburiy maydon" : "qiymat turi noto'g'ri"}`;
+        }
         return `${path}: ${i.message}`;
       }),
     };

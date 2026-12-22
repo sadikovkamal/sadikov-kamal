@@ -46,6 +46,8 @@ export const CHUNK_LIMITS = {
 
 export class ChunkError extends Error {}
 
+const UNDONE_MESSAGE = "Bu import bekor qilingan";
+
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -132,7 +134,7 @@ async function loadRun(batchId: string, ownerId: string): Promise<ImportBatch> {
   if (!b || b.kind !== "problems" || !b.storageKey || b.totalCount === null) {
     throw new ChunkError("Import topilmadi");
   }
-  if (b.undoneAt) throw new ChunkError("Bu import bekor qilingan");
+  if (b.undoneAt) throw new ChunkError(UNDONE_MESSAGE);
   return b;
 }
 
@@ -206,10 +208,13 @@ export async function runImportChunk(p: {
       inTx: async (tx, rows) => {
         // Same chunk twice at once: only the first one may write.
         const [locked] = await tx
-          .select({ processed: importBatches.processedCount })
+          .select({ processed: importBatches.processedCount, undoneAt: importBatches.undoneAt })
           .from(importBatches)
           .where(eq(importBatches.id, batchId))
           .for("update");
+        // Undone since loadRun(): writing now would leave problems the
+        // undo never saw.
+        if (locked?.undoneAt) throw new ImportWriteError(UNDONE_MESSAGE);
         if (locked?.processed !== from) throw new Error("chunk already written");
         const n = (s: ExecuteRow["status"]) => rows.filter((r) => r.status === s).length;
         await tx

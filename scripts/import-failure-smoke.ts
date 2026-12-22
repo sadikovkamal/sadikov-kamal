@@ -132,6 +132,16 @@ GOOD-1: valid content, no images.
   assert(badSource, "bad source code not detected");
   console.log(`[4] missing source code surfaced: ${badSource!.errors[0]}`);
 
+  // Frontmatter errors are written for the teacher, in Uzbek.
+  const fmZip = new JSZip();
+  fmZip.file("problems/1.md", `---\nage_categories: []\ntopics: ${T}\n---\n\n# Shart\n\nX\n`);
+  const fmBundle = await parseBundle(new Uint8Array(await fmZip.generateAsync({ type: "uint8array" })));
+  const fmErrors = (await validateBundle(fmBundle, OWNER)).problems[0]?.errors ?? [];
+  assert(fmErrors.includes("source: majburiy maydon"), `missing field: ${JSON.stringify(fmErrors)}`);
+  assert(fmErrors.includes("age_categories: kamida bitta yosh toifasi kerak"), `empty list: ${JSON.stringify(fmErrors)}`);
+  assert(fmErrors.includes("topics: qiymat turi noto'g'ri"), `wrong type: ${JSON.stringify(fmErrors)}`);
+  console.log(`[4b] frontmatter errors in Uzbek: ${fmErrors.join(" | ")}`);
+
   const good = report.problems.find((p) => p.status === "ok");
   assert(good, "no ok problem found");
   console.log(`[5] one problem validated cleanly`);
