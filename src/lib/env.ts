@@ -80,6 +80,11 @@ const CHECKS: EnvCheck[] = [
     reason: "Bot username (without @) for invite links https://t.me/<bot>?startapp=<token>",
   },
   {
+    name: "TELEGRAM_PAYMENT_PROVIDER_TOKEN",
+    required: false,
+    reason: "Payment provider (Click, Payme, …) token from BotFather — course sales in so'm",
+  },
+  {
     name: "APP_URL",
     required: false,
     reason: "Public origin for the bot's Mini App button (e.g. https://sadikov-kamal.uz)",

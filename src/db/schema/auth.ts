@@ -1,5 +1,4 @@
-import { pgTable, text, timestamp, index, uuid, integer, primaryKey } from "drizzle-orm/pg-core";
-import { users } from "./users";
+import { pgTable, text, timestamp, index, integer, primaryKey } from "drizzle-orm/pg-core";
 
 /**
  * Per-identifier (IP or email) login attempt log used for rate limiting.
@@ -25,30 +24,6 @@ export const loginAttempts = pgTable(
 
 export type LoginAttempt = typeof loginAttempts.$inferSelect;
 export type NewLoginAttempt = typeof loginAttempts.$inferInsert;
-
-/**
- * One-time "set your password" links (new teacher, or admin-triggered
- * reset). Only the SHA-256 of the token is stored; see
- * `src/lib/teachers/password-tokens.ts`.
- */
-export const passwordTokens = pgTable(
-  "password_tokens",
-  {
-    tokenHash: text("token_hash").primaryKey(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    purpose: text("purpose", { enum: ["set", "reset"] }).notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    usedAt: timestamp("used_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [index("password_tokens_user_id_idx").on(t.userId)]
-);
-
-export type PasswordToken = typeof passwordTokens.$inferSelect;
 
 /**
  * Fixed-window request counters (roadmap 9.1.1): one row per key and

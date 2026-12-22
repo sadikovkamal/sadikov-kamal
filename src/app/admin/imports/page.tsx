@@ -60,7 +60,7 @@ function State({ b }: { b: ImportBatchListRow }) {
 
 /** Import runs (import v3 items 9–10): who, when, what; CSV report; undo. */
 export default async function ImportsPage() {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const rows = await listBatches(ownerId);
 
   return (
@@ -113,8 +113,8 @@ export default async function ImportsPage() {
                         >
                           CSV
                         </a>
-                        {!readOnly && b.resumable && <ResumeImportButton batchId={b.id} />}
-                        {!readOnly && b.remaining > 0 && (
+                        {b.resumable && <ResumeImportButton batchId={b.id} />}
+                        {b.remaining > 0 && (
                           <UndoImportButton batchId={b.id} label={`${IMPORT_KIND_LABEL[b.kind]} · ${fmt(b.createdAt)}`} />
                         )}
                       </span>

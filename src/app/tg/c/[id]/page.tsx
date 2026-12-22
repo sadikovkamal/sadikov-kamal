@@ -11,6 +11,7 @@ import { DueBadge } from "../../due-badge";
 import { LoadScreen, StaleBanner, useTgJson } from "../../tg-load";
 import { useBack } from "../../use-back";
 import { Ring, Screen } from "../../tg-ui";
+import { MentorCard } from "./mentor-card";
 
 // Markdown + KaTeX is a minor, below-the-fold part of this screen: split it
 // (and its KaTeX CSS) out of the page's initial chunk.
@@ -23,15 +24,15 @@ interface StepRow {
   kind: "text" | "video" | "test" | "problem";
   completed: boolean;
   locked: boolean;
-  // Latest attempt, on graded steps. Optional: older API answers lack them.
-  status?: "submitted" | "graded" | "returned" | null;
+  // Test result / mentor's verdict. Optional: older API answers lack them.
+  status?: "graded" | "returned" | null;
   score?: number | null;
   isCorrect?: boolean | null;
   maxPoints?: number | null;
   dueAt?: string | null;
 }
 interface CourseView {
-  course: { id: string; title: string; descriptionMd: string; teacherName: string; sequentialUnlock: boolean };
+  course: { id: string; title: string; descriptionMd: string; mentorName: string | null; sequentialUnlock: boolean };
   progress: { total: number; completed: number; percent: number };
   /** First open step the student can still finish; null = none. */
   resumeStepId: string | null;
@@ -65,12 +66,11 @@ const TONE = {
 /** Status word for a step's latest attempt, or null when there is none. */
 function stepStatus(s: StepRow): { text: string; tone: keyof typeof TONE } | null {
   if (!s.status) return null;
-  if (s.status === "submitted") return { text: "Tekshirilmoqda", tone: "muted" };
-  if (s.status === "returned") return { text: "Qaytarildi — qayta yuboring", tone: "warn" };
+  if (s.status === "returned") return { text: "Qaytarildi — qayta ishlang", tone: "warn" };
   if (s.kind === "test" && typeof s.isCorrect === "boolean") {
     return s.isCorrect ? { text: "To'g'ri", tone: "muted" } : { text: "Noto'g'ri", tone: "bad" };
   }
-  return { text: "Baholandi", tone: "muted" };
+  return { text: "Tekshirildi", tone: "muted" };
 }
 
 /** Keep the tree's scroll position across a visit to a step and back. */
@@ -128,7 +128,6 @@ export default function StudentCoursePage() {
         <div className="min-w-0">
           <h1 className="disp text-[21px] leading-[1.15] text-ink">{course.title}</h1>
           <p className="subtle mt-1 text-[12px]">
-            {course.teacherName} ·{" "}
             <span className="mono">
               {progress.completed} / {progress.total}
             </span>{" "}
@@ -151,13 +150,15 @@ export default function StudentCoursePage() {
         )
       )}
 
+      <MentorCard courseId={course.id} mentorName={course.mentorName} onChange={reload} />
+
       {course.descriptionMd && (
         <TgMarkdown source={course.descriptionMd} className="text-[14px] [&_p]:my-1.5 [&.prose]:text-ink2" />
       )}
 
       {chapters.length === 0 && (
         <EmptyState glyph="∅" title="Kursda hali mazmun yo'q" className="py-10">
-          O&apos;qituvchi bo&apos;limlarni qo&apos;shgach, ular shu yerda paydo bo&apos;ladi.
+          Bo&apos;limlar qo&apos;shilgach, ular shu yerda paydo bo&apos;ladi.
         </EmptyState>
       )}
 
@@ -222,7 +223,7 @@ export default function StudentCoursePage() {
                             )}
                             {s.dueAt && !s.locked && s.status !== "graded" && (
                               <span className="block">
-                                <DueBadge dueAt={s.dueAt} done={s.status === "submitted"} compact />
+                                <DueBadge dueAt={s.dueAt} done={s.completed} compact />
                               </span>
                             )}
                           </span>

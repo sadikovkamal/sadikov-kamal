@@ -10,9 +10,8 @@ import {
   courseStages,
   courseSteps,
   problems,
-  problemSolutions,
   stepProgress,
-  submissionImages,
+  students,
   submissions,
   testOpenAnswers,
   testOptions,
@@ -22,8 +21,6 @@ import {
 import { checkAnswer } from "@/lib/tests/check-answer";
 import { toCheckable } from "@/lib/tests/queries";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
-import { IMAGE_EXTENSION, sniffImageMime } from "@/lib/storage/image-mime";
-import type { SubmissionsBucket } from "@/lib/storage/submissions-bucket";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { parseYouTubeId } from "./youtube";
 
@@ -31,6 +28,8 @@ import { parseYouTubeId } from "./youtube";
  * Student side of a course (Mini App, roadmap Phase 6). Every entry point
  * re-checks on the server: active enrollment, published course, active
  * teacher, step not hidden and — in sequential mode — unlocked.
+ * Tests grade themselves; problems are shown without an answer and checked
+ * by the student's mentor (mentor.ts).
  */
 
 /** Refusal: the HTTP status the route answers and a message for the student. */
@@ -68,7 +67,6 @@ function activeCourses(studentId: string, only?: { courseId: string } | { stepId
       solutionVisibility: courses.solutionVisibility,
       completionRule: courses.completionRule,
       maxAttempts: courses.maxAttempts,
-      teacherName: users.fullName,
     })
     .from(courses)
     .innerJoin(
@@ -107,7 +105,10 @@ export type ActiveCourse = Awaited<ReturnType<typeof activeCourses>>[number];
  * Visible steps in course order with the student's completion. Sequential
  * mode locks everything after the first unfinished step (roadmap §2).
  */
-async function orderedSteps(studentId: string, course: ActiveCourse) {
+export async function orderedSteps(
+  studentId: string,
+  course: Pick<ActiveCourse, "id" | "sequentialUnlock">
+) {
   const rows = await db
     .select({
       id: courseSteps.id,
@@ -161,7 +162,7 @@ async function orderedSteps(studentId: string, course: ActiveCourse) {
  * The student's attempts across a course, attempt-ordered, reduced per
  * step to what the course tree shows: latest status, latest graded score.
  */
-async function stepResults(studentId: string, courseId: string) {
+export async function stepResults(studentId: string, courseId: string) {
   const rows = await db
     .select({
       stepId: submissions.stepId,
@@ -198,7 +199,7 @@ const percent = (done: number, total: number) => (total ? Math.round((100 * done
 /** "Kurslarim": active enrollments in published courses, with progress. */
 export async function listMyCourses(studentId: string) {
   const rows = (await db.execute(sql`
-    SELECT c.id, c.title, u.full_name AS teacher_name,
+    SELECT c.id, c.title,
       count(s.id)::int AS total, count(sp.completed_at)::int AS completed
     FROM course_enrollments e
     JOIN courses c ON c.id = e.course_id
@@ -210,19 +211,17 @@ export async function listMyCourses(studentId: string) {
     LEFT JOIN step_progress sp ON sp.step_id = s.id AND sp.student_id = e.student_id
     WHERE e.student_id = ${studentId} AND e.removed_at IS NULL
       AND c.status = 'published' AND u.disabled_at IS NULL
-    GROUP BY c.id, c.title, u.full_name
+    GROUP BY c.id, c.title
     ORDER BY c.title
   `)) as unknown as Array<{
     id: string;
     title: string;
-    teacher_name: string;
     total: number;
     completed: number;
   }>;
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
-    teacherName: r.teacher_name,
     total: r.total,
     completed: r.completed,
     percent: percent(r.completed, r.total),
@@ -233,9 +232,10 @@ export async function listMyCourses(studentId: string) {
 export async function getCourseView(studentId: string, courseId: string) {
   const course = await activeCourse(studentId, courseId);
   if (!course) return null;
-  const [steps, results] = await Promise.all([
+  const [steps, results, mentor] = await Promise.all([
     orderedSteps(studentId, course),
     stepResults(studentId, course.id),
+    mentorName(studentId, course.id),
   ]);
   type StepRow = {
     id: string;
@@ -245,7 +245,7 @@ export async function getCourseView(studentId: string, courseId: string) {
     /** Graded steps only (test/problem); null for text/video. */
     maxPoints: number | null;
     dueAt: Date | null;
-    /** Latest attempt: "submitted" | "graded" | "returned"; null = none yet. */
+    /** Test: "graded" once answered. Problem: the mentor's "graded" | "returned". */
     status: string | null;
     /** Latest graded score. */
     score: number | null;
@@ -270,7 +270,7 @@ export async function getCourseView(studentId: string, courseId: string) {
       locked: s.locked,
       maxPoints: s.maxPoints,
       dueAt: s.dueAt,
-      status: r?.status ?? null,
+      status: checkStatus(r?.status),
       score: r?.score ?? null,
       isCorrect: r?.isCorrect ?? null,
     });
@@ -284,7 +284,7 @@ export async function getCourseView(studentId: string, courseId: string) {
       id: course.id,
       title: course.title,
       descriptionMd: md(course.descriptionMd),
-      teacherName: course.teacherName,
+      mentorName: mentor,
       sequentialUnlock: course.sequentialUnlock,
     },
     progress: { total: steps.length, completed: done, percent: percent(done, steps.length) },
@@ -340,7 +340,6 @@ async function attemptsOf(tx: Reader, studentId: string, stepId: string) {
       score: submissions.score,
       comment: submissions.comment,
       createdAt: submissions.createdAt,
-      gradedAt: submissions.gradedAt,
     })
     .from(submissions)
     .where(and(eq(submissions.studentId, studentId), eq(submissions.stepId, stepId)))
@@ -350,62 +349,44 @@ async function attemptsOf(tx: Reader, studentId: string, stepId: string) {
 type Attempt = Awaited<ReturnType<typeof attemptsOf>>[number];
 
 /**
- * May the student submit (again)? Closed after due_at, while a solution
- * waits for the teacher, once a test answer is correct, and after
- * max_attempts counted attempts — a 'returned' one gives its attempt back.
- * A solution the teacher returned after the deadline may still be sent
- * once more (the student was told to resubmit).
+ * May the student answer the test (again)? Closed after due_at, once an
+ * answer is correct, and after max_attempts attempts.
  */
 function attemptState(
   maxAttempts: number | null,
   dueAt: Date | null,
-  subs: ReadonlyArray<Pick<Attempt, "status" | "isCorrect"> & { gradedAt?: Date | null }>,
+  subs: ReadonlyArray<Pick<Attempt, "isCorrect">>,
   now = new Date()
 ) {
-  const used = subs.filter((s) => s.status !== "returned").length;
-  const latest = subs.at(-1);
-  const returnedLate =
-    !!dueAt &&
-    latest?.status === "returned" &&
-    !!latest.gradedAt &&
-    latest.gradedAt.getTime() > dueAt.getTime();
+  const used = subs.length;
   const reason =
-    dueAt && dueAt.getTime() <= now.getTime() && !returnedLate
+    dueAt && dueAt.getTime() <= now.getTime()
       ? "Topshirish muddati tugagan"
-      : latest?.status === "submitted"
-        ? "Yechimingiz tekshirilmoqda"
-        : latest?.isCorrect
-          ? "Javobingiz to'g'ri"
-          : maxAttempts !== null && used >= maxAttempts
-            ? "Urinishlar tugadi"
-            : null;
+      : subs.at(-1)?.isCorrect
+        ? "Javobingiz to'g'ri"
+        : maxAttempts !== null && used >= maxAttempts
+          ? "Urinishlar tugadi"
+          : null;
   return { used, max: maxAttempts, canSubmit: reason === null, reason };
 }
 
 /**
- * Course setting `solution_visibility` → show the reference answer (test:
- * correct answer + explanation, problem: its solutions)? after_submit /
- * after_graded also wait until the step is closed (no attempt left, the
- * deadline passed, or a correct answer) — otherwise the next try would
- * just copy the answer (e.g. send a blank photo, read, resubmit). A
- * solution still waiting for the teacher may come back for another try,
- * so it reveals nothing either. Tests are graded on submit, so for them
- * both settings mean the same.
+ * Course setting `solution_visibility` → show a test's correct answer and
+ * explanation? after_submit / after_graded (the same thing: tests are
+ * graded at once) wait until the step is closed, or the next try would
+ * just copy the answer.
  */
 function revealAllowed(
   visibility: ActiveCourse["solutionVisibility"],
-  subs: ReadonlyArray<Pick<Attempt, "status">>,
+  subs: ReadonlyArray<unknown>,
   canSubmit: boolean
 ): boolean {
   if (visibility === "always") return true;
-  if (visibility === "never" || canSubmit) return false;
-  if (subs.at(-1)?.status === "submitted") return false;
-  return visibility === "after_submit"
-    ? subs.length > 0
-    : subs.some((s) => s.status === "graded");
+  return visibility !== "never" && !canSubmit && subs.length > 0;
 }
 
-async function loadQuestion(questionId: string) {
+/** A bank test with its options and accepted answers. */
+export async function loadQuestion(questionId: string) {
   const [[q], options, answers] = await Promise.all([
     db
       .select({
@@ -497,95 +478,123 @@ export async function openStep(studentId: string, stepId: string) {
     };
   }
 
-  // One pipelined batch; solutions are read ahead and dropped unless revealed.
-  const [subs, [p], images, solutions] = await Promise.all([
+  // A problem: the statement only. Its answer and solutions go to the
+  // mentor alone (mentor.ts), whatever the course settings say.
+  const [subs, [p], mentor] = await Promise.all([
     attemptsOf(db, studentId, step.id),
     db
       .select({
         bodyMd: problems.bodyMd,
-        answerMd: problems.answerMd,
         originalMd: problems.originalMd,
         originalLang: problems.originalLang,
       })
       .from(problems)
       .where(eq(problems.id, step.problemId!)),
-    db
-      .select({ id: submissionImages.id, submissionId: submissionImages.submissionId })
-      .from(submissionImages)
-      .innerJoin(submissions, eq(submissions.id, submissionImages.submissionId))
-      .where(and(eq(submissions.studentId, studentId), eq(submissions.stepId, step.id)))
-      .orderBy(asc(submissionImages.position)),
-    course.solutionVisibility === "never" ? [] : solutionsOf([step.problemId!]),
+    mentorName(studentId, course.id),
   ]);
-  const attempts = attemptState(course.maxAttempts, step.dueAt, subs);
-  const reveal = revealAllowed(course.solutionVisibility, subs, attempts.canSubmit);
+  const last = subs.at(-1);
   return {
     ...base,
     bodyMd: md(p?.bodyMd ?? ""),
-    attempts,
-    submissions: subs.map((s) => ({
-      ...s,
-      images: images.filter((i) => i.submissionId === s.id).map((i) => ({ id: i.id })),
-    })),
-    solutions: reveal ? solutions.map((s) => md(s.bodyMd)) : null,
-    // `# Javob` follows the same visibility rule as the worked solutions.
-    answerMd: reveal && p?.answerMd ? md(p.answerMd) : null,
     original: p?.originalMd ? { md: md(p.originalMd), lang: p.originalLang } : null,
+    check: {
+      done: step.completed,
+      status: checkStatus(last?.status),
+      score: last?.status === "graded" ? last.score : null,
+      comment: last?.comment ?? null,
+      mentorName: mentor,
+    },
   };
 }
 
-/** Problems' worked solutions in display order. */
-async function solutionsOf(problemIds: string[]) {
-  return db
-    .select({ problemId: problemSolutions.problemId, bodyMd: problemSolutions.bodyMd })
-    .from(problemSolutions)
-    .where(inArray(problemSolutions.problemId, problemIds))
-    .orderBy(asc(problemSolutions.position), asc(problemSolutions.createdAt));
+/**
+ * "Yechdim" on a problem step (or taking it back): the student works on
+ * paper and shows it to their mentor, nothing is uploaded. A graded
+ * problem stays done.
+ */
+export async function setProblemDone(studentId: string, stepId: string, done: unknown) {
+  if (typeof done !== "boolean") throw new StudentStepError(400, "Noto'g'ri so'rov");
+  const { step } = await resolveStep(studentId, stepId);
+  if (step.kind !== "problem") throw new StudentStepError(400, "Bu qadam masala emas");
+  await db.transaction(async (tx) => {
+    await lockStep(tx, studentId, step.id);
+    if (!done && (await attemptsOf(tx, studentId, step.id)).at(-1)?.status === "graded") {
+      throw new StudentStepError(409, "Ustozingiz bu masalani baholagan");
+    }
+    await tx
+      .insert(stepProgress)
+      .values({ studentId, stepId: step.id, completedAt: done ? new Date() : null })
+      .onConflictDoUpdate({
+        target: [stepProgress.studentId, stepProgress.stepId],
+        set: {
+          completedAt: done
+            ? sql`coalesce(${stepProgress.completedAt}, excluded.completed_at)`
+            : null,
+        },
+      });
+  });
+  return { done };
+}
+
+/** Serialize writes to one student × step (answers, "Yechdim", mentor's grade). */
+export const lockStep = (tx: Pick<typeof db, "execute">, studentId: string, stepId: string) =>
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${studentId}:${stepId}`}, 0))`);
+
+/** The mentor's verdict on a problem; photos sent before 0039 ("submitted") are just "done". */
+export const checkStatus = (status: string | null | undefined) =>
+  status === "graded" || status === "returned" ? status : null;
+
+/** Telegram name of the student's mentor in this course, or null. */
+async function mentorName(studentId: string, courseId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ first: students.firstName, last: students.lastName, username: students.tgUsername })
+    .from(courseEnrollments)
+    .innerJoin(students, eq(students.id, courseEnrollments.mentorId))
+    .where(
+      and(eq(courseEnrollments.courseId, courseId), eq(courseEnrollments.studentId, studentId))
+    );
+  if (!row) return null;
+  return [row.first, row.last].filter(Boolean).join(" ") || row.username || "Ustoz";
 }
 
 /**
- * Insert the next attempt under a per-student × step lock, re-checking
+ * Insert the next test attempt under a per-student × step lock, re-checking
  * the attempt rules inside it (parallel taps can't both get through),
  * and mark the step done when the course's completion rule says so:
- * "attempt" — always; "passed" — a correct test answer, or a test with no
- * try left (else a wrong answer would lock a sequential course for good).
- * A problem under "passed" is finished by the teacher's grade instead.
- * `extra` runs in the same transaction.
+ * "attempt" — always; "passed" — a correct answer, or no try left (else a
+ * wrong answer would lock a sequential course for good).
  */
 async function insertAttempt(
   studentId: string,
   step: OrderedStep,
   course: Pick<ActiveCourse, "maxAttempts" | "completionRule">,
-  values: Omit<typeof submissions.$inferInsert, "studentId" | "stepId" | "attemptNo">,
-  extra?: (tx: Pick<typeof db, "insert">, submissionId: string) => Promise<unknown>
-): Promise<string> {
-  return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${studentId}:${step.id}`}, 0))`
-    );
+  values: { optionId: string | null; answerText: string | null; isCorrect: boolean; score: number }
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockStep(tx, studentId, step.id);
     const subs = await attemptsOf(tx, studentId, step.id);
     const state = attemptState(course.maxAttempts, step.dueAt, subs);
     if (!state.canSubmit) throw new StudentStepError(409, state.reason!);
-    const [row] = await tx
-      .insert(submissions)
-      .values({ ...values, studentId, stepId: step.id, attemptNo: (subs.at(-1)?.attemptNo ?? 0) + 1 })
-      .returning({ id: submissions.id });
-    await extra?.(tx, row!.id);
+    await tx.insert(submissions).values({
+      ...values,
+      kind: "test",
+      status: "graded",
+      gradedAt: new Date(),
+      studentId,
+      stepId: step.id,
+      attemptNo: (subs.at(-1)?.attemptNo ?? 0) + 1,
+    });
     const done =
       course.completionRule === "attempt" ||
-      (values.kind === "test" &&
-        (values.isCorrect === true ||
-          !attemptState(course.maxAttempts, step.dueAt, [
-            ...subs,
-            { status: values.status ?? "submitted", isCorrect: values.isCorrect ?? null },
-          ]).canSubmit));
+      values.isCorrect ||
+      !attemptState(course.maxAttempts, step.dueAt, [...subs, values]).canSubmit;
     if (!done) {
       // Still record the visit so "opened" stays true.
       await tx
         .insert(stepProgress)
         .values({ studentId, stepId: step.id })
         .onConflictDoNothing({ target: [stepProgress.studentId, stepProgress.stepId] });
-      return row!.id;
+      return;
     }
     await tx
       .insert(stepProgress)
@@ -594,7 +603,6 @@ async function insertAttempt(
         target: [stepProgress.studentId, stepProgress.stepId],
         set: { completedAt: sql`coalesce(${stepProgress.completedAt}, excluded.completed_at)` },
       });
-    return row!.id;
   });
 }
 
@@ -618,87 +626,20 @@ export async function answerTest(
   }
   const isCorrect = checkAnswer(toCheckable(q), { optionId, text });
   await insertAttempt(studentId, step, course, {
-    kind: "test",
     optionId,
     answerText: q.kind === "open" ? text : null,
     isCorrect,
     score: isCorrect ? (step.maxPoints ?? 0) : 0,
-    status: "graded",
-    gradedAt: new Date(),
   });
   return { isCorrect };
 }
 
-export const MAX_SUBMISSION_IMAGES = 5;
-/** Server cap; the Mini App compresses to ≤ 1.5 MB JPEG first. */
-export const MAX_SUBMISSION_IMAGE_BYTES = 2 * 1024 * 1024;
-
 /**
- * 6.3: a problem solution as 1–5 photos. Types come from the bytes
- * (image-mime.ts); photos go to the PRIVATE bucket first, then the
- * attempt is inserted under the lock — and on failure the photos are
- * deleted again. Waits as 'submitted' for the teacher (Phase 7).
- */
-export async function submitProblem(
-  studentId: string,
-  stepId: string,
-  images: Uint8Array[],
-  bucket: SubmissionsBucket
-): Promise<{ submissionId: string }> {
-  const { course, step } = await resolveStep(studentId, stepId);
-  if (step.kind !== "problem") throw new StudentStepError(400, "Bu qadam masala emas");
-  if (images.length < 1 || images.length > MAX_SUBMISSION_IMAGES) {
-    throw new StudentStepError(400, `1 tadan ${MAX_SUBMISSION_IMAGES} tagacha rasm yuboring`);
-  }
-  const files = images.map((bytes) => {
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_SUBMISSION_IMAGE_BYTES) {
-      throw new StudentStepError(400, "Har bir rasm 2 MB dan oshmasligi kerak");
-    }
-    const mime = sniffImageMime(bytes);
-    if (!mime) throw new StudentStepError(400, "Faqat rasm (JPEG, PNG, GIF) yuborish mumkin");
-    return { bytes, mime };
-  });
-  // Cheap pre-check so a closed step uploads nothing (re-checked under the lock).
-  const state = attemptState(course.maxAttempts, step.dueAt, await attemptsOf(db, studentId, step.id));
-  if (!state.canSubmit) throw new StudentStepError(409, state.reason!);
-
-  const submissionId = crypto.randomUUID();
-  const keys = files.map((f, i) => `${studentId}/${submissionId}/${i}${IMAGE_EXTENSION[f.mime]}`);
-  try {
-    // One at a time: Workers cap simultaneous open connections at 6.
-    for (const [i, f] of files.entries()) {
-      await bucket.put(keys[i]!, f.bytes, { httpMetadata: { contentType: f.mime } });
-    }
-    await insertAttempt(
-      studentId,
-      step,
-      course,
-      { id: submissionId, kind: "problem", status: "submitted" },
-      (tx) =>
-        tx.insert(submissionImages).values(
-          files.map((f, i) => ({
-            submissionId,
-            storageKey: keys[i]!,
-            contentType: f.mime,
-            sizeBytes: f.bytes.byteLength,
-            position: i,
-          }))
-        )
-    );
-  } catch (e) {
-    await bucket.delete(keys).catch((err) => console.error("[submissions] cleanup:", err));
-    throw e;
-  }
-  return { submissionId };
-}
-
-/**
- * "Baholarim": every test/problem step of the student's courses with the
- * latest attempt's status and comment, the latest graded score, and the
- * problem's solutions when the course's visibility setting allows.
+ * "Baholarim": every test/problem step of the student's courses with its
+ * score, the mentor's comment, and whether a problem is marked solved.
  */
 export async function listGrades(studentId: string) {
-  // Four queries whatever the number of courses.
+  // Three queries whatever the number of courses.
   const mine = await activeCourses(studentId);
   if (mine.length === 0) return { courses: [] };
   const steps = await db
@@ -706,8 +647,7 @@ export async function listGrades(studentId: string) {
       id: courseSteps.id,
       kind: courseSteps.kind,
       maxPoints: courseSteps.maxPoints,
-      problemId: courseSteps.problemId,
-      dueAt: courseSteps.dueAt,
+      done: sql<boolean>`${stepProgress.completedAt} IS NOT NULL`,
       pointTitle: coursePoints.title,
       courseId: courseChapters.courseId,
     })
@@ -715,6 +655,10 @@ export async function listGrades(studentId: string) {
     .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
     .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
     .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
+    .leftJoin(
+      stepProgress,
+      and(eq(stepProgress.stepId, courseSteps.id), eq(stepProgress.studentId, studentId))
+    )
     .where(
       and(
         inArray(courseChapters.courseId, mine.map((c) => c.id)),
@@ -739,8 +683,6 @@ export async function listGrades(studentId: string) {
       status: submissions.status,
       score: submissions.score,
       comment: submissions.comment,
-      isCorrect: submissions.isCorrect,
-      gradedAt: submissions.gradedAt,
     })
     .from(submissions)
     .where(
@@ -760,29 +702,18 @@ export async function listGrades(studentId: string) {
       .filter((s) => s.courseId === course.id)
       .map((s) => {
         const own = subsByStep.get(s.id) ?? [];
-        const reveal =
-          s.kind === "problem" &&
-          revealAllowed(
-            course.solutionVisibility,
-            own,
-            attemptState(course.maxAttempts, s.dueAt, own).canSubmit
-          );
         return {
           stepId: s.id,
           kind: s.kind,
           pointTitle: s.pointTitle,
           maxPoints: s.maxPoints,
-          status: own.at(-1)?.status ?? null,
+          status: checkStatus(own.at(-1)?.status),
+          done: s.done,
           score: own.findLast((x) => x.status === "graded")?.score ?? null,
           comment: own.at(-1)?.comment ?? null,
-          problemId: reveal ? s.problemId : null,
         };
       }),
   }));
-  const ids = [
-    ...new Set(perCourse.flatMap((c) => c.rows.flatMap((r) => (r.problemId ? [r.problemId] : [])))),
-  ];
-  const solutions = ids.length ? await solutionsOf(ids) : [];
   return {
     courses: perCourse
       .filter((c) => c.rows.length > 0)
@@ -791,46 +722,8 @@ export async function listGrades(studentId: string) {
         title: course.title,
         score: rows.reduce((sum, r) => sum + (r.score ?? 0), 0),
         maxScore: rows.reduce((sum, r) => sum + (r.maxPoints ?? 0), 0),
-        steps: rows.map(({ problemId, ...r }) => ({
-          ...r,
-          solutions: problemId
-            ? solutions.filter((x) => x.problemId === problemId).map((x) => md(x.bodyMd))
-            : null,
-        })),
+        steps: rows,
       })),
   };
-}
-
-/**
- * A submission photo if `viewer` may see it: the student who sent it,
- * the course's teacher, or an admin (read-only view). Null otherwise —
- * the route answers 404 either way.
- */
-export async function submissionImageFor(
-  imageId: string,
-  viewer: { studentId?: string | null; teacherId?: string | null; admin?: boolean }
-) {
-  if (!UUID.test(imageId)) return null;
-  const [row] = await db
-    .select({
-      storageKey: submissionImages.storageKey,
-      contentType: submissionImages.contentType,
-      studentId: submissions.studentId,
-      ownerId: courses.ownerId,
-    })
-    .from(submissionImages)
-    .innerJoin(submissions, eq(submissions.id, submissionImages.submissionId))
-    .innerJoin(courseSteps, eq(courseSteps.id, submissions.stepId))
-    .innerJoin(coursePoints, eq(coursePoints.id, courseSteps.pointId))
-    .innerJoin(courseStages, eq(courseStages.id, coursePoints.stageId))
-    .innerJoin(courseChapters, eq(courseChapters.id, courseStages.chapterId))
-    .innerJoin(courses, eq(courses.id, courseChapters.courseId))
-    .where(eq(submissionImages.id, imageId));
-  if (!row) return null;
-  const allowed =
-    viewer.admin === true ||
-    (!!viewer.studentId && row.studentId === viewer.studentId) ||
-    (!!viewer.teacherId && row.ownerId === viewer.teacherId);
-  return allowed ? row : null;
 }
 

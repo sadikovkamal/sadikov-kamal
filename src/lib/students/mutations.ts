@@ -14,6 +14,7 @@ import {
   users,
 } from "@/db/schema";
 import { upsertEnrollment } from "@/lib/courses/mutations";
+import { TOKEN } from "@/lib/sales/links";
 
 /** Add / rename form (web panel and Mini App). */
 export const studentInputSchema = z.object({
@@ -30,7 +31,7 @@ export const studentInputSchema = z.object({
 /** Bot greeting after joining a teacher's group (by ID or invite). */
 export const welcomeText = (teacherName: string) =>
   `Siz ${teacherName} o'quvchilari ro'yxatiga qo'shildingiz. ` +
-  `Darslar va topshiriqlar shu bot orqali keladi.`;
+  `Kurslaringiz shu bot ilovasida ochiladi.`;
 
 /** Duplicate add → message the teacher sees. */
 export class StudentConflictError extends Error {}
@@ -41,6 +42,29 @@ export interface TelegramProfile {
   first_name: string;
   last_name?: string;
   username?: string;
+}
+
+/**
+ * Every Telegram account that opens the Mini App or starts the bot gets a
+ * row: anyone may buy a course or be named a mentor. Returns its id; a
+ * known account costs one read, a write only when the profile changed.
+ */
+export async function ensureStudent(profile: TelegramProfile): Promise<string> {
+  const [row] = await db
+    .select({
+      id: students.id,
+      first: students.firstName,
+      last: students.lastName,
+      username: students.tgUsername,
+    })
+    .from(students)
+    .where(eq(students.telegramId, profile.id));
+  const same =
+    row &&
+    row.first === profile.first_name &&
+    row.last === (profile.last_name ?? null) &&
+    row.username === (profile.username ?? null);
+  return same ? row.id : upsertStudent(db, profile.id, profile);
 }
 
 /** Insert the student row if missing; returns its id. */
@@ -249,8 +273,6 @@ export async function markBotBlocked(telegramId: number): Promise<void> {
 
 // ---- invites ---------------------------------------------------------------
 
-/** start_param allows [A-Za-z0-9_-]{1,64}; 16 random bytes → 22 chars. */
-const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 
 /** Group invite, or a course invite when `courseId` (the owner's) is given. */
 export async function createInvite(
@@ -312,7 +334,7 @@ export async function redeemInvite(
   token: string,
   user: TelegramProfile
 ): Promise<RedeemResult> {
-  if (!INVITE_TOKEN_RE.test(token)) return { ok: false, reason: "invalid" };
+  if (!TOKEN.test(token)) return { ok: false, reason: "invalid" };
   const [row] = await db
     .select({ invite: invites, teacherName: users.fullName })
     .from(invites)

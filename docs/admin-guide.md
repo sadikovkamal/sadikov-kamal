@@ -6,6 +6,60 @@ deployed and you're managing day-to-day content.
 
 ---
 
+## Kurs sotish (qisqacha)
+
+Platformada bitta admin bor: masalalar, testlar, kurslar va sotuv faqat
+uniki. O'quvchilar kursni Telegram ilovada oladi va o'qiydi.
+
+### 1. To'lovni sozlash — **Sozlamalar**
+
+| Usul | Nima kerak | Kurs qachon ochiladi |
+|---|---|---|
+| Telegram Stars | kurs sozlamasida Stars narxi | darhol |
+| Click / Payme | @BotFather → Payments tokeni, serverda `TELEGRAM_PAYMENT_PROVIDER_TOKEN` | darhol |
+| Kartaga o'tkazma | Sozlamalar → karta yo'riqnomasi | siz tasdiqlaganda |
+
+**Telegram ID**ingizni ham kiriting va botga `/start` yuboring: yangi
+buyurtma va yangi ustoz haqida bot sizga yozadi.
+
+### 2. Kurs narxi — kurs → **Sozlamalar → Sotuv**
+
+- so'm narxi qo'yilsa — kurs do'konda ko'rinadi; `0` — bepul;
+- bo'sh — sotuvda yo'q, faqat 100% promokod, taklif havolasi yoki qo'lda
+  biriktirish bilan ochiladi.
+
+Shu yerdagi **Kurs havolasi**ni kanalga yoki o'quvchiga yuboring.
+
+### 3. **Promokodlar**
+
+100% — kurs bepul ochiladi, kamrog'i — chegirma. Kodni bitta kursga va necha
+marta ishlashiga cheklash mumkin. Bitta kursga berilgan kodning tayyor
+havolasi bor: o'quvchi uni ochsa, kod o'zi qo'yiladi.
+
+### 4. **Buyurtmalar**
+
+Kartaga o'tkazma tushganini tekshirib, **Tasdiqlash**ni bosing. **Qaytarish**
+kursni yopadi: Stars avtomatik qaytadi, so'mni esa o'zingiz qaytarasiz.
+
+### 5. O'quvchi, ustoz va javoblar
+
+- O'quvchi masalani daftarda yechib, "Yechdim" deb belgilaydi. Masala javobi
+  va yechimi unga hech qachon ko'rinmaydi.
+- Ustozni o'quvchi havola orqali belgilaydi. Javob va yechimlarni faqat
+  ustoz ko'radi, ballni ham u qo'yadi (`docs/teacher-guide.md`).
+- O'quvchi havolani o'zining ikkinchi hisobiga yoki sinfdoshiga ham yuborishi
+  mumkin. Shuning uchun har yangi ustoz haqida bot sizga yozadi; shubhali
+  bo'lsa, kurs → **O'quvchilar** bo'limida ism yonidagi × bilan olib tashlang.
+
+### Parol unutilsa
+
+```bash
+DATABASE_URL='<production URL>' NEW_PASSWORD='<kamida 12 belgi>' \
+  npx tsx scripts/reset-admin-password.ts
+```
+
+---
+
 ## Logging in
 
 - Production: `https://<your-domain>/login`
@@ -14,7 +68,8 @@ deployed and you're managing day-to-day content.
 Initial credentials: whatever you set as `SEED_ADMIN_EMAIL` /
 `SEED_ADMIN_PASSWORD` when running `npm run db:seed` against the
 production DB. Store them in a password manager — there is no email
-recovery flow.
+recovery flow; change the password on **Sozlamalar**, or reset it with
+`scripts/reset-admin-password.ts`.
 
 ### Rate limit
 
@@ -119,7 +174,7 @@ See `docs/format-spec.md` for the full version (v3; v2 files still
 work). The problem frontmatter:
 
 ```yaml
-external_id: M3781-b1-01       # optional, unique per teacher → upsert
+external_id: M3781-b1-01       # optional, unique → upsert
 level: 3                       # optional, 0–5
 source: M3781                  # code (S000001) or slug, leaf only
 age_categories: [A000011]      # codes or slugs, at least one
@@ -270,7 +325,7 @@ you've never restored from might not work.
 
 ## Cron jobs
 
-Cloudflare Cron Triggers (`triggers.crons` in `wrangler.jsonc`) run two
+Cloudflare Cron Triggers (`triggers.crons` in `wrangler.jsonc`) run four
 jobs; `worker.ts` maps each schedule to its route and calls it with
 `Authorization: Bearer $CRON_SECRET` (a Worker secret):
 
@@ -278,6 +333,8 @@ jobs; `worker.ts` maps each schedule to its route and calls it with
 |---|---|---|
 | `/api/cron/cleanup-sessions` | `0 3 * * *` | Removes `sessions` rows where `expires_at < now()` |
 | `/api/cron/cleanup-login-attempts` | `0 5 * * *` | Removes `login_attempts` rows older than 24h |
+| `/api/cron/due-reminders` | `0 * * * *` | Reminds students about deadlines within 24h |
+| `/api/cron/mentor-digest` | `0 14 * * *` | Tells mentors how many solved problems wait (19:00 Tashkent) |
 
 > R2 has no auto-cleanup cron. Single-problem editor uploads under
 > `problems/draft/` are referenced by saved problems' markdown bodies
@@ -333,10 +390,6 @@ When the time comes:
 - **Public read access** — add a `/problems` route without
   `requireAdmin()` so visitors can browse the catalog with solutions
   hidden until clicked.
-- **Student accounts** — extend `users.role` enum, add `attempts`
-  table, "Mark as solved" button.
-- **Audit log** — record every create/update/delete on `problems` if
-  multiple admins start writing.
 - **Custom R2 domain** — `assets.yourdomain.com` removes the rate
   limit on `pub-*.r2.dev`. Plan migration of existing markdown URLs
   before doing this — see `phase-10-polish-and-production.md`.

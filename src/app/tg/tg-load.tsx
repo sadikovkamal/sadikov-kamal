@@ -173,10 +173,10 @@ const POST_TIMEOUT_MS = 30_000;
 export function useTgPost() {
   const { tgFetch } = useTelegram();
   return useCallback(
-    async <T = unknown,>(url: string, body: object): Promise<PostResult<T>> => {
+    async <T = unknown,>(url: string, body: object, method: "POST" | "DELETE" = "POST"): Promise<PostResult<T>> => {
       try {
         const res = await tgFetch(url, {
-          method: "POST",
+          method,
           body: JSON.stringify(body),
           headers: { "content-type": "application/json" },
           signal: AbortSignal.timeout(POST_TIMEOUT_MS),

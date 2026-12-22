@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Info, Link2, Pencil, Plus, UserMinus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Info, Link2, Pencil, Plus, UserMinus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { CopyButton } from "@/components/copy-button";
 import { useAction } from "@/components/use-action";
 import { useConfirm } from "@/components/confirm-dialog";
 import {
@@ -31,47 +31,6 @@ function FormError({ children }: { children: React.ReactNode }) {
     <p role="alert" className="rounded-lg bg-err-soft px-3 py-2 text-[13px] text-err">
       {children}
     </p>
-  );
-}
-
-/** Copy-to-clipboard button: turns green for 1.6s, falls back to selecting the input. */
-function CopyButton({
-  text,
-  inputRef,
-  className,
-}: {
-  text: string;
-  inputRef: React.RefObject<HTMLInputElement | null>;
-  className?: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 1600);
-    return () => window.clearTimeout(t);
-  }, [copied]);
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className={cn(
-        "h-11 sm:h-9",
-        copied && "border-[color-mix(in_oklab,var(--g-ok)_45%,transparent)] text-ok hover:text-ok",
-        className
-      )}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-        } catch {
-          // Clipboard blocked (permission / insecure context): select for Ctrl+C.
-          inputRef.current?.select();
-        }
-      }}
-    >
-      {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-      <span aria-live="polite">{copied ? "Nusxalandi" : "Nusxalash"}</span>
-    </Button>
   );
 }
 

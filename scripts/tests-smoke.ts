@@ -46,7 +46,6 @@ async function makeTeacher(tag: string) {
       email: `${tag}-${SUFFIX}@example.test`,
       passwordHash: "!unusable",
       fullName: `TestsSmoke ${tag}`,
-      isTeacher: true,
     })
     .returning({ id: users.id });
   const id = u!.id;

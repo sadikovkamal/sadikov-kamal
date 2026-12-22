@@ -1,21 +1,21 @@
 import JSZip from "jszip";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 
-// Route uses cookies() via requireRole("teacher") and must never be statically
+// Route uses cookies() via requireAdmin() and must never be statically
 // prerendered. Force the Node.js runtime because JSZip uses Buffer.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
  * Returns a minimal v3 import bundle as a ZIP (docs/format-spec.md).
- * Teacher-only, like the upload page.
+ * Admin-only, like the upload page.
  *
  * References used in the sample (S000005, A000011, T000001, …) are
  * placeholders: replace them with real codes or slugs from
  * `/admin/sources`, `/admin/age-categories`, `/admin/topics`.
  */
 export async function GET() {
-  await requireRole("teacher");
+  await requireAdmin();
 
   const zip = new JSZip();
 

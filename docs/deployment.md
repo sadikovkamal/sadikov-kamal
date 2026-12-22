@@ -231,6 +231,7 @@ Optional until the bot exists: without its secrets the webhook and
    ```bash
    npx wrangler secret put TELEGRAM_BOT_TOKEN       # token from step 1
    npx wrangler secret put TELEGRAM_WEBHOOK_SECRET  # openssl rand -hex 32
+   npx wrangler secret put TELEGRAM_BOT_USERNAME    # without @; course and mentor links
    npx wrangler secret put APP_URL                  # https://<domain>
    ```
 
@@ -242,7 +243,15 @@ Optional until the bot exists: without its secrets the webhook and
      npx tsx scripts/telegram-setup.ts
    ```
 
-5. Check: send `/start` to the bot — it answers with an "Ilovani ochish"
+   Run it again after deploying migration `0039`: payments need the
+   `pre_checkout_query` update, which older registrations don't receive.
+
+5. Payments (each is optional): Stars need no setup; Click / Payme — BotFather
+   → `/mybots` → **Payments** → copy the token into the Worker secret
+   `TELEGRAM_PAYMENT_PROVIDER_TOKEN`; card transfer — `/admin/settings`.
+   Telegram's terms ask bots to sell digital goods for Stars; check them
+   before relying on another method.
+6. Check: send `/start` to the bot — it answers with an "Ilovani ochish"
    button that opens `/tg`.
 
 `/tg` has its own security headers (next.config.ts): no `X-Frame-Options`

@@ -29,7 +29,7 @@ export default async function TestsListPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const sp = await searchParams;
   const one = (k: string) => {
     const v = sp[k];
@@ -70,7 +70,7 @@ export default async function TestsListPage({
         subtitle={`Test savollari banki · ${total.toLocaleString("en-US").replace(/,/g, " ")} ta`}
         actions={
           <>
-            {!readOnly && <TestImportButton />}
+            <TestImportButton />
             <Link href="/admin/tests/new" className="btn sm p max-sm:h-11 max-sm:flex-1">
               <Plus aria-hidden />
               Yangi test
@@ -158,7 +158,7 @@ export default async function TestsListPage({
                   Filtrlarni tozalash
                 </Link>
               ) : (
-                !readOnly && (
+                (
                   <Link href="/admin/tests/new" className="btn sm">
                     <Plus aria-hidden />
                     Birinchi test

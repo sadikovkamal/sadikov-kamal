@@ -8,7 +8,7 @@ import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/export/tests?owner=
+ * GET /api/admin/export/tests
  *
  * The owner's tests in the tests import format: `tests.xlsx` (header row
  * only when there are none). Several files (500+ rows, images or

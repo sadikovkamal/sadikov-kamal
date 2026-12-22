@@ -16,7 +16,7 @@ import "../src/db/load-env";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "../src/db";
 import { users } from "../src/db/schema";
 import { audit } from "../src/lib/audit";
@@ -42,9 +42,9 @@ async function main() {
   const [owner] = await db
     .select({ id: users.id, fullName: users.fullName })
     .from(users)
-    .where(and(eq(users.isTeacher, true), isUuid ? eq(users.id, ownerArg) : eq(users.email, ownerArg.toLowerCase())))
+    .where(isUuid ? eq(users.id, ownerArg) : eq(users.email, ownerArg.toLowerCase()))
     .limit(1);
-  if (!owner) throw new Error(`O'qituvchi topilmadi: ${ownerArg}`);
+  if (!owner) throw new Error(`Hisob topilmadi: ${ownerArg}`);
 
   const taxo = await loadTaxonomy(owner.id);
   const find = (list: { id: string; code: string; slug: string | null }[], ref: string | null, what: string) => {

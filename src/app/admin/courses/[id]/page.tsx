@@ -10,7 +10,7 @@ import { formatDue } from "@/lib/courses/due";
 import { parseYouTubeId } from "@/lib/courses/youtube";
 import { VideoEmbed } from "@/components/video-embed";
 import { MarkdownPreview } from "@/components/markdown-preview";
-import { Code, EmptyState, Notice, StatusChip } from "@/components/grafit";
+import { Code, EmptyState, StatusChip } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { loadTestTaxonomy } from "../../tests/_taxonomy";
 import { AddChildForm, ChildrenList, NodeHeader } from "../course-ui";
@@ -108,7 +108,7 @@ export default async function CourseEditorPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ sel?: string }>;
 }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const { id } = await params;
   const tree = await getCourseTree(ownerId, id);
   if (!tree) notFound();
@@ -121,7 +121,7 @@ export default async function CourseEditorPage({
       ? { level, id: nodeId ?? "" }
       : null;
   const found = locate(tree, sel);
-  const needsTaxonomy = !readOnly && (sel?.level === "point" || sel?.level === "step");
+  const needsTaxonomy = (sel?.level === "point" || sel?.level === "step");
   const taxonomy: Taxonomy = needsTaxonomy
     ? await loadTestTaxonomy(ownerId).then((t) => ({
         topics: t.topicsAvailable,
@@ -241,11 +241,7 @@ export default async function CourseEditorPage({
         key={sel ? `${sel.level}:${sel.id}` : "course"}
         className="card rise flex min-w-0 flex-col gap-5 p-4 sm:p-6"
       >
-        {readOnly ? (
-          <Notice tone="info" title="Ko'rish rejimi">
-            Kurs mazmunini &quot;O&apos;quvchi ko&apos;zi bilan&quot; bo&apos;limida ko&apos;ring.
-          </Notice>
-        ) : sel && !found ? (
+        {sel && !found ? (
           <EmptyState
             glyph="∅"
             title="Element topilmadi"

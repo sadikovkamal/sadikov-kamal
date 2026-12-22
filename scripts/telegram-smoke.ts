@@ -8,7 +8,7 @@
 
 import { createHmac } from "node:crypto";
 import { verifyInitData } from "../src/lib/telegram/init-data";
-import { botAccessChange, checkWebhookSecret, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
+import { botAccessChange, checkWebhookSecret, paymentOf, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
 import { sendMessage } from "../src/lib/telegram/bot-api";
 
 const TOKEN = "123456:FAKE-test-token-not-real";
@@ -77,21 +77,24 @@ async function main() {
   console.log("[ok] webhook secret check");
 
   const msg = (text: string, type = "private") => ({
-    message: { text, chat: { id: 42, type }, from: { first_name: "Ali" } },
+    message: { text, chat: { id: 42, type }, from: { id: 42, first_name: "Ali" } },
   });
-  const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/");
+  const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/", "PAY");
   assert(start?.chat_id === 42 && start.text.includes("Ali"), "start reply");
   assert(
     start.reply_markup?.inline_keyboard[0]?.[0]?.web_app.url === "https://example.test/tg",
     "web_app button url"
   );
-  const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test");
-  assert(help?.text === HELP_TEXT && /Kurslarim/.test(help.text) && /Baholarim/.test(help.text), "help = student guide");
+  const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test", "PAY");
+  assert(help?.text === HELP_TEXT && /Yechdim/.test(help.text) && /Baholarim/.test(help.text), "help = student guide");
   assert(HELP_TEXT.length < 4096, "help fits one Telegram message");
-  assert(replyForUpdate(msg("/started"), "https://x.test") === null, "/started is not /start");
-  assert(replyForUpdate(msg("hello"), "https://x.test") === null, "plain text ignored");
-  assert(replyForUpdate(msg("/start", "group"), "https://x.test") === null, "group ignored");
-  assert(replyForUpdate({}, "https://x.test") === null, "non-message update ignored");
+  assert(replyForUpdate(msg("/paysupport"), "https://x.test", "PAY")?.text === "PAY", "paysupport answered");
+  assert(replyForUpdate(msg("/started"), "https://x.test", "PAY") === null, "/started is not /start");
+  assert(replyForUpdate(msg("hello"), "https://x.test", "PAY") === null, "plain text ignored");
+  assert(replyForUpdate(msg("/start", "group"), "https://x.test", "PAY") === null, "group ignored");
+  assert(replyForUpdate({}, "https://x.test", "PAY") === null, "non-message update ignored");
+  const pay = { message: { chat: { id: 42, type: "private" }, successful_payment: { invoice_payload: "order:x" } } };
+  assert(paymentOf(pay)?.payerId === 42 && paymentOf(msg("/start")) === null, "paymentOf");
   const member = (status: string, type = "private") => ({
     my_chat_member: { chat: { id: 42, type }, new_chat_member: { status } },
   });

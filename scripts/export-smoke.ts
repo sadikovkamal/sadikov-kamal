@@ -103,7 +103,7 @@ function normalize(md: string | null, bytesOf: (k: string) => Uint8Array | undef
 async function makeTeacher(tag: string, name: string): Promise<string> {
   const [u] = await db
     .insert(users)
-    .values({ email: `${name}-${tag}@export-smoke.test`.toLowerCase(), passwordHash: "x", fullName: `${name} ${tag}`, isTeacher: true })
+    .values({ email: `${name}-${tag}@export-smoke.test`.toLowerCase(), passwordHash: "x", fullName: `${name} ${tag}` })
     .returning({ id: users.id });
   return u!.id;
 }

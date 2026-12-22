@@ -130,6 +130,8 @@ export type CourseSettings = Pick<
   | "solutionVisibility"
   | "completionRule"
   | "maxAttempts"
+  | "priceUzs"
+  | "priceStars"
 >;
 
 export async function updateCourse(
@@ -160,9 +162,9 @@ export async function updateCourse(
         updatedAt: new Date(),
       })
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
-    // "passed" → "attempt": every step already answered now counts as done,
-    // else a wrong answer or an ungraded solution sent under the old rule
-    // would keep a sequential course locked. ("attempt" → "passed" keeps
+    // "passed" → "attempt": every test already answered now counts as done,
+    // else a wrong answer given under the old rule would keep a sequential
+    // course locked. ("attempt" → "passed" keeps
     // the progress students already have.)
     if (input.completionRule === "attempt" && before.completionRule !== "attempt") {
       await tx.execute(sql`
@@ -173,7 +175,7 @@ export async function updateCourse(
         JOIN course_points p ON p.id = s.point_id
         JOIN course_stages st ON st.id = p.stage_id
         JOIN course_chapters ch ON ch.id = st.chapter_id
-        WHERE ch.course_id = ${courseId}
+        WHERE ch.course_id = ${courseId} AND sub.kind = 'test'
         ON CONFLICT (student_id, step_id)
         DO UPDATE SET completed_at = coalesce(step_progress.completed_at, excluded.completed_at)
       `);

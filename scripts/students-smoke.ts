@@ -4,8 +4,8 @@
 //     one student in two groups, removal keeps the link row
 //   - invites: join, idempotent re-open, max uses, expired, revoked,
 //     invalid, parallel redemption never exceeds max_uses
-//   - requireTelegramUser: teacher / student / both / blocked teacher /
-//     unknown / forged initData; /api/tg/me with start_param
+//   - requireTelegramUser: known / new / forged initData; /api/tg/me
+//     with start_param (invite, course, mentor links)
 //   - notify: 429 retried after retry_after, 403 -> bot_blocked_at,
 //     delivery clears it
 // Throwaway rows are deleted in `finally`.
@@ -98,7 +98,6 @@ async function main() {
         email: `students-smoke-${n}-${tag}@local.test`,
         passwordHash: "x",
         fullName: `Students smoke ${n}`,
-        isTeacher: true,
         telegramId: tg(n),
         disabledAt: disabled ? new Date() : null,
       })
@@ -192,43 +191,39 @@ async function main() {
     console.log("[4] invites: join, idempotent, max uses, expired, revoked, invalid, parallel");
 
     // ---- requireTelegramUser ---------------------------------------------
-    const status = async (raw: string | undefined, role: "teacher" | "student") => {
-      const r = await requireTelegramUser(req(raw), role);
+    const status = async (raw: string | undefined) => {
+      const r = await requireTelegramUser(req(raw));
       return r.ok ? 200 : r.response.status;
     };
-    const u = (n: number) => ({ id: tg(n), first_name: "X" });
-    assert((await status(initData(u(1)), "teacher")) === 200, "teacher A ok");
-    assert((await status(initData(u(1)), "student")) === 403, "teacher A not a student yet");
-    assert((await status(initData(u(10)), "student")) === 200, "student ok");
-    assert((await status(initData(u(10)), "teacher")) === 403, "student is not a teacher");
-    await addStudent(B, { telegramId: tg(1), fullName: "A o'qituvchi, B o'quvchisi" });
-    assert((await status(initData(u(1)), "teacher")) === 200, "both: teacher");
-    assert((await status(initData(u(1)), "student")) === 200, "both: student");
-    assert((await status(initData(u(3)), "teacher")) === 403, "blocked teacher refused");
-    assert((await status(initData(u(99)), "student")) === 403, "unknown refused");
-    assert((await status(initData(u(1), {}, "999:other-token"), "teacher")) === 401, "forged → 401");
-    assert((await status(initData(u(1)).replace("X", "Y"), "teacher")) === 401, "tampered → 401");
-    assert((await status(undefined, "teacher")) === 401, "no header → 401");
-    const okA = await requireTelegramUser(req(initData(u(1))), "teacher");
-    assert(okA.ok && okA.account.id === A, "account id = teacher id");
-    console.log("[5] requireTelegramUser: teacher / student / both / blocked / unknown / forged");
+    const u = (n: number) => ({ id: studentTg(n), first_name: "X" });
+    assert((await status(initData(u(10)))) === 200, "known student ok");
+    const fresh = await requireTelegramUser(req(initData(u(99))));
+    const freshAgain = await requireTelegramUser(req(initData(u(99))));
+    assert(fresh.ok && freshAgain.ok && fresh.studentId === freshAgain.studentId, "a stranger gets one account");
+    assert((await status(initData(u(10), {}, "999:other-token"))) === 401, "forged → 401");
+    assert((await status(initData(u(10)).replace("X", "Y"))) === 401, "tampered → 401");
+    assert((await status(undefined)) === 401, "no header → 401");
+    console.log("[5] requireTelegramUser: known / new / forged / tampered");
 
-    // /api/tg/me: roles + invite through start_param (+ greeting sent)
+    // /api/tg/me: invite through start_param (+ greeting sent)
     const meInv = await createInvite(B, { days: 1, maxUses: 1 });
     sent.length = 0;
     const me = await meRoute(req(initData({ ...u(40), allows_write_to_pm: true }, { start_param: meInv })));
     tgIds.push(tg(40));
     const meBody = await me.json();
-    assert(me.status === 200 && meBody.student && !meBody.teacher && meBody.invite === "ok", `me ${JSON.stringify(meBody)}`);
+    assert(me.status === 200 && meBody.mentor === null && meBody.invite === "ok" && meBody.inviteJoined, `me ${JSON.stringify(meBody)}`);
     assert(sent.length === 1 && sent[0]!.chat_id === tg(40), "welcome message sent");
     const [st40] = await db.select().from(students).where(eq(students.telegramId, tg(40)));
     assert(st40?.botStartedAt, "write access marks bot started");
     const meAgain = await (await meRoute(req(initData(u(40), { start_param: meInv })))).json();
     assert(meAgain.invite === "ok" && sent.length === 1, "reload: no second use, no second greeting");
-    const meBoth = await (await meRoute(req(initData(u(1))))).json();
-    assert(meBoth.teacher && meBoth.student && meBoth.invite === undefined, "me: both roles");
+    const cid = "0123456789abcdef0123456789abcdef";
+    const startPath = async (start_param: string) =>
+      (await (await meRoute(req(initData(u(40), { start_param })))).json()).startPath;
+    assert((await startPath(`c_${cid}_SALE50`)) === "/tg/shop/01234567-89ab-cdef-0123-456789abcdef?promo=SALE50", "course link + promo");
+    assert((await startPath(`m_${"a".repeat(22)}`)) === `/tg/m/accept/${"a".repeat(22)}`, "mentor link");
     assert((await meRoute(req(initData(u(1), {}, "999:x")))).status === 401, "me: forged → 401");
-    console.log("[6] /api/tg/me: invite via start_param, roles");
+    console.log("[6] /api/tg/me: invite, course and mentor links via start_param");
 
     // Add by ID = a request the student accepts (nothing linked before).
     await requestStudent(A, { telegramId: tg(50), fullName: "So'rov 1" });

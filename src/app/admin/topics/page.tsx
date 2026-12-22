@@ -9,10 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default async function TopicsPage() {
-  const { ownerId, user, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const topics = await listTopicsWithCounts(ownerId);
 
   // Bulk / branch / delete-all: admins on their own bank (re-checked by
   // the server actions).
-  return <TopicsTree topics={topics} canManage={user.isAdmin && !readOnly} />;
+  return <TopicsTree topics={topics} canManage />;
 }

@@ -81,7 +81,6 @@ async function makeTenant(tag: string): Promise<Tenant> {
       email: `${tag}-${SUFFIX}@example.test`,
       passwordHash: "!unusable",
       fullName: `Isolation ${tag}`,
-      isTeacher: true,
     })
     .returning({ id: users.id });
   const id = u!.id;

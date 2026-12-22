@@ -22,8 +22,8 @@ const SCHOOLS = [
 /** Student flow — mirrors the bot's /help guide (src/lib/telegram/webhook.ts). */
 const STEPS = [
   {
-    title: "Taklif havolasi",
-    text: "Ustozdan havola olasiz va Telegram bot orqali kursga qo'shilasiz.",
+    title: "Kursni oching",
+    text: "Botda kursni sotib olasiz yoki promokod kiritasiz — kurs shu zahoti ochiladi.",
   },
   {
     title: "Qadam-baqadam dars",
@@ -31,11 +31,11 @@ const STEPS = [
   },
   {
     title: "Test va masala",
-    text: "Test javobi darhol tekshiriladi. Masala yechimini qog'ozga yozib, 1–5 ta rasm qilib yuborasiz.",
+    text: "Test javobi darhol tekshiriladi. Masalani daftarga yechib, “Yechdim” deb belgilaysiz — hech narsa yuborish shart emas.",
   },
   {
     title: "Baho va izoh",
-    text: "Ustoz baholaydi — natija “Baholarim” bo'limida, xabari Telegram'da keladi.",
+    text: "Havola orqali belgilagan ustozingiz daftaringizni ko'rib baholaydi — natija “Baholarim” bo'limida, xabari Telegram'da keladi.",
   },
 ];
 
@@ -171,8 +171,8 @@ export default async function Home() {
               </h2>
             </div>
             <p className="muted max-w-[420px]">
-              Har kurs: bob → bosqich → qadam. Ustoz biriktirgan kurslarni
-              ketma-ket o&apos;tasiz.
+              Har kurs: bob → bosqich → qadam. Mavzularni ketma-ket
+              o&apos;tasiz, o&apos;tkazib yubormaysiz.
             </p>
           </div>
 
@@ -213,7 +213,7 @@ export default async function Home() {
               icon={<PenLine />}
               tag="Masala"
               title="Ustoz tekshiradigan yechimlar"
-              text="Olimpiada masalasini yechib, rasm qilib yuborasiz — ustoz baho va izoh qoldiradi."
+              text="Olimpiada masalasini daftarga yechasiz — o'z ustozingiz ko'rib, baho va izoh qoldiradi."
               art={
                 <svg width="120" height="100" viewBox="0 0 120 100" aria-hidden>
                   <circle cx="60" cy="52" r="38" className="stroke-line2" fill="none" />
@@ -240,7 +240,7 @@ export default async function Home() {
             <div className="flex flex-col gap-3">
               <p className="cap acc">02 · Qanday ishlaydi</p>
               <h2 className="disp text-[30px] leading-[1.08] sm:text-[44px] sm:leading-[1.05]">
-                Havoladan bahogacha — to&apos;rt qadam
+                Kursdan bahogacha — to&apos;rt qadam
               </h2>
             </div>
             <ol className="flex flex-col">
@@ -323,8 +323,7 @@ export default async function Home() {
                 Bugun birinchi masalani yeching.
               </h2>
               <p className="muted">
-                Ustozingizdan taklif havolasini oling
-                {botUrl ? " yoki botga yozing." : "."}
+                Kurslar Telegram ilovada: birini tanlang yoki promokodingizni kiriting.
               </p>
             </div>
             {botUrl ? (
@@ -334,7 +333,7 @@ export default async function Home() {
               </a>
             ) : (
               <Link href="/login" className="btn lg relative w-full md:w-auto">
-                O&apos;qituvchilar uchun kirish
+                Admin kirishi
               </Link>
             )}
           </div>
@@ -347,7 +346,7 @@ export default async function Home() {
           <span className="subtle mono">&copy; 2026 Sadikov Kamal</span>
           <span className="flex flex-wrap gap-x-5 gap-y-1">
             <Link href="/login" className="inline-flex min-h-11 items-center text-ink2 hover:text-ink sm:min-h-0">
-              O&apos;qituvchilar uchun kirish
+              Admin kirishi
             </Link>
             {botUrl && (
               <a

@@ -7,6 +7,7 @@ import {
   timestamp,
   index,
   primaryKey,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { users } from "./users";
@@ -31,21 +32,29 @@ export const courses = pgTable(
       .notNull()
       .default("draft"),
     sequentialUnlock: boolean("sequential_unlock").notNull().default(false),
+    /**
+     * Tests only: when the student sees the correct answer. A problem's
+     * answer and solutions are never shown to students, only to the mentor.
+     */
     solutionVisibility: text("solution_visibility", {
       enum: ["never", "after_submit", "after_graded", "always"],
     })
       .notNull()
-      .default("after_graded"),
+      .default("never"),
     /**
-     * When a test/problem step counts as done (and unlocks the next one in
-     * sequential mode): "attempt" = any answer or solution sent; "passed" =
-     * a correct test answer (or no attempt left / deadline passed), a
-     * problem solution once the teacher grades it.
+     * When a test step counts as done (and unlocks the next one in
+     * sequential mode): "attempt" = any answer; "passed" = a correct
+     * answer (or no attempt left / deadline passed). A problem is done when
+     * the student marks it solved or the mentor grades it.
      */
     completionRule: text("completion_rule", { enum: ["attempt", "passed"] })
       .notNull()
       .default("passed"),
-    /** null = unlimited. */
+    /** Price in whole so'm: null = not on sale, 0 = free for everyone. */
+    priceUzs: integer("price_uzs"),
+    /** Price in Telegram Stars; null = can't be paid with Stars. */
+    priceStars: integer("price_stars"),
+    /** Tests; null = unlimited. */
     maxAttempts: integer("max_attempts"),
     /** Set once, on the first draft → published; gates the "kurs ochildi" notice. */
     firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
@@ -144,9 +153,18 @@ export const courseEnrollments = pgTable(
       .references(() => students.id, { onDelete: "cascade" }),
     enrolledAt: timestamp("enrolled_at", { withTimezone: true }).notNull().defaultNow(),
     removedAt: timestamp("removed_at", { withTimezone: true }),
+    /** The student's own teacher: a Telegram account that opened their link. */
+    mentorId: uuid("mentor_id").references(() => students.id, { onDelete: "set null" }),
+    /** Open "become my teacher" link; cleared once used. */
+    mentorToken: text("mentor_token"),
+    mentorTokenExpiresAt: timestamp("mentor_token_expires_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.courseId, t.studentId] }),
+    uniqueIndex("course_enrollments_mentor_token_idx")
+      .on(t.mentorToken)
+      .where(sql`${t.mentorToken} IS NOT NULL`),
+    index("course_enrollments_mentor_id_idx").on(t.mentorId).where(sql`${t.mentorId} IS NOT NULL`),
     index("course_enrollments_student_id_idx").on(t.studentId),
   ]
 );

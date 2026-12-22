@@ -74,12 +74,12 @@ SERVER_ONLY=(
   "leaf-rule-smoke.ts"
   "tenant-isolation-smoke.ts"
   "solutions-smoke.ts"
-  "teachers-smoke.ts"
   "tests-smoke.ts"
   "students-smoke.ts"
   "courses-smoke.ts"
   "student-app-smoke.ts"
   "grading-smoke.ts"
+  "sales-smoke.ts"
   "admin-smoke.ts"
   "permissions-smoke.ts"
   "export-http-smoke.ts" # export (temporary)

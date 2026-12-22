@@ -5,7 +5,7 @@ import Link from "next/link";
 import { RotateCw } from "lucide-react";
 
 /**
- * App-wide route boundary (landing, login, set-password). Like the admin
+ * App-wide route boundary (landing, login). Like the admin
  * boundary, `error.message` is never shown — it can leak internals — only
  * logged, with the digest as a reference for server logs.
  */

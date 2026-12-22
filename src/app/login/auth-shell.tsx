@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme";
 
 /**
- * Shared Grafit auth layout (login, set-password): form column on the
+ * Shared Grafit auth layout (login): form column on the
  * left, a quiet geometry "proof" panel on the right from 1024px up.
  */
 export function AuthShell({ children }: { children: ReactNode }) {

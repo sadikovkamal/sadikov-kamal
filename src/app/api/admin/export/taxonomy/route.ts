@@ -6,7 +6,7 @@ import { buildTaxonomyExport } from "@/lib/export/taxonomy";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/export/taxonomy?owner=[&file=taksonomiya.xlsx]
+ * GET /api/admin/export/taxonomy[?file=taksonomiya.xlsx]
  *
  * The owner's whole taxonomy (filters don't apply). Default: a ZIP with
  * taksonomiya.xlsx (all sheets), taxonomy/*.xlsx (importable, one kind

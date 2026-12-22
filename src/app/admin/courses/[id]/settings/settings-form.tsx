@@ -21,17 +21,16 @@ interface Settings {
 
 const VISIBILITY = [
   ["never", "Hech qachon"],
-  ["after_submit", "Yechim yuborilgandan keyin"],
-  ["after_graded", "Baholangandan keyin"],
+  ["after_submit", "Urinishlar tugagach"],
   ["always", "Doim"],
 ] as const;
 
 const COMPLETION = [
-  ["passed", "To'g'ri javob yoki baholangan yechim"],
-  ["attempt", "Har qanday javob yoki yuborilgan yechim"],
+  ["passed", "To'g'ri javob berilganda"],
+  ["attempt", "Har qanday javob berilganda"],
 ] as const;
 
-export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnly: boolean }) {
+export function SettingsForm({ initial }: { initial: Settings }) {
   const [s, setS] = useState(initial);
   const [saved, setSaved] = useState(false);
   const { error, isPending, run } = useAction();
@@ -54,7 +53,7 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
           Nom, tavsif va o&apos;quvchilar uchun qoidalar. O&apos;zgarishlar darhol kuchga kiradi.
         </p>
       </div>
-      <fieldset disabled={readOnly || isPending} className="flex flex-col gap-5 px-4 py-5 sm:px-6">
+      <fieldset disabled={isPending} className="flex flex-col gap-5 px-4 py-5 sm:px-6">
         <label className="lbl" htmlFor="c-title">
           Kurs nomi
           <Input
@@ -98,7 +97,7 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="lbl" htmlFor="c-vis">
-            Masala yechimini o&apos;quvchiga ko&apos;rsatish
+            Testning to&apos;g&apos;ri javobini ko&apos;rsatish
             <select
               id="c-vis"
               className="inp h-11 text-base sm:h-9 md:text-sm"
@@ -113,7 +112,7 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
             </select>
           </label>
           <label className="lbl sm:col-span-2" htmlFor="c-done">
-            Qadam qachon bajarilgan hisoblanadi
+            Test qachon bajarilgan hisoblanadi
             <select
               id="c-done"
               aria-describedby="c-done-hint"
@@ -128,12 +127,12 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
               ))}
             </select>
             <span id="c-done-hint" className="font-normal text-ink3">
-              Ketma-ket ochilishda keyingi qadam shundan keyin ochiladi. Test: noto&apos;g&apos;ri
-              javobda urinishlar tugaguncha yoki muddat o&apos;tguncha ochiq qoladi.
+              Masala o&apos;quvchi &ldquo;Yechdim&rdquo; deb belgilaganda yoki ustoz baholaganda bajariladi. Masala
+              javobi va yechimi o&apos;quvchiga hech qachon ko&apos;rinmaydi, faqat ustoziga.
             </span>
           </label>
           <label className="lbl" htmlFor="c-att">
-            Urinishlar soni (bo&apos;sh = cheksiz)
+            Testga urinishlar soni (bo&apos;sh = cheksiz)
             <Input
               id="c-att"
               type="number"
@@ -149,8 +148,7 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
         </div>
         <ErrorText error={error} />
       </fieldset>
-      {!readOnly && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-s2 px-4 py-3.5 sm:px-6">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line bg-s2 px-4 py-3.5 sm:px-6">
           <Button type="submit" className="max-sm:h-11 max-sm:flex-1" disabled={isPending || !s.title.trim()}>
             {isPending ? "Saqlanmoqda…" : "Saqlash"}
           </Button>
@@ -161,7 +159,6 @@ export function SettingsForm({ initial, readOnly }: { initial: Settings; readOnl
             </span>
           )}
         </div>
-      )}
     </form>
   );
 }

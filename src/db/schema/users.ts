@@ -6,7 +6,9 @@ import {
   boolean,
   bigint,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const users = pgTable(
   "users",
@@ -16,17 +18,19 @@ export const users = pgTable(
     email: text("email").notNull().unique(),
     passwordHash: text("password_hash").notNull(),
     fullName: text("full_name").notNull(),
-    /** Manages teachers. One account may be both admin and teacher. */
+    /**
+     * The one account that owns and manages everything (a partial unique
+     * index allows a single row). Others are former teacher accounts kept
+     * for history: blocked, nothing belongs to them.
+     */
     isAdmin: boolean("is_admin").notNull().default(false),
-    /** Owns a problem bank + taxonomy (see `problems.created_by`, `*.owner_id`). */
-    isTeacher: boolean("is_teacher").notNull().default(false),
-    /** Telegram user id (fits in 52 bits, so a JS number is safe). */
+    /**
+     * The admin's Telegram id: sale notifications go there. Fits in 52
+     * bits, so a JS number is safe.
+     */
     telegramId: bigint("telegram_id", { mode: "number" }).unique(),
     /** Set = blocked: treated as logged out and can't log in. */
     disabledAt: timestamp("disabled_at", { withTimezone: true }),
-    /** Teacher: one daily "yangi yechimlar" digest instead of a message per submission. */
-    notifyDigest: boolean("notify_digest").notNull().default(false),
-    lastDigestAt: timestamp("last_digest_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -34,7 +38,12 @@ export const users = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("users_email_idx").on(t.email)]
+  // Unused since 0039, still in the database: is_teacher, notify_digest,
+  // last_digest_at (drop them in a later migration).
+  (t) => [
+    index("users_email_idx").on(t.email),
+    uniqueIndex("users_single_admin_idx").on(sql`(true)`).where(sql`${t.isAdmin}`),
+  ]
 );
 
 export const sessions = pgTable(

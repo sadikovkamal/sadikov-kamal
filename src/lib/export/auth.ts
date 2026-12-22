@@ -3,10 +3,9 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { ageCategories, sources, topics, users, type User } from "@/db/schema";
+import { ageCategories, sources, topics, type User } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { getCurrentUser } from "@/lib/auth";
-import { getViewedTeacher } from "@/lib/auth/scope";
 import { EXPORT_ENABLED } from "./config";
 import type { ExportFilter } from "./problems";
 
@@ -34,7 +33,6 @@ const optUuid = z
   .pipe(uuid.nullable());
 
 export const exportQuerySchema = z.object({
-  owner: optUuid,
   source: optUuid,
   topic: optUuid,
   age: optUuid,
@@ -47,30 +45,19 @@ export interface ExportTarget {
   filterLabel: string;
 }
 
-/**
- * Whose bank is exported: `?owner=` (any teacher account), else the
- * teacher the admin is viewing, else the admin's own bank.
- */
+/** The admin's bank, narrowed by the query's filters. */
 export async function resolveTarget(
   user: User,
   params: URLSearchParams
 ): Promise<ExportTarget | { error: string }> {
   const parsed = exportQuerySchema.safeParse({
-    owner: params.get("owner") ?? undefined,
     source: params.get("source") ?? undefined,
     topic: params.get("topic") ?? undefined,
     age: params.get("age") ?? undefined,
   });
   if (!parsed.success) return { error: "So'rov parametrlari noto'g'ri" };
   const q = parsed.data;
-  const ownerId = q.owner ?? (await getViewedTeacher())?.id ?? (user.isTeacher ? user.id : null);
-  if (!ownerId) return { error: "O'qituvchi tanlanmagan" };
-  const [owner] = await db
-    .select({ id: users.id, fullName: users.fullName })
-    .from(users)
-    .where(and(eq(users.id, ownerId), eq(users.isTeacher, true)))
-    .limit(1);
-  if (!owner) return { error: "O'qituvchi topilmadi" };
+  const owner = { id: user.id, fullName: user.fullName };
   const label = async (
     t: typeof sources | typeof topics | typeof ageCategories,
     id: string | null,

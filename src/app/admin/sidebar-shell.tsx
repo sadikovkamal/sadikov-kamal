@@ -19,10 +19,8 @@ import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle, toggleTheme } from "@/components/theme";
 import {
   SidebarNav,
-  visibleSections,
   isActive,
   NAV_SECTIONS,
-  type NavRoles,
   type NavItem,
 } from "./sidebar-nav";
 import { CommandPalette } from "./command-palette";
@@ -31,10 +29,9 @@ const COOKIE_NAME = "sidebar:collapsed";
 
 interface SidebarShellProps {
   initialCollapsed: boolean;
-  user: { fullName: string; email: string; initials: string; roleLabel: string };
+  user: { fullName: string; email: string; initials: string };
   /** Server action — invoked by form submit; ignores FormData. */
   logoutAction: () => void | Promise<void>;
-  roles: NavRoles;
 }
 
 function isTypingTarget(t: EventTarget | null) {
@@ -55,13 +52,12 @@ function isTypingTarget(t: EventTarget | null) {
  *  ≥1280  sidebar 240 (collapsible to 60 with "[")
  *  1024–1279 icon rail 60
  *  <1024  top bar + left drawer
- *  ≤640   + bottom tab-bar (Bosh · Masalalar · Baholash · Yana)
+ *  ≤640   + bottom tab-bar (Bosh · Masalalar · Sotuv · Yana)
  */
 export function SidebarShell({
   initialCollapsed,
   user,
   logoutAction,
-  roles,
 }: SidebarShellProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [drawer, setDrawer] = useState(false);
@@ -82,7 +78,7 @@ export function SidebarShell({
   // Global keyboard shortcuts.
   useEffect(() => {
     const goMap = new Map<string, string>();
-    for (const s of visibleSections(roles))
+    for (const s of NAV_SECTIONS)
       for (const it of s.items) if (it.goKey) goMap.set(it.goKey.toLowerCase(), it.href);
 
     function onKey(e: KeyboardEvent) {
@@ -118,7 +114,7 @@ export function SidebarShell({
       } else if (e.key === "?") {
         e.preventDefault();
         setHelp(true);
-      } else if (k === "c" && roles.teacher) {
+      } else if (k === "c") {
         e.preventDefault();
         router.push("/admin/problems/new");
       } else if (e.key === "/") {
@@ -128,7 +124,7 @@ export function SidebarShell({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [roles, router, toggle]);
+  }, [router, toggle]);
 
   const openPalette = () => setPalette(true);
 
@@ -144,7 +140,7 @@ export function SidebarShell({
       >
         <SidebarBody
           mode={collapsed ? "rail" : "auto"}
-          roles={roles}
+         
           user={user}
           logoutAction={logoutAction}
           onSearch={openPalette}
@@ -187,11 +183,9 @@ export function SidebarShell({
             >
               <Search aria-hidden />
             </button>
-            {roles.teacher && (
-              <Link href="/admin/problems/new" className="btn p ic" aria-label="Yangi masala">
+                          <Link href="/admin/problems/new" className="btn p ic" aria-label="Yangi masala">
                 <Plus aria-hidden />
               </Link>
-            )}
           </div>
         </div>
       </header>
@@ -213,7 +207,7 @@ export function SidebarShell({
             </DialogPrimitive.Close>
             <SidebarBody
               mode="full"
-              roles={roles}
+             
               user={user}
               logoutAction={logoutAction}
               onSearch={() => {
@@ -227,9 +221,9 @@ export function SidebarShell({
       </DialogPrimitive.Root>
 
       {/* ---------- Phone bottom tab-bar (≤640) ---------- */}
-      <BottomTabs roles={roles} pathname={pathname} onMore={() => setDrawer(true)} />
+      <BottomTabs pathname={pathname} onMore={() => setDrawer(true)} />
 
-      <CommandPalette open={palette} onOpenChange={setPalette} roles={roles} />
+      <CommandPalette open={palette} onOpenChange={setPalette} />
       <ShortcutsHelp open={help} onOpenChange={setHelp} />
     </>
   );
@@ -237,7 +231,6 @@ export function SidebarShell({
 
 function SidebarBody({
   mode,
-  roles,
   user,
   logoutAction,
   onSearch,
@@ -246,7 +239,6 @@ function SidebarBody({
   collapsed,
 }: {
   mode: "full" | "rail" | "auto";
-  roles: NavRoles;
   user: SidebarShellProps["user"];
   logoutAction: SidebarShellProps["logoutAction"];
   onSearch: () => void;
@@ -292,8 +284,7 @@ function SidebarBody({
           Qidirish…
           <span className="kbd ml-auto">⌘K</span>
         </button>
-        {roles.teacher && (
-          <Link
+                  <Link
             href="/admin/problems/new"
             onClick={onNavigate}
             className="btn sm p ic"
@@ -302,7 +293,6 @@ function SidebarBody({
           >
             <Plus aria-hidden />
           </Link>
-        )}
       </div>
       <div className={cn("flex-col items-center gap-1.5", narrow)}>
         {collapsed && onToggle && (
@@ -313,14 +303,12 @@ function SidebarBody({
         <button type="button" onClick={onSearch} className="btn g ic sm" aria-label="Qidirish (⌘K)" title="Qidirish (⌘K)">
           <Search aria-hidden />
         </button>
-        {roles.teacher && (
-          <Link href="/admin/problems/new" className="btn p ic sm" aria-label="Yangi masala (C)" title="Yangi masala (C)">
+                  <Link href="/admin/problems/new" className="btn p ic sm" aria-label="Yangi masala (C)" title="Yangi masala (C)">
             <Plus aria-hidden />
           </Link>
-        )}
       </div>
 
-      <SidebarNav mode={mode} roles={roles} onNavigate={onNavigate} />
+      <SidebarNav mode={mode} onNavigate={onNavigate} />
 
       {/* Account */}
       <div className={cn("mx-2.5 flex items-center gap-2.5 border-t border-line px-1.5 pt-2.5", mode !== "full" && "flex-col px-0", mode === "auto" && "xl:flex-row xl:px-1.5")}>
@@ -329,7 +317,7 @@ function SidebarBody({
         </span>
         <div className={cn("min-w-0 flex-1 flex-col", wide)}>
           <p className="truncate text-[13px] font-medium text-ink">{user.fullName}</p>
-          <p className="subtle truncate text-[11.5px]">{user.roleLabel}</p>
+          <p className="subtle truncate text-[11.5px]">{user.email}</p>
         </div>
         <ThemeToggle />
         <form action={logoutAction}>
@@ -343,21 +331,15 @@ function SidebarBody({
 }
 
 function BottomTabs({
-  roles,
   pathname,
   onMore,
 }: {
-  roles: NavRoles;
   pathname: string;
   onMore: () => void;
 }) {
-  const all = NAV_SECTIONS.flatMap((s) => (roles[s.role] ? s.items : []));
+  const all = NAV_SECTIONS.flatMap((s) => s.items);
   const pick = (href: string) => all.find((i) => i.href === href);
-  const tabs = (
-    roles.teacher
-      ? [pick("/admin"), pick("/admin/problems"), pick("/admin/submissions")]
-      : [pick("/admin/platform"), pick("/admin/teachers"), pick("/admin/audit")]
-  ).filter(Boolean) as NavItem[];
+  const tabs = [pick("/admin"), pick("/admin/problems"), pick("/admin/orders")].filter(Boolean) as NavItem[];
   const anyTab = tabs.some((t) => isActive(pathname, t));
 
   return (
@@ -405,7 +387,7 @@ const SHORTCUTS: [string, React.ReactNode][] = [
     "Bo'limga o'tish",
     <>
       <span className="kbd">G</span> keyin <span className="kbd">H</span>/<span className="kbd">M</span>/
-      <span className="kbd">T</span>/<span className="kbd">K</span>/<span className="kbd">B</span>
+      <span className="kbd">T</span>/<span className="kbd">K</span>/<span className="kbd">B</span>/<span className="kbd">O</span>
     </>,
   ],
   ["Qidiruv", <span key="s" className="kbd">/</span>],

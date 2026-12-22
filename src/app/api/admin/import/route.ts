@@ -55,10 +55,9 @@ export async function POST(request: Request): Promise<Response> {
   let ownerId: string;
   try {
     const scope = await getOwnerScope();
-    if (scope.readOnly) return json({ error: "Ko'rish rejimida import qilib bo'lmaydi" }, 403);
     ownerId = scope.ownerId;
   } catch {
-    // getOwnerScope() redirects when signed out / not a teacher.
+    // getOwnerScope() redirects when signed out.
     return json({ error: "Tizimga qayta kiring" }, 401);
   }
   let req: z.infer<typeof body>;

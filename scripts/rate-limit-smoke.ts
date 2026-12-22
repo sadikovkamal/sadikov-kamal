@@ -124,20 +124,20 @@ async function main() {
     console.log(`[7] no rows older than 24h after purge`);
 
     // --- Mini App API limiter (roadmap 9.1.1) --------------------------------
-    for (let i = 0; i < LIMITS.submit.max; i++) {
-      assert((await hitRateLimit("submit", ID)) === null, `submit #${i + 1} allowed`);
+    for (let i = 0; i < LIMITS.promo.max; i++) {
+      assert((await hitRateLimit("promo", ID)) === null, `promo #${i + 1} allowed`);
     }
-    const wait = await hitRateLimit("submit", ID);
-    assert(wait !== null && wait > 0 && wait <= LIMITS.submit.windowSec, `over limit → wait ${wait}`);
+    const wait = await hitRateLimit("promo", ID);
+    assert(wait !== null && wait > 0 && wait <= LIMITS.promo.windowSec, `over limit → wait ${wait}`);
     assert((await hitRateLimit("answer", ID)) === null, "limits are independent");
-    console.log(`[8] fixed-window limiter: ${LIMITS.submit.max} allowed, then wait ${wait}s`);
+    console.log(`[8] fixed-window limiter: ${LIMITS.promo.max} allowed, then wait ${wait}s`);
 
     await db
       .update(rateLimits)
       .set({ windowStart: new Date(Date.now() - 25 * 60 * 60 * 1000) })
-      .where(eq(rateLimits.key, `submit:${ID}`));
+      .where(eq(rateLimits.key, `promo:${ID}`));
     assert((await purgeOldRateLimits()) >= 1, "stale window purged");
-    assert((await hitRateLimit("submit", ID)) === null, "fresh window allowed again");
+    assert((await hitRateLimit("promo", ID)) === null, "fresh window allowed again");
     console.log(`[9] stale windows purged`);
   } finally {
     await db.delete(rateLimits).where(like(rateLimits.key, `%:${ID}`));

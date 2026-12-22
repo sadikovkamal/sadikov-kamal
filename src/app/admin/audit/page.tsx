@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { AUDIT_ACTIONS, listAudit, parseAuditCursor, type AuditRow } from "@/lib/admin/overview";
 import { ArrowRight, Filter, History, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, StatusChip, TableScroll, type Tone } from "@/components/grafit";
+import { formatPrice } from "@/lib/sales/price";
 import { PageHeader } from "../_components/page-header";
 
 export const metadata: Metadata = {
@@ -71,10 +72,33 @@ function describe(r: AuditRow): string {
     case "submission.return": {
       const from = (d.from ?? {}) as Record<string, unknown>;
       const to = (d.to ?? {}) as Record<string, unknown>;
-      return `ball ${str(from.score)} → ${str(to.score)}, ${STATUS[str(from.status)] ?? str(from.status)} → ${
+      return `${d.student ? `${str(d.student)} (ustoz: ${str(d.mentor)}): ` : ""}ball ${str(from.score)} → ${str(to.score)}, ${STATUS[str(from.status)] ?? str(from.status)} → ${
         STATUS[str(to.status)] ?? str(to.status)
       }`;
     }
+    case "mentor.set":
+      return `${str(d.student)} · ${str(d.course)}: ${str(d.mentor)} (${str(d.mentorTelegramId)})`;
+    case "order.confirm":
+    case "order.cancel":
+    case "order.refund":
+      return `№${str(d.number)}: ${formatPrice(Number(d.amount), d.currency === "XTR" ? "XTR" : "UZS")}`;
+    case "promo.create":
+      return `${str(d.code)}: ${str(d.percentOff)}%, ${d.maxUses == null ? "cheksiz" : `${str(d.maxUses)} marta`}`;
+    case "promo.disable":
+    case "promo.enable":
+      return str(d.code);
+    case "account.update": {
+      const from = (d.from ?? {}) as Record<string, unknown>;
+      const to = (d.to ?? {}) as Record<string, unknown>;
+      const parts = Object.keys(FIELD)
+        .filter((k) => str(from[k]) !== str(to[k]))
+        .map((k) => `${FIELD[k]}: ${str(from[k])} → ${str(to[k])}`);
+      return parts.join("; ") || "o'zgarish yo'q";
+    }
+    case "account.password":
+      return "Barcha sessiyalar yopildi";
+    case "platform.single_admin":
+      return `${str(d.disabledAccounts)} ta hisob o'chirildi, ${str(d.movedProblems)} ta masala adminga o'tdi`;
     default:
       return JSON.stringify(d);
   }
@@ -102,6 +126,10 @@ const TONE: Record<string, Tone> = {
   "teacher.unblock": "ok",
   "course.archive": "warn",
   "course.status": "info",
+  "order.confirm": "ok",
+  "order.cancel": "warn",
+  "order.refund": "err",
+  "mentor.set": "acc",
   "submission.grade": "ok",
   "submission.return": "warn",
 };
@@ -121,7 +149,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireRole("admin");
+  await requireAdmin();
   const sp = await searchParams;
   const one = (k: string) => {
     const v = sp[k];
@@ -148,7 +176,7 @@ export default async function AuditPage({
       <PageHeader
         eyebrow="Boshqaruv"
         title="Audit jurnali"
-        subtitle="Kim, qachon, nimani o'zgartirgani — o'qituvchilar, kurslar va baholar. Vaqt: Toshkent."
+        subtitle="Sotuv, kurs, baho va hisobdagi o'zgarishlar. Vaqt: Toshkent."
       />
 
       <form
@@ -200,7 +228,7 @@ export default async function AuditPage({
               )
             }
           >
-            O&apos;qituvchi, kurs yoki baho o&apos;zgarganda yozuv shu yerda paydo bo&apos;ladi.
+            Kurs, buyurtma yoki baho o&apos;zgarganda yozuv shu yerda paydo bo&apos;ladi.
           </EmptyState>
         </div>
       ) : (
@@ -227,7 +255,7 @@ export default async function AuditPage({
                             {t.date} <span className="text-ink3">·</span> {t.time}
                           </time>
                         </td>
-                        <td className="whitespace-nowrap text-ink">{r.actorName ?? "—"}</td>
+                        <td className="whitespace-nowrap text-ink">{r.actorName ?? (typeof r.details.mentor === "string" ? r.details.mentor : "—")}</td>
                         <td>
                           <span className="flex flex-col items-start gap-1">
                             <ActionChip action={r.action} />
@@ -257,7 +285,7 @@ export default async function AuditPage({
                   </div>
                   <p className="text-[13.5px] text-ink break-words">{describe(r)}</p>
                   <p className="subtle text-[12px]">
-                    {r.actorName ?? "—"} · <span className="mono">{r.action}</span>
+                    {r.actorName ?? (typeof r.details.mentor === "string" ? r.details.mentor : "—")} · <span className="mono">{r.action}</span>
                   </p>
                 </li>
               );

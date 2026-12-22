@@ -8,7 +8,7 @@ import { inviteUrl, listActiveInvites, listStudents } from "@/lib/students/queri
 import { formatDate } from "@/lib/utils";
 import { EmptyState, Notice, Panel, StatusChip } from "@/components/grafit";
 import { CreateInviteButton, InviteRowActions } from "../../../students/student-dialogs";
-import { EnrollForm, UnenrollButton } from "./enroll-ui";
+import { EnrollForm, MentorChip, UnenrollButton } from "./enroll-ui";
 
 export const metadata: Metadata = { title: "Kurs o'quvchilari — Admin" };
 
@@ -24,7 +24,7 @@ function initials(name: string) {
 }
 
 export default async function CourseStudentsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const course = await getCourse(ownerId, (await params).id);
   if (!course) notFound();
   const [enrolled, group, invites] = await Promise.all([
@@ -54,9 +54,8 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
         >
           {enrolled.length === 0 ? (
             <EmptyState icon={<Users />} title="Hali o'quvchi yo'q" className="py-10">
-              {readOnly
-                ? "Kursga hali o'quvchi biriktirilmagan."
-                : "Guruhingizdan biriktiring yoki taklif havolasini yuboring."}
+              Kurs sotilganda o&apos;quvchi shu yerda paydo bo&apos;ladi. O&apos;zingiz ham biriktirishingiz yoki
+              taklif havolasini yuborishingiz mumkin.
             </EmptyState>
           ) : (
             <ul>
@@ -75,12 +74,17 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
                     >
                       {s.fullName}
                     </Link>
-                    <span className="flex items-center gap-2">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      {s.mentorId ? (
+                        <MentorChip courseId={course.id} studentId={s.id} name={s.mentorName ?? "ustoz"} />
+                      ) : (
+                        <span className="text-[12px] text-ink3">ustoz yo&apos;q</span>
+                      )}
                       {!s.inGroup && <StatusChip tone="warn">guruhda emas</StatusChip>}
                       <span className="mono text-[12px] text-ink3 sm:ml-auto">{formatDate(s.enrolledAt)}</span>
                     </span>
                   </span>
-                  {!readOnly && <UnenrollButton courseId={course.id} studentId={s.id} name={s.fullName} />}
+                  <UnenrollButton courseId={course.id} studentId={s.id} name={s.fullName} />
                 </li>
               ))}
             </ul>
@@ -88,8 +92,7 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
         </Panel>
       </div>
 
-      {!readOnly && (
-        <aside className="flex min-w-0 flex-col gap-4 sm:gap-6">
+      <aside className="flex min-w-0 flex-col gap-4 sm:gap-6">
           <Panel title="Biriktirish" bodyClassName="p-4">
             {candidates.length === 0 ? (
               <p className="text-[13px] text-ink2">
@@ -137,7 +140,6 @@ export default async function CourseStudentsPage({ params }: { params: Promise<{
             )}
           </Panel>
         </aside>
-      )}
     </div>
   );
 }

@@ -258,17 +258,12 @@ export async function deleteTaxonomyNodes(params: {
 }
 
 /**
- * Who may use these deletes: an admin, on their own bank, not while
- * viewing another teacher. Returns the refusal message, or null. Pure
- * so the smoke can check it; the server actions call it on every request.
+ * Who may use these deletes: the admin. Returns the refusal message, or
+ * null. Pure so the smoke can check it; the server actions call it on
+ * every request.
  */
-export function deleteGateError(
-  user: { isAdmin: boolean; isTeacher: boolean } | null,
-  viewingOther: boolean
-): string | null {
+export function deleteGateError(user: { isAdmin: boolean } | null): string | null {
   if (!user) return "Avval tizimga kiring";
   if (!user.isAdmin) return "Bu amal faqat admin uchun";
-  if (viewingOther) return "Ko'rish rejimida o'zgartirib bo'lmaydi";
-  if (!user.isTeacher) return "Taksonomiya faqat o'qituvchi bankida bor";
   return null;
 }

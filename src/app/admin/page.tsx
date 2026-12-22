@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { sql, and, desc, eq, gte } from "drizzle-orm";
+import { sql, and, desc, eq, gte, isNull } from "drizzle-orm";
 import { ArrowRight, ArrowUp, Plus, Sigma } from "lucide-react";
 import { db } from "@/db";
 import {
+  courseEnrollments,
+  courses,
   problems,
   topics,
   sources,
@@ -13,6 +15,8 @@ import {
   problemAgeCategories,
 } from "@/db/schema";
 import { getOwnerScope } from "@/lib/auth/scope";
+import { salesSummary } from "@/lib/sales/orders";
+import { formatPrice } from "@/lib/sales/price";
 import { cn, formatCount, formatDate, tashkentDayKey } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Metric, Panel } from "@/components/grafit";
@@ -31,19 +35,19 @@ const ActivityChart = dynamic(
 );
 
 /**
- * Teacher dashboard (Grafit board 11 · Bosh sahifa). Surfaces growth,
- * coverage gaps and a recent-activity feed so the teacher can spot what
+ * Admin dashboard (Grafit board 11 · Bosh sahifa). Surfaces growth,
+ * coverage gaps and a recent-activity feed so the admin can spot what
  * to work on next.
  *
  * Layout (top → bottom):
- *   1. Greeting + 4 metric cards (problems, topics, sources, age coverage).
+ *   1. Greeting, sales metrics, bank metrics (problems, topics, sources, ages).
  *   2. Daily additions (30 days) + So'nggi qo'shilganlar.
  *   3. Mavzular bo'yicha + Manbalar bo'yicha (top-8 bar lists).
  *   4. Yosh toifalari qamrovi + Tezkor amallar.
  */
 export default async function AdminDashboard() {
-  const { ownerId, user, readOnly } = await getOwnerScope();
-  // Every number below is the current teacher's own bank only.
+  const { ownerId, user } = await getOwnerScope();
+  // Every number below is the admin's own data.
   const own = eq(problems.createdBy, ownerId);
 
   // eslint-disable-next-line react-hooks/purity
@@ -62,6 +66,8 @@ export default async function AdminDashboard() {
     byAgeCategory,
     activityRaw,
     recentProblems,
+    sales,
+    [learners],
   ] = await Promise.all([
     db.select({ value: sql<number>`count(*)::int` }).from(problems).where(own),
     db
@@ -139,6 +145,12 @@ export default async function AdminDashboard() {
       .where(own)
       .orderBy(desc(problems.createdAt))
       .limit(6),
+    salesSummary(ownerId),
+    db
+      .select({ value: sql<number>`count(DISTINCT ${courseEnrollments.studentId})::int` })
+      .from(courseEnrollments)
+      .innerJoin(courses, eq(courses.id, courseEnrollments.courseId))
+      .where(and(eq(courses.ownerId, ownerId), isNull(courseEnrollments.removedAt))),
   ]);
 
   const totalProblems = problemsCountRow[0]?.value ?? 0;
@@ -166,11 +178,11 @@ export default async function AdminDashboard() {
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow={today.label}
-        title={readOnly || !firstName ? "Bosh sahifa" : `${today.greeting}, ${firstName}`}
+        title={!firstName ? "Bosh sahifa" : `${today.greeting}, ${firstName}`}
         subtitle={
           last7 > 0
             ? `So'nggi 7 kunda ${formatCount(last7)} ta masala qo'shildi · 30 kunda ${formatCount(last30Sum)} ta.`
-            : "Masalalar bazasining umumiy holati."
+            : "Sotuv va masalalar bazasining umumiy holati."
         }
         actions={
           <>
@@ -184,8 +196,7 @@ export default async function AdminDashboard() {
               <Sigma data-icon="inline-start" />
               Masalalar
             </Button>
-            {!readOnly && (
-              <Button
+            <Button
                 size="sm"
                 className="h-11 flex-1 sm:h-[30px] sm:flex-none"
                 nativeButton={false}
@@ -194,10 +205,32 @@ export default async function AdminDashboard() {
                 <Plus data-icon="inline-start" />
                 Yangi masala
               </Button>
-            )}
           </>
         }
       />
+
+      <section aria-label="Sotuv" className="rise d1 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Metric
+          label="Kutayotgan to'lovlar"
+          value={formatCount(sales.waiting)}
+          href="/admin/orders"
+          foot={
+            sales.waiting > 0 ? <span className="text-warn">tasdiqlash kerak</span> : "hammasi ko'rib chiqilgan"
+          }
+        />
+        <Metric
+          label="Sotildi · 30 kun"
+          value={formatCount(sales.sold30)}
+          href="/admin/orders?status=paid"
+          foot={`${formatCount(sales.given30)} ta bepul / promokod`}
+        />
+        <Metric
+          label="Tushum · 30 kun"
+          value={<span className="text-[22px] sm:text-[26px]">{formatPrice(sales.uzs30, "UZS")}</span>}
+          foot={sales.stars30 > 0 ? formatPrice(sales.stars30, "XTR") : undefined}
+        />
+        <Metric label="Kurs o'quvchilari" value={formatCount(learners?.value ?? 0)} href="/admin/students" />
+      </section>
 
       <section
         aria-label="Asosiy ko'rsatkichlar"
@@ -273,7 +306,7 @@ export default async function AdminDashboard() {
               title="Hali masala yo'q"
               className="py-8"
               actions={
-                !readOnly && (
+                (
                   <Button size="sm" nativeButton={false} render={<Link href="/admin/problems/new" />}>
                     <Plus data-icon="inline-start" />
                     Masala yozish
@@ -368,9 +401,9 @@ export default async function AdminDashboard() {
 
         <Panel className="rise d4" title="Tezkor amallar" bodyClassName="p-2">
           <ul className="flex flex-col">
-            {!readOnly && <QuickAction href="/admin/problems/new" label="Yangi masala" keys={["C"]} />}
+            <QuickAction href="/admin/problems/new" label="Yangi masala" keys={["C"]} />
             <QuickAction href="/admin/problems" label="Masalalar ro'yxati" keys={["G", "M"]} />
-            <QuickAction href="/admin/submissions" label="Baholash navbati" keys={["G", "B"]} />
+            <QuickAction href="/admin/orders" label="Buyurtmalar" keys={["G", "B"]} />
             <QuickAction href="/admin/courses" label="Kurslar" keys={["G", "K"]} />
             <QuickAction href="/admin/students" label="O'quvchilar" keys={["G", "O"]} />
           </ul>

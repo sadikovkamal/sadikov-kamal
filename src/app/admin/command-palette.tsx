@@ -6,7 +6,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Search, Plus, ArrowRight, Moon, Hash, CornerDownLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleTheme } from "@/components/theme";
-import { visibleSections, type NavRoles } from "./sidebar-nav";
+import { NAV_SECTIONS } from "./sidebar-nav";
 
 interface Cmd {
   id: string;
@@ -49,11 +49,9 @@ function highlight(text: string, q: string): React.ReactNode {
 export function CommandPalette({
   open,
   onOpenChange,
-  roles,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  roles: NavRoles;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -71,7 +69,7 @@ export function CommandPalette({
     const out: Cmd[] = [];
     const query = q.trim();
     const code = query.toUpperCase();
-    if (/^P\d{3,}$/.test(code) && roles.teacher) {
+    if (/^P\d{3,}$/.test(code)) {
       out.push({
         id: "open-p",
         group: "Kod bo'yicha",
@@ -87,7 +85,7 @@ export function CommandPalette({
         pinned: true,
       });
     }
-    if (/^T\d{3,}$/.test(code) && roles.teacher) {
+    if (/^T\d{3,}$/.test(code)) {
       out.push({
         id: "open-t",
         group: "Kod bo'yicha",
@@ -102,7 +100,7 @@ export function CommandPalette({
         pinned: true,
       });
     }
-    if (query && roles.teacher) {
+    if (query) {
       out.push({
         id: "search-p",
         group: "Qidirish",
@@ -130,7 +128,7 @@ export function CommandPalette({
         pinned: true,
       });
     }
-    for (const s of visibleSections(roles)) {
+    for (const s of NAV_SECTIONS) {
       for (const it of s.items) {
         const Icon = it.icon;
         out.push({
@@ -145,8 +143,7 @@ export function CommandPalette({
         });
       }
     }
-    if (roles.teacher) {
-      out.push(
+    out.push(
         {
           id: "new-problem",
           group: "Amallar",
@@ -173,7 +170,6 @@ export function CommandPalette({
           run: go("/admin/tests/new"),
         }
       );
-    }
     out.push({
       id: "theme",
       group: "Amallar",
@@ -189,7 +185,7 @@ export function CommandPalette({
     const nq = norm(query);
     return out.filter((c) => c.pinned || !nq || norm(c.text).includes(nq));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, roles.admin, roles.teacher]);
+  }, [q]);
 
   const setOpen = (o: boolean) => {
     if (!o) {

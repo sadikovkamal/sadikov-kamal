@@ -1,8 +1,8 @@
-// Permission matrix (roadmap 9.1.2): every web page / API route group ×
-// every role — guest, admin (not a teacher), teacher A (owner), teacher B
-// (another tenant), and on the Mini App side the student, a foreign
-// student and both teachers' Telegram accounts. HTTP against the running
-// dev server, so the proxy, layouts and route handlers are all in play.
+// Permission matrix (roadmap 9.1.2): web pages / API routes × guest, the
+// admin (owner) and a leftover non-admin account; Mini App routes × no
+// auth, the student, a stranger and the student's mentor. HTTP against
+// the running dev server, so the proxy, layouts and route handlers are
+// all in play.
 //
 // Requires: `npm run dev` at $SMOKE_BASE_URL (default http://localhost:3001).
 // Mini App rows need SMOKE_TG_BOT_TOKEN = the dev server's TELEGRAM_BOT_TOKEN;
@@ -17,23 +17,22 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import {
   ageCategories,
+  courseEnrollments,
   courses,
   problems,
   rateLimits,
-  sessions,
   sources,
   students,
-  submissions,
   testQuestions,
   topics,
   users,
 } from "../src/db/schema";
-import { createSession } from "../src/lib/auth/sessions";
+import { createSession, invalidateSession } from "../src/lib/auth/sessions";
 import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 import { createProblemTx } from "../src/lib/problems/mutations";
 import { createTestTx } from "../src/lib/tests/mutations";
 import { addNode, addSteps, createCourse, enrollStudents, updateCourse } from "../src/lib/courses/mutations";
-import { addStudent } from "../src/lib/students/mutations";
+import { addStudent, ensureStudent } from "../src/lib/students/mutations";
 import { createAgeCategory, createSource, createTopic } from "../src/lib/taxonomy/mutations";
 
 const BASE = process.env.SMOKE_BASE_URL ?? "http://localhost:3001";
@@ -109,62 +108,54 @@ function initData(telegramId: number): string {
   return new URLSearchParams({ ...fields, hash }).toString();
 }
 
-async function makeUser(n: number, flags: { isTeacher: boolean; isAdmin: boolean }) {
-  const [u] = await db
-    .insert(users)
-    .values({
-      email: `perm-smoke-${n}-${TAG}@local.test`,
-      passwordHash: "!unusable",
-      fullName: `Perm smoke ${n}`,
-      telegramId: flags.isTeacher ? tg(n) : null,
-      ...flags,
-    })
-    .returning({ id: users.id });
-  return u!.id;
-}
-
 async function main() {
   const userIds: string[] = [];
   const tgIds: number[] = [];
+  const tokens: string[] = [];
+  const made: { course?: string; problem?: string; test?: string } = {};
   let failures = 0;
   let checks = 0;
   try {
-    // ---- fixtures: A owns everything below; B is another tenant ----------
-    const A = await makeUser(1, { isTeacher: true, isAdmin: false });
-    const B = await makeUser(2, { isTeacher: true, isAdmin: false });
-    const ADMIN = await makeUser(3, { isTeacher: false, isAdmin: true });
-    userIds.push(A, B, ADMIN);
-    tgIds.push(tg(1), tg(2));
+    // ---- fixtures, owned by the platform's one admin ----------------------
+    const [adminRow] = await db.select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
+    assert(adminRow, "seeded admin missing — run npm run db:seed");
+    const A = adminRow.id;
+    const [plain] = await db
+      .insert(users)
+      .values({ email: `perm-smoke-${TAG}@local.test`, passwordHash: "!unusable", fullName: "Perm smoke" })
+      .returning({ id: users.id });
+    userIds.push(plain!.id);
     const tax = {
-      topicIds: [await createTopic({ name: "T", parentId: null, description: null }, A)],
-      ageCategoryIds: [await createAgeCategory({ name: "A", description: null }, A)],
+      topicIds: [await createTopic({ name: `Perm ${TAG}`, parentId: null, description: null }, A)],
+      ageCategoryIds: [await createAgeCategory({ name: `Perm ${TAG}`, description: null }, A)],
     };
-    const sourceId = await createSource({ name: "S", parentId: null, logoStorageKey: null, description: null }, A);
+    const sourceId = await createSource({ name: `Perm ${TAG}`, parentId: null, logoStorageKey: null, description: null }, A);
     const problem = await createProblemTx({ bodyMd: "Perm masala", sourceId, ...tax }, A);
+    made.problem = problem.id;
     const [problemRow] = await db.select({ code: problems.code }).from(problems).where(eq(problems.id, problem.id));
     const test = await createTestTx(
       { kind: "closed", bodyMd: "?", options: [{ bodyMd: "a", isCorrect: true }, { bodyMd: "b", isCorrect: false }] },
       A
     );
+    made.test = test.id;
     const C = await createCourse(A, "Perm kursi");
+    made.course = C;
     const point = await addNode(A, "point", await addNode(A, "stage", await addNode(A, "chapter", C, "1"), "s"), "p");
     const [step] = await addSteps(A, point, null, [{ kind: "problem", problemId: problem.id }]);
     await updateCourse(A, C, { status: "published", sequentialUnlock: false });
-    const s1 = tg(11), s3 = tg(13);
-    tgIds.push(s1, s3);
+    const [s1, stranger, mentor] = [tg(11), tg(12), tg(13)];
+    tgIds.push(s1, stranger, mentor);
     const S1 = await addStudent(A, { telegramId: s1, fullName: "Ali" });
-    await addStudent(B, { telegramId: s3, fullName: "Bek" });
     await enrollStudents(A, C, [S1]);
-    const [sub] = await db
-      .insert(submissions)
-      .values({ stepId: step!, studentId: S1, attemptNo: 1, kind: "problem" })
-      .returning({ id: submissions.id });
+    const M1 = await ensureStudent({ id: mentor, first_name: "Ustoz" });
+    await db.update(courseEnrollments).set({ mentorId: M1 }).where(eq(courseEnrollments.studentId, S1));
 
     const cookie = async (userId: string) => {
       const { token } = await createSession(userId);
+      tokens.push(token);
       return { cookie: `${SESSION_COOKIE_NAME}=${signSessionToken(token)}` };
     };
-    const web = { guest: {}, admin: await cookie(ADMIN), A: await cookie(A), B: await cookie(B) };
+    const web = { guest: {}, admin: await cookie(A), plain: await cookie(plain!.id) };
 
     async function check(label: string, path: string, headers: Record<string, string>, expect: Expect) {
       checks++;
@@ -175,59 +166,69 @@ async function main() {
       }
     }
 
-    // ---- web: path × (guest, admin, A, B) --------------------------------
-    type Row = [path: string, guest: Expect, admin: Expect, a: Expect, b: Expect];
+    // ---- web: path × (guest, admin, leftover non-admin) --------------------------------
+    type Row = [path: string, guest: Expect, admin: Expect, plain: Expect];
+    const pages = [
+      "/admin",
+      "/admin/audit",
+      "/admin/orders",
+      "/admin/promo-codes",
+      "/admin/settings",
+      "/admin/courses",
+      `/admin/courses/${C}`,
+      `/admin/courses/${C}/gradebook`,
+      `/admin/courses/${C}/students`,
+      `/admin/courses/${C}/settings`,
+      `/admin/courses/${C}/preview`,
+      "/admin/students",
+      `/admin/students/${S1}`,
+      "/admin/problems",
+      `/admin/problems/${problemRow!.code}`,
+      `/admin/tests/${test.code}`,
+      "/admin/topics",
+    ];
     const W: Row[] = [
-      ["/admin", "login", "home", "ok", "ok"],
-      ["/admin/platform", "login", "ok", "home", "home"],
-      ["/admin/audit", "login", "ok", "home", "home"],
-      ["/admin/teachers", "login", "ok", "home", "home"],
-      ["/admin/courses", "login", "home", "ok", "ok"],
-      [`/admin/courses/${C}`, "login", "home", "ok", "deny"],
-      [`/admin/courses/${C}/gradebook`, "login", "home", "ok", "deny"],
-      [`/admin/courses/${C}/students`, "login", "home", "ok", "deny"],
-      [`/admin/courses/${C}/settings`, "login", "home", "ok", "deny"],
-      ["/admin/submissions", "login", "home", "ok", "ok"],
-      [`/admin/submissions/${sub!.id}`, "login", "home", "ok", "deny"],
-      ["/admin/students", "login", "home", "ok", "ok"],
-      [`/admin/students/${S1}`, "login", "home", "ok", "deny"],
-      [`/admin/problems/${problemRow!.code}`, "login", "home", "ok", "deny"],
-      [`/admin/tests/${test.code}`, "login", "home", "ok", "deny"],
-      ["/admin/topics", "login", "home", "ok", "ok"],
-      ["/api/tests-import-template", "login", "home", "ok", "ok"],
-      ["/api/topics-import-template", "login", "home", "ok", "ok"],
-      [`/api/files/submissions/${sub!.id}`, 401, "deny", "deny", "deny"],
-      ["/api/cron/due-reminders", 401, 401, 401, 401],
-      ["/api/cron/teacher-digest", 401, 401, 401, 401],
+      ...pages.map((p): Row => [p, "login", "ok", "home"]),
+      ["/api/tests-import-template", "login", "ok", "home"],
+      ["/api/topics-import-template", "login", "ok", "home"],
+      // Gone with the teachers.
+      ["/admin/teachers", "login", "deny", "deny"],
+      ["/admin/platform", "login", "deny", "deny"],
+      ["/admin/submissions", "login", "deny", "deny"],
+      ["/api/cron/due-reminders", 401, 401, 401],
+      ["/api/cron/mentor-digest", 401, 401, 401],
     ];
     for (const [path, ...exp] of W) {
-      const roles = ["guest", "admin", "A", "B"] as const;
+      const roles = ["guest", "admin", "plain"] as const;
       for (let i = 0; i < roles.length; i++) await check(roles[i]!, path, web[roles[i]!], exp[i]!);
     }
-    console.log(`[1] web: ${W.length} paths × 4 roles`);
+    console.log(`[1] web: ${W.length} paths × 3 roles`);
 
-    // ---- Mini App: path × (none, student, foreign student, teacher A, teacher B)
+    // ---- Mini App: path × (none, student, stranger, mentor)
     if (!TG_TOKEN) {
       console.log("[2] Mini App rows SKIPPED (set SMOKE_TG_BOT_TOKEN to the dev server's bot token)");
     } else {
       const tma = (id: number) => ({ authorization: `tma ${initData(id)}` });
-      const mini = { none: {}, S1: tma(s1), S3: tma(s3), A: tma(tg(1)), B: tma(tg(2)) };
-      type MRow = [path: string, none: Expect, s1: Expect, s3: Expect, a: Expect, b: Expect];
+      const mini = { none: {}, student: tma(s1), stranger: tma(stranger), mentor: tma(mentor) };
+      type MRow = [path: string, none: Expect, student: Expect, stranger: Expect, mentor: Expect];
+      const mentee = `/api/tg/mentor/${S1}/${C}`;
       const M: MRow[] = [
-        ["/api/tg/me", 401, "ok", "ok", "ok", "ok"],
-        ["/api/tg/student/courses", 401, "ok", "ok", 403, 403],
-        [`/api/tg/student/courses/${C}`, 401, "ok", "deny", 403, 403],
-        [`/api/tg/student/steps/${step}`, 401, "ok", "deny", 403, 403],
-        ["/api/tg/student/grades", 401, "ok", "ok", 403, 403],
-        ["/api/tg/teacher/submissions", 401, 403, 403, "ok", "ok"],
-        [`/api/tg/teacher/submissions/${sub!.id}`, 401, 403, 403, "ok", "deny"],
-        [`/api/files/submissions/${sub!.id}`, 401, "deny", "deny", "deny", "deny"],
+        ["/api/tg/me", 401, "ok", "ok", "ok"],
+        ["/api/tg/shop", 401, "ok", "ok", "ok"],
+        ["/api/tg/student/courses", 401, "ok", "ok", "ok"],
+        [`/api/tg/student/courses/${C}`, 401, "ok", "deny", "deny"],
+        [`/api/tg/student/steps/${step}`, 401, "ok", "deny", "deny"],
+        ["/api/tg/student/grades", 401, "ok", "ok", "ok"],
+        ["/api/tg/mentor", 401, "ok", "ok", "ok"],
+        // The student must not reach their own answers this way.
+        [mentee, 401, "deny", "deny", "ok"],
+        [`${mentee}/${step}`, 401, "deny", "deny", "ok"],
       ];
       for (const [path, ...exp] of M) {
-        const roles = ["none", "S1", "S3", "A", "B"] as const;
+        const roles = ["none", "student", "stranger", "mentor"] as const;
         for (let i = 0; i < roles.length; i++) await check(`tg:${roles[i]}`, path, mini[roles[i]!], exp[i]!);
       }
-      console.log(`[2] Mini App: ${M.length} paths × 5 roles`);
+      console.log(`[2] Mini App: ${M.length} paths × 4 roles`);
     }
 
     assert(failures === 0, `${failures} of ${checks} permission checks failed (see ✗ above)`);
@@ -240,16 +241,15 @@ async function main() {
       );
       await db.delete(students).where(inArray(students.telegramId, tgIds)); // cascades submissions
     }
-    if (userIds.length) {
-      await db.delete(sessions).where(inArray(sessions.userId, userIds));
-      await db.delete(courses).where(inArray(courses.ownerId, userIds));
-      await db.delete(problems).where(inArray(problems.createdBy, userIds));
-      await db.delete(testQuestions).where(inArray(testQuestions.ownerId, userIds));
-      await db.delete(topics).where(inArray(topics.ownerId, userIds));
-      await db.delete(sources).where(inArray(sources.ownerId, userIds));
-      await db.delete(ageCategories).where(inArray(ageCategories.ownerId, userIds));
-      await db.delete(users).where(inArray(users.id, userIds));
-    }
+    // The admin is a real (seeded) account: delete only what was made here.
+    for (const t of tokens) await invalidateSession(t);
+    if (made.course) await db.delete(courses).where(eq(courses.id, made.course));
+    if (made.problem) await db.delete(problems).where(eq(problems.id, made.problem));
+    if (made.test) await db.delete(testQuestions).where(eq(testQuestions.id, made.test));
+    await db.delete(topics).where(eq(topics.name, `Perm ${TAG}`));
+    await db.delete(sources).where(eq(sources.name, `Perm ${TAG}`));
+    await db.delete(ageCategories).where(eq(ageCategories.name, `Perm ${TAG}`));
+    if (userIds.length) await db.delete(users).where(inArray(users.id, userIds));
   }
   console.log("\nPermissions smoke: PASSED");
   process.exit(0);

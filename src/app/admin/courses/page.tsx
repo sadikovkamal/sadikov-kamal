@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { listCourses } from "@/lib/courses/queries";
-import { cn, formatDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { formatPrice } from "@/lib/sales/price";
 import { EmptyState } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
 import { NewCourseButton, StatusBadge } from "./course-ui";
@@ -47,14 +48,14 @@ function CourseCard({ c, i }: { c: Row; i: number }) {
       </b>
       <span className="mono mt-auto text-[12px] text-ink3">
         <span className="tnum">{c.stepCount}</span> step · <span className="tnum">{c.studentCount}</span>{" "}
-        o&apos;quvchi · {formatDate(c.updatedAt)}
+        o&apos;quvchi · {c.priceUzs === null ? "sotuvda emas" : c.priceUzs === 0 ? "bepul" : formatPrice(c.priceUzs, "UZS")}
       </span>
     </Link>
   );
 }
 
 export default async function CoursesPage() {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const rows = await listCourses(ownerId);
   const active = rows.filter((c) => c.status !== "archived");
   const archived = rows.filter((c) => c.status === "archived");
@@ -65,8 +66,8 @@ export default async function CoursesPage() {
       <PageHeader
         eyebrow="Kontent"
         title="Kurslar"
-        subtitle="Bob → Stage → Point → Step tuzilmasidagi kurslar. O'quvchilar ularni Telegram Mini App'da o'qiydi."
-        actions={!readOnly && rows.length > 0 && <NewCourseButton />}
+        subtitle="Bob → Stage → Point → Step tuzilmasidagi kurslar. Ular Telegram Mini App'da sotiladi va o'qiladi."
+        actions={rows.length > 0 && <NewCourseButton />}
       />
 
       {rows.length === 0 ? (
@@ -74,7 +75,7 @@ export default async function CoursesPage() {
           <EmptyState
             glyph="∅"
             title="Hali kurs yo'q"
-            actions={!readOnly && <NewCourseButton />}
+            actions={<NewCourseButton />}
           >
             Birinchi kursni yarating: boblar, bosqichlar va qadamlar — matn, video, masala va testlar.
           </EmptyState>

@@ -81,9 +81,6 @@ export function LoginForm({ next }: { next?: string }) {
           </>
         )}
       </Button>
-      <p className="subtle text-[13px]">
-        Parolni unutdingizmi? Administratordan yangi havola so&apos;rang.
-      </p>
     </form>
   );
 }

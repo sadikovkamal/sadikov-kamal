@@ -1,4 +1,21 @@
-# Loyiha holati — umumiy xulosa (2026-12-05)
+# Loyiha holati — umumiy xulosa (2026-12-22)
+
+> **2026-12-22 — yagona admin va kurs sotuvi.** Quyidagi Phase 1, 6, 7 va 8
+> bandlaridagi o'qituvchilar, view-as, rasm yuborish va `/admin/submissions`
+> endi yo'q. Hozirgi holat:
+>
+> - Bitta admin (`users_single_admin_idx`), hamma masala, test va kurs uniki.
+> - Kurslar Mini App'da sotiladi: Stars, Click/Payme, kartaga o'tkazma,
+>   promokod (`src/lib/sales`). Panel: `/admin/orders`, `/admin/promo-codes`,
+>   `/admin/settings`.
+> - O'quvchi masalani "Yechdim" deb belgilaydi. Ustozini havola orqali
+>   belgilaydi; javobni faqat ustoz ko'radi va ball qo'yadi
+>   (`src/lib/courses/mentor.ts`, `/tg/m`).
+> - Migratsiya `0039` barcha o'qituvchilar ma'lumotini adminga o'tkazadi,
+>   ularning hisobini yopadi va Telegram ID'si borlarini o'z o'quvchilarining
+>   ustozi qiladi. **Orqaga qaytmaydi: undan oldin baza zaxirasini oling.**
+> - Deploydan keyin `scripts/telegram-setup.ts`ni qayta ishga tushiring.
+> - Eski rasmlar R2'da saqlanadi, ilova ularni ko'rsatmaydi.
 
 Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
 [`docs/superpowers/plans/2026-12-02-platform-roadmap.md`](superpowers/plans/2026-12-02-platform-roadmap.md).
@@ -75,7 +92,7 @@ Phase 0, 4.1.1 (BotFather) va 9.2.3 (pilot).
 
 Tekshiruv skriptlari (`npm run smoke`, `scripts/run-all-smokes.sh`) faqat lokal bazada ishlaydi va R2'ga tegmaydi.
 
-Migratsiyalar: `0018`–`0038` (`0030` — yetishmagan indekslar, `0031` — kursning birinchi e'lon qilingan vaqti, `0032` — bajarilish qoidasi, `0033` — o'quvchi so'rovlari, `0034`–`0036` — import v3, `0037` — manbasiz masala, `0038` — import jarayoni). Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan. Shu sababli `npm run db:generate` va `npm run db:push` o'chirilgan — ishga tushirsangiz, tushuntirish bilan to'xtaydi.
+Migratsiyalar: `0018`–`0039` (`0030` — yetishmagan indekslar, `0031` — kursning birinchi e'lon qilingan vaqti, `0032` — bajarilish qoidasi, `0033` — o'quvchi so'rovlari, `0034`–`0036` — import v3, `0037` — manbasiz masala, `0038` — import jarayoni). Ularning hammasi qo'lda yozilgan: drizzle snapshotlari 0003 da to'xtagan. Shu sababli `npm run db:generate` va `npm run db:push` o'chirilgan — ishga tushirsangiz, tushuntirish bilan to'xtaydi.
 Yangi migratsiya qo'shsangiz, `meta/_journal.json`dagi `when` qiymati oldingisidan katta bo'lishi shart.
 
 ## 3. Nimalar qilish kerak
@@ -120,7 +137,7 @@ Yangi xatti-harakatlar:
 - `npm run deploy` avval migratsiyalarni, keyin kodni ishga tushiradi. `0021` `users.role` ustunini o'chiradi. Bu paytda eski kod hali ishlayotgan bo'lsa (Vercel yoki eski Worker), login buziladi.
   - Xavfsiz yo'l: avval `0021`siz deploy qiling, yangi kod ishga tushgach `0021`ni alohida qo'llang.
   - Yoki qisqa uzilishga rozi bo'ling.
-- `0022`–`0038` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
+- `0022`–`0039` birga va tartib bilan qo'llanishi kerak. Drizzle o'zidan eskiroq migratsiyani indamay o'tkazib yuboradi.
 - Deploydan keyin staging URL bilan yuklama testi: `SMOKE_BASE_URL=<staging> SMOKE_TG_BOT_TOKEN=<bot token> LOAD_P95_MS=1500 NODE_OPTIONS=--conditions=react-server npx tsx scripts/load-test.ts`. Test vaqtida Cloudflare dashboard'da Workers CPU va Hyperdrive ulanishlarini kuzating. Eslatma: skript fixture'larni `DATABASE_URL` bazasiga yozadi va keyin o'chiradi, shuning uchun uni faqat staging bazasida ishlating.
 - Pilot (9.2.3): 1 o'qituvchi va 10–20 o'quvchi, 2 hafta.
 - Deploydan keyin: `DATABASE_URL=<prod> npx tsx scripts/move-to-leaf-topics.ts`. Bu avval faqat ko'rsatadi, hech narsa yozmaydi. Natija to'g'ri bo'lsa, `--apply` bilan qayta ishga tushiring.

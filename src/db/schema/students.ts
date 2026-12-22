@@ -13,7 +13,7 @@ import { sql } from "drizzle-orm";
 import { users } from "./users";
 import { courses } from "./courses";
 
-/** A Telegram-only account (Mini App). One row per Telegram user. */
+/** A Telegram-only account (Mini App): student, mentor or both. One row per Telegram user. */
 export const students = pgTable("students", {
   id: uuid("id").defaultRandom().primaryKey(),
   telegramId: bigint("telegram_id", { mode: "number" }).notNull().unique(),

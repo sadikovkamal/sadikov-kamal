@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   courses,
@@ -26,6 +27,7 @@ export async function listCourses(ownerId: string) {
       title: courses.title,
       status: courses.status,
       updatedAt: courses.updatedAt,
+      priceUzs: courses.priceUzs,
       stepCount: sql<number>`(
         SELECT count(*)::int FROM course_steps s
         JOIN course_points p ON p.id = s.point_id
@@ -134,6 +136,8 @@ export async function getOptionsFor(questionIds: string[]) {
     .orderBy(asc(testOptions.position));
 }
 
+const mentors = alias(students, "mentors");
+
 /** Students currently enrolled, named as the owner names them. */
 export async function listEnrollments(ownerId: string, courseId: string, onlyStudentId?: string) {
   if (!UUID.test(courseId)) return [];
@@ -144,6 +148,11 @@ export async function listEnrollments(ownerId: string, courseId: string, onlyStu
       tgUsername: students.tgUsername,
       enrolledAt: courseEnrollments.enrolledAt,
       inGroup: sql<boolean>`${teacherStudents.removedAt} IS NULL`,
+      /** Telegram account that checks their problems. */
+      mentorName: sql<
+        string | null
+      >`coalesce(nullif(concat_ws(' ', ${mentors.firstName}, ${mentors.lastName}), ''), ${mentors.tgUsername})`,
+      mentorId: courseEnrollments.mentorId,
     })
     .from(courseEnrollments)
     .innerJoin(courses, eq(courses.id, courseEnrollments.courseId))
@@ -152,6 +161,7 @@ export async function listEnrollments(ownerId: string, courseId: string, onlyStu
       teacherStudents,
       and(eq(teacherStudents.studentId, students.id), eq(teacherStudents.teacherId, ownerId))
     )
+    .leftJoin(mentors, eq(mentors.id, courseEnrollments.mentorId))
     .where(
       and(
         eq(courseEnrollments.courseId, courseId),

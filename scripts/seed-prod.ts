@@ -66,7 +66,6 @@ async function main() {
     passwordHash,
     fullName: name,
     isAdmin: true,
-    isTeacher: true,
   }).returning({ id: users.id });
   const ownerId = admin!.id;
   console.log(`[seed-prod] admin user created: ${email}`);

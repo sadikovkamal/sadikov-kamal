@@ -12,7 +12,7 @@ export default async function CourseLayout({
   children: React.ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const { id } = await params;
   const course = /^[0-9a-f-]{36}$/i.test(id) ? await getCourse(ownerId, id) : null;
   if (!course) notFound();
@@ -29,7 +29,7 @@ export default async function CourseLayout({
               <span className="mono text-[12px] text-ink3">o&apos;zgargan {formatDate(course.updatedAt)}</span>
             </>
           }
-          actions={!readOnly && <StatusActions courseId={course.id} status={course.status} />}
+          actions={<StatusActions courseId={course.id} status={course.status} />}
         />
         <CourseTabs courseId={course.id} />
       </div>
