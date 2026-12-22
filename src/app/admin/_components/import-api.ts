@@ -1,6 +1,8 @@
-// Browser side of POST /api/admin/import (problems ZIP import) and the
-// chunk loop shared by the uploader and the "Davom ettirish" button in
+// Browser side of the ZIP imports (POST /api/admin/import for problems,
+// /api/admin/course-import for courses: same operations) and the chunk
+// loop shared by the uploaders and the "Davom ettirish" button in
 // /admin/imports.
+import type { CourseFinishResult, CoursePreviewResult } from "@/lib/courses/import/api-types";
 import type {
   ChunkResult,
   FinishResult,
@@ -29,8 +31,8 @@ export type ImportSummary = Extract<FinishResult, { success: true }>;
 /** Not worth retrying (signed out, refused, bad request). */
 class FinalError extends Error {}
 
-async function call<T>(req: ImportRequest): Promise<T> {
-  const res = await fetch("/api/admin/import", {
+async function call<T>(endpoint: string, req: ImportRequest): Promise<T> {
+  const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
@@ -63,17 +65,27 @@ export async function withRetry<T>(fn: () => Promise<T>, tries = 4): Promise<T> 
   throw last;
 }
 
-export const importApi = {
-  uploadUrl: () => withRetry(() => call<UploadUrlResult>({ op: "upload-url" })),
-  preview: (storageKey: string, from: number) =>
-    withRetry(() => call<PreviewResult>({ op: "preview", storageKey, from })),
-  start: (storageKey: string, opts: { mode: ImportMode; filename?: string; bundleSha: string }) =>
-    withRetry(() => call<StartResult>({ op: "start", storageKey, ...opts })),
-  chunk: (batchId: string, from: number) => withRetry(() => call<ChunkResult>({ op: "chunk", batchId, from })),
-  stop: (batchId: string, reason: string) => call<{ success: true }>({ op: "stop", batchId, reason }),
-  resume: (batchId: string) => withRetry(() => call<ResumeResult>({ op: "resume", batchId })),
-  finish: (batchId: string) => withRetry(() => call<FinishResult>({ op: "finish", batchId })),
-};
+/** `P`: preview answer, `F`: finish answer of one importer. */
+function client<P, F>(endpoint: string) {
+  const send = <T>(req: ImportRequest) => withRetry(() => call<T>(endpoint, req));
+  return {
+    uploadUrl: () => send<UploadUrlResult>({ op: "upload-url" }),
+    preview: (storageKey: string, from: number) => send<P>({ op: "preview", storageKey, from }),
+    start: (storageKey: string, opts: { mode: ImportMode; filename?: string; bundleSha: string }) =>
+      send<StartResult>({ op: "start", storageKey, ...opts }),
+    chunk: (batchId: string, from: number) => send<ChunkResult>({ op: "chunk", batchId, from }),
+    stop: (batchId: string, reason: string) => call<{ success: true }>(endpoint, { op: "stop", batchId, reason }),
+    resume: (batchId: string) => send<ResumeResult>({ op: "resume", batchId }),
+    finish: (batchId: string) => send<F>({ op: "finish", batchId }),
+  };
+}
+
+export const importApi = client<PreviewResult, FinishResult>("/api/admin/import");
+export const courseImportApi = client<CoursePreviewResult, CourseFinishResult>("/api/admin/course-import");
+
+type RunApi<F> = Pick<ReturnType<typeof client<unknown, F>>, "chunk" | "stop" | "resume" | "finish">;
+type Success<F> = Extract<F, { success: true }>;
+export type RunOutcome<F> = { done: true; summary: Success<F> } | { done: false; state: RunState };
 
 /** Message for a step that failed after its retries. */
 export function failureMessage(e: unknown): string {
@@ -84,19 +96,20 @@ export function failureMessage(e: unknown): string {
  * Write chunks from `start.processed` until the run is done or stops.
  * Reports every step through `onUpdate`.
  */
-export async function runImport(
+export async function runImport<F extends { success: true } | { error: string }>(
+  api: RunApi<F>,
   start: RunState,
   onUpdate: (s: RunState) => void
-): Promise<{ done: true; summary: ImportSummary } | { done: false; state: RunState }> {
+): Promise<RunOutcome<F>> {
   let state: RunState = { ...start, error: null };
   onUpdate(state);
   while (state.processed < state.total) {
     let res: ChunkResult;
     try {
-      res = await importApi.chunk(state.batchId, state.processed);
+      res = await api.chunk(state.batchId, state.processed);
     } catch (e) {
       const msg = failureMessage(e);
-      await importApi.stop(state.batchId, msg).catch(() => {});
+      await api.stop(state.batchId, msg).catch(() => {});
       state = { ...state, error: `${msg}. Yozilganlar saqlandi — davom ettirishingiz mumkin.` };
       onUpdate(state);
       return { done: false, state };
@@ -111,9 +124,9 @@ export async function runImport(
     onUpdate(state);
     if (res.done) break;
   }
-  let fin: FinishResult;
+  let fin: F | { error: string };
   try {
-    fin = await importApi.finish(state.batchId);
+    fin = await api.finish(state.batchId);
   } catch (e) {
     fin = { error: failureMessage(e) };
   }
@@ -122,17 +135,18 @@ export async function runImport(
     onUpdate(state);
     return { done: false, state };
   }
-  return { done: true, summary: fin };
+  return { done: true, summary: fin as Success<F> };
 }
 
 /** Continue a stopped run from where it stopped. */
-export async function resumeImport(
+export async function resumeImport<F extends { success: true } | { error: string }>(
+  api: RunApi<F>,
   batchId: string,
   onUpdate: (s: RunState) => void
-): ReturnType<typeof runImport> {
+): Promise<RunOutcome<F>> {
   let r: ResumeResult;
   try {
-    r = await importApi.resume(batchId);
+    r = await api.resume(batchId);
   } catch (e) {
     r = { error: failureMessage(e) };
   }
@@ -142,5 +156,5 @@ export async function resumeImport(
     return { done: false, state };
   }
   const { processed, total, created, updated, skipped } = r;
-  return runImport({ batchId, processed, total, created, updated, skipped, error: null }, onUpdate);
+  return runImport(api, { batchId, processed, total, created, updated, skipped, error: null }, onUpdate);
 }

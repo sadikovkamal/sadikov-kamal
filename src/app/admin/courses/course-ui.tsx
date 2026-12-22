@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Archive, Copy, Plus, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Archive, Copy, Download, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/use-action";
 import { useConfirm } from "@/components/confirm-dialog";
 import { StatusChip, type Tone } from "@/components/grafit";
@@ -26,6 +27,7 @@ import {
   reorderAction,
   copyCourseAction,
   setCourseStatusAction,
+  updateChapterAction,
 } from "./_actions";
 
 export { useAction };
@@ -65,7 +67,7 @@ export function NewCourseButton() {
             <DialogHeader>
               <DialogTitle>Yangi kurs</DialogTitle>
               <DialogDescription>
-                Yaratilgach kurs quruvchisi ochiladi — boblar va qadamlarni o&apos;sha yerda
+                Yaratilgach kurs quruvchisi ochiladi — kichik kurslar va qadamlarni o&apos;sha yerda
                 qo&apos;shasiz.
               </DialogDescription>
             </DialogHeader>
@@ -162,6 +164,15 @@ export function StatusActions({
         <Copy data-icon="inline-start" />
         Nusxa olish
       </Button>
+      <a
+        href={`/api/admin/courses/${courseId}/export`}
+        download
+        className={cn("btn sm", touch)}
+        title="Kurs import formatida, rasmlari bilan (yashirilgan qadamlarsiz)"
+      >
+        <Download aria-hidden />
+        ZIP yuklab olish
+      </a>
       {status === "published" ? (
         <Button size="sm" variant="outline" className={touch} disabled={isPending} onClick={() => set("draft")}>
           <Undo2 data-icon="inline-start" />
@@ -368,7 +379,63 @@ export function CourseTabs({ courseId }: { courseId: string }) {
   );
 }
 
-/** "Bob / Stage / Point qo'shish" inline form. */
+/** Outcome + "extra chapter" switch of a chapter. */
+export function ChapterMetaForm({ id, outcome, optional }: { id: string; outcome: string; optional: boolean }) {
+  const [s, setS] = useState({ outcome, optional });
+  const { error, isPending, run } = useAction();
+  const dirty = s.outcome.trim() !== outcome || s.optional !== optional;
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run(() => updateChapterAction({ id, ...s }), null, "Saqlandi");
+      }}
+    >
+      <label className="lbl" htmlFor="chapter-outcome">
+        Natija
+        <Textarea
+          id="chapter-outcome"
+          rows={2}
+          maxLength={1000}
+          placeholder="Kichik kursni tugatgan o'quvchi nima qila oladi?"
+          value={s.outcome}
+          onChange={(e) => setS({ ...s, outcome: e.target.value })}
+        />
+      </label>
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={s.optional}
+          aria-labelledby="chapter-optional"
+          aria-describedby="chapter-optional-hint"
+          className="switch mt-0.5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
+          onClick={() => setS({ ...s, optional: !s.optional })}
+        />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[13.5px]">
+          <span id="chapter-optional" className="font-medium text-ink">
+            Qo&apos;shimcha kichik kurs
+          </span>
+          <span id="chapter-optional-hint" className="text-[12.5px] text-ink3">
+            Kurs foiziga kirmaydi va keyingi kichik kurslarni to&apos;smaydi.
+          </span>
+        </span>
+        <Button
+          type="submit"
+          variant={dirty ? "default" : "outline"}
+          className="max-sm:h-11"
+          disabled={isPending || !dirty}
+        >
+          Saqlash
+        </Button>
+      </div>
+      <ErrorText error={error} />
+    </form>
+  );
+}
+
+/** "Kichik kurs / Mavzu / Bo'lak qo'shish" inline form. */
 export function AddChildForm({
   level,
   parentId,

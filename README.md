@@ -72,8 +72,8 @@ migrations from `0018` on are hand-written SQL (add the file and a
 ### Smoke tests
 
 `scripts/<area>-smoke.ts` scripts exercise each area end-to-end against a
-local database. `scripts/run-all-smokes.sh` is the list of record: 43
-scripts, 41 of which run by default (`r2-smoke.ts` and `import-smoke.ts`
+local database. `scripts/run-all-smokes.sh` is the list of record: 44
+scripts, 42 of which run by default (`r2-smoke.ts` and `import-smoke.ts`
 need a live bucket and `SMOKE_LIVE_R2=1`).
 
 ```bash

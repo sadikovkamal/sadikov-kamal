@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getOwnerScope } from "@/lib/auth/scope";
-import { getCourse } from "@/lib/courses/queries";
+import { getCourse, listCourseChoices } from "@/lib/courses/queries";
 import { courseLink } from "@/lib/sales/links";
 import { SalesForm } from "./sales-form";
 import { SettingsForm } from "./settings-form";
@@ -12,6 +12,7 @@ export default async function CourseSettingsPage({ params }: { params: Promise<{
   const { ownerId } = await getOwnerScope();
   const course = await getCourse(ownerId, (await params).id);
   if (!course) notFound();
+  const choices = await listCourseChoices(ownerId);
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <SalesForm
@@ -24,10 +25,15 @@ export default async function CourseSettingsPage({ params }: { params: Promise<{
         link={courseLink(course.id)}
       />
     <SettingsForm
+      programs={choices.programs}
+      courses={choices.courses.filter((c) => c.externalId !== course.externalId)}
       initial={{
         courseId: course.id,
         title: course.title,
         descriptionMd: course.descriptionMd,
+        programId: course.programId ?? "",
+        outcome: course.outcome ?? "",
+        requires: course.requires,
         sequentialUnlock: course.sequentialUnlock,
         // Tests are graded at once: the two "after" settings mean the same.
         solutionVisibility:

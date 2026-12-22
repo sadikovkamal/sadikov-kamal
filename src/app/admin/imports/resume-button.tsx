@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { resumeImport, type RunState } from "../_components/import-api";
+import { courseImportApi, importApi, resumeImport, type RunState } from "../_components/import-api";
 
 /**
- * Continue a stopped problems import (chunked) from the row it stopped
+ * Continue a stopped ZIP import (chunked) from the row it stopped
  * at, reading the ZIP staged at upload time (kept ~1 day).
  */
-export function ResumeImportButton({ batchId }: { batchId: string }) {
+export function ResumeImportButton({ batchId, kind }: { batchId: string; kind: "problems" | "courses" }) {
   const router = useRouter();
   const [run, setRun] = useState<RunState | null>(null);
   const [busy, start] = useTransition();
@@ -30,7 +30,9 @@ export function ResumeImportButton({ batchId }: { batchId: string }) {
         disabled={busy}
         onClick={() =>
           start(async () => {
-            const res = await resumeImport(batchId, setRun);
+            const res = await (kind === "courses"
+              ? resumeImport(courseImportApi, batchId, setRun)
+              : resumeImport(importApi, batchId, setRun));
             if (res.done) setRun(null);
             router.refresh();
           })

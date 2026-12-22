@@ -26,6 +26,7 @@ export default async function CourseLayout({
           meta={
             <>
               <StatusBadge status={course.status} />
+              {course.externalId && <span className="chip mono h-5 px-1.5 text-[11px]">{course.externalId}</span>}
               <span className="mono text-[12px] text-ink3">o&apos;zgargan {formatDate(course.updatedAt)}</span>
             </>
           }

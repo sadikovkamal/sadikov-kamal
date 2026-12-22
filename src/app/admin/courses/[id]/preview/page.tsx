@@ -42,7 +42,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
   return (
     <article className="mx-auto flex w-full max-w-[760px] flex-col gap-8 sm:gap-10">
       <Notice tone="info" title="O'quvchi ko'zi bilan">
-        Yashirilgan steplar va to&apos;g&apos;ri javoblar ko&apos;rsatilmaydi. Javoblar Mini App orqali yuboriladi.
+        Yashirilgan qadamlar va to&apos;g&apos;ri javoblar ko&apos;rsatilmaydi. Javoblar Mini App orqali yuboriladi.
       </Notice>
 
       <header className="flex flex-col gap-3">
@@ -61,7 +61,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
         </div>
         {course.sequentialUnlock && (
           <p className="text-[12.5px] text-ink3">
-            Keyingi step oldingilari bajarilgach ochiladi.
+            Keyingi qadam oldingilari bajarilgach ochiladi.
           </p>
         )}
       </header>
@@ -69,7 +69,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
       {visible.length === 0 && (
         <div className="card">
           <EmptyState glyph="∅" title="Kursda hali mazmun yo'q">
-            &quot;Tuzilma&quot; bo&apos;limida bob va steplar qo&apos;shing.
+            &quot;Tuzilma&quot; bo&apos;limida kichik kurs va qadamlar qo&apos;shing.
           </EmptyState>
         </div>
       )}
@@ -78,11 +78,13 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
         <section key={ch.id} className="flex flex-col gap-6" aria-labelledby={`ch-${ch.id}`}>
           <div className="flex flex-col gap-1.5 border-b border-line pb-3">
             <p className="cap">
-              <span className="text-acc-ink">{ROMAN[ci] ?? ci + 1}</span> · {ci + 1}-bob
+              <span className="text-acc-ink">{ROMAN[ci] ?? ci + 1}</span> · {ci + 1}-kichik kurs
+              {ch.optional && " · qo'shimcha"}
             </p>
             <h2 id={`ch-${ch.id}`} className="disp text-[24px] leading-tight text-ink sm:text-[28px]">
               {ch.title}
             </h2>
+            {ch.outcome && <p className="text-[14px] text-ink2">{ch.outcome}</p>}
           </div>
           {ch.stages.map((st, si) => (
             <div key={st.id} className="flex flex-col gap-4">
@@ -95,7 +97,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
               {st.points.map((p) => (
                 <div key={p.id} className="card flex flex-col gap-5 p-4 sm:p-6">
                   <h4 className="disp text-[20px] leading-tight text-ink">{p.title}</h4>
-                  {p.steps.length === 0 && <p className="text-[13px] text-ink3">Step yo&apos;q.</p>}
+                  {p.steps.length === 0 && <p className="text-[13px] text-ink3">Qadam yo&apos;q.</p>}
                   {p.steps.map((s, i) => {
                     const videoId = s.videoUrl ? parseYouTubeId(s.videoUrl) : null;
                     const opts = s.test ? options.filter((o) => o.questionId === s.test!.id) : [];
@@ -106,7 +108,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
                       >
                         <p className="cap flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span>
-                            {i + 1}-step · {KIND_LABEL[s.kind]}
+                            {i + 1}-qadam · {KIND_LABEL[s.kind]}
                           </span>
                           {s.maxPoints !== null && <span className="text-acc-ink">{s.maxPoints} ball</span>}
                           {s.dueAt && <span>muddat: {formatDue(s.dueAt)}</span>}
@@ -117,7 +119,7 @@ export default async function CoursePreviewPage({ params }: { params: Promise<{ 
                           <>
                             <MarkdownPreview source={md(s.problem.bodyMd)} className="read max-w-[68ch]" />
                             <p className="rounded-[8px] border border-dashed border-line2 px-3 py-2.5 text-[12.5px] text-ink3">
-                              O&apos;quvchi yechimni rasm qilib Mini App orqali yuboradi.
+                              O&apos;quvchi yechgach &ldquo;Yechdim&rdquo; deb belgilaydi, ustozi ko&apos;z bilan tekshiradi.
                             </p>
                           </>
                         )}

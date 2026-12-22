@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +12,11 @@ interface Settings {
   courseId: string;
   title: string;
   descriptionMd: string;
+  /** "" = none */
+  programId: string;
+  outcome: string;
+  /** External ids of courses to take first. */
+  requires: string[];
   sequentialUnlock: boolean;
   solutionVisibility: "never" | "after_submit" | "after_graded" | "always";
   completionRule: "attempt" | "passed";
@@ -30,7 +35,16 @@ const COMPLETION = [
   ["attempt", "Har qanday javob berilganda"],
 ] as const;
 
-export function SettingsForm({ initial }: { initial: Settings }) {
+export function SettingsForm({
+  initial,
+  programs,
+  courses,
+}: {
+  initial: Settings;
+  programs: { id: string; title: string }[];
+  courses: { externalId: string; title: string }[];
+}) {
+  const courseTitle = new Map(courses.map((c) => [c.externalId, c.title]));
   const [s, setS] = useState(initial);
   const [saved, setSaved] = useState(false);
   const { error, isPending, run } = useAction();
@@ -73,6 +87,83 @@ export function SettingsForm({ initial }: { initial: Settings }) {
           />
           <span className="font-normal text-ink3">Markdown va LaTeX formulalar qo&apos;llab-quvvatlanadi.</span>
         </label>
+        <label className="lbl" htmlFor="c-outcome">
+          Natija
+          <Textarea
+            id="c-outcome"
+            rows={2}
+            maxLength={1000}
+            placeholder="Kursni tugatgan o'quvchi nima qila oladi?"
+            value={s.outcome}
+            onChange={(e) => set({ outcome: e.target.value })}
+          />
+        </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="lbl" htmlFor="c-program">
+            Katta kurs
+            <select
+              id="c-program"
+              className="inp h-11 text-base sm:h-9 md:text-sm"
+              value={s.programId}
+              onChange={(e) => set({ programId: e.target.value })}
+            >
+              <option value="">Katta kursga kirmaydi</option>
+              {programs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+            {programs.length === 0 && (
+              <span className="font-normal text-ink3">Katta kurslar ZIP import bilan qo&apos;shiladi.</span>
+            )}
+          </label>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label className="lbl" htmlFor="c-requires">
+              Avval o&apos;tiladi
+              <select
+                id="c-requires"
+                aria-describedby="c-requires-hint"
+                className="inp h-11 text-base sm:h-9 md:text-sm"
+                value=""
+                onChange={(e) => e.target.value && set({ requires: [...s.requires, e.target.value] })}
+              >
+                <option value="">Kurs qo&apos;shish…</option>
+                {courses
+                  .filter((c) => !s.requires.includes(c.externalId))
+                  .map((c) => (
+                    <option key={c.externalId} value={c.externalId}>
+                      {c.externalId} · {c.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {s.requires.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5" aria-label="Avval o'tiladigan kurslar">
+                {s.requires.map((ext) => (
+                  <li key={ext} className="chip h-auto max-w-full gap-1.5 py-1 pr-1 whitespace-normal">
+                    <span className="min-w-0">
+                      <span className="mono">{ext}</span>
+                      {" · "}
+                      {courseTitle.get(ext) ?? "hali import qilinmagan"}
+                    </span>
+                    <button
+                      type="button"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-[6px] hover:bg-s2 max-sm:size-9"
+                      aria-label={`${ext} kursini ro'yxatdan olish`}
+                      onClick={() => set({ requires: s.requires.filter((x) => x !== ext) })}
+                    >
+                      <X className="size-3.5" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <span id="c-requires-hint" className="text-[12.5px] text-ink3">
+              Tavsiya: o&apos;quvchiga ko&apos;rinadi, kirishni to&apos;smaydi. Ro&apos;yxatda ID&apos;si bor kurslar.
+            </span>
+          </div>
+        </div>
 
         <div className="flex items-start gap-3 rounded-[10px] border border-line p-3 sm:p-4">
           <button
@@ -89,7 +180,8 @@ export function SettingsForm({ initial }: { initial: Settings }) {
               Ketma-ket ochilish
             </span>
             <span id="c-seq-hint" className="text-[12.5px] text-ink3">
-              Keyingi qism oldingi steplar bajarilgandan keyin ochiladi. O&apos;chiq bo&apos;lsa,
+              Keyingi qadam oldingilari bajarilgandan keyin ochiladi. Qo&apos;shimcha kichik
+              kurslar keyingilarni to&apos;smaydi. O&apos;chiq bo&apos;lsa,
               hamma bo&apos;limlar ochiq.
             </span>
           </span>

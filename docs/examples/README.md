@@ -14,6 +14,12 @@ with your own codes or slugs.
 - `sample-tests.zip` — the same, packaged for `/admin/tests` →
   **XLSX import**.
 
+- `sample-course/` — course bundle ([`docs/course-format.md`](../course-format.md)),
+  unzipped: 1 program, 1 course, 1 chapter, 3 topics, 7 steps, 4 new tests.
+- `sample-course.zip` — the same, for `/admin/courses` → **ZIP import**.
+  It names topic `T1.1` (a leaf topic with that slug) and problem
+  `M3900-q2-b02-07`; without them the preview shows exactly those errors.
+
 ## Regenerating
 
 ```bash
@@ -21,7 +27,7 @@ npx tsx scripts/build-sample-zip.ts
 ```
 
 It zips `sample-batch/` as it is on disk (forward-slash paths) and
-regenerates `sample-tests/` and `sample-tests.zip`. Windows'
+regenerates `sample-tests/`, `sample-tests.zip` and `sample-course.zip`. Windows'
 `Compress-Archive` writes backslash paths the importer can't read — use
 the script, Python or 7-zip.
 

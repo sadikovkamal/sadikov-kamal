@@ -13,7 +13,7 @@ import { MarkdownPreview } from "@/components/markdown-preview";
 import { Code, EmptyState, StatusChip } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { loadTestTaxonomy } from "../../tests/_taxonomy";
-import { AddChildForm, ChildrenList, NodeHeader } from "../course-ui";
+import { AddChildForm, ChapterMetaForm, ChildrenList, NodeHeader } from "../course-ui";
 import {
   AddStepButtons,
   BankPickerButton,
@@ -58,6 +58,13 @@ function KindMark({ kind, className }: { kind: TreeStep["kind"]; className?: str
     </span>
   );
 }
+
+/** "+" beside an extra chapter in the outline. */
+const OptionalMark = () => (
+  <span className="chip h-[18px] shrink-0 px-1.5 text-[10.5px]" title="Qo'shimcha kichik kurs">
+    qo&apos;sh.
+  </span>
+);
 
 type Sel = { level: "chapter" | "stage" | "point" | "step"; id: string } | null;
 
@@ -162,7 +169,7 @@ export default async function CourseEditorPage({
         <div className="flex items-center justify-between px-2 pt-1.5 pb-1">
           <p className="cap">Tuzilma</p>
           <span className="mono text-[11px] text-ink3">
-            {tree.chapters.length} bob · {stepCount} step
+            {tree.chapters.length} kichik kurs · {stepCount} qadam
           </span>
         </div>
         <Link
@@ -173,10 +180,10 @@ export default async function CourseEditorPage({
             !sel && "bg-s3 text-ink shadow-[inset_0_0_0_1px_var(--g-line2)] hover:bg-s3"
           )}
         >
-          Kurs tuzilmasi — boblar
+          Barcha kichik kurslar
         </Link>
         {tree.chapters.length === 0 && (
-          <p className="px-2 py-3 text-[12.5px] text-ink3">Hali bob yo&apos;q.</p>
+          <p className="px-2 py-3 text-[12.5px] text-ink3">Hali kichik kurs yo&apos;q.</p>
         )}
         <ul className="flex flex-col gap-0.5">
           {tree.chapters.map((ch, ci) => (
@@ -187,6 +194,7 @@ export default async function CourseEditorPage({
                 <>
                   <span className="mono w-6 shrink-0 text-[12px] text-acc-ink">{roman(ci)}</span>
                   <span className="truncate">{ch.title}</span>
+                  {ch.optional && <OptionalMark />}
                 </>,
                 "font-medium text-ink"
               )}
@@ -256,11 +264,11 @@ export default async function CourseEditorPage({
         ) : !found ? (
           <>
             <PaneHead level="Kurs" path={[tree.course.title]} />
-            <SectionTitle count={tree.chapters.length}>Boblar</SectionTitle>
+            <SectionTitle count={tree.chapters.length}>Kichik kurslar</SectionTitle>
             <ChildrenList
               parentLevel="course"
               parentId={id}
-              empty="Hali bob yo'q. Birinchi bobni qo'shing."
+              empty="Hali kichik kurs yo'q. Birinchisini qo'shing yoki kursni ZIP bilan import qiling."
               items={tree.chapters.map((ch, ci) => ({
                 id: ch.id,
                 label: (
@@ -268,14 +276,14 @@ export default async function CourseEditorPage({
                     <span className="mono mr-2 text-[12px] text-acc-ink">{roman(ci)}</span>
                     {ch.title}
                     <span className="ml-2 text-[12px] text-ink3">
-                      {ch.stages.length} bosqich
+                      {ch.stages.length} mavzu{ch.optional && " · qo'shimcha"}
                     </span>
                   </>
                 ),
                 href: href("chapter", ch.id),
               }))}
             />
-            <AddChildForm level="chapter" parentId={id} label="Yangi bob nomi" />
+            <AddChildForm level="chapter" parentId={id} label="Yangi kichik kurs nomi" />
           </>
         ) : "step" in found ? (
           <StepPanel
@@ -289,15 +297,15 @@ export default async function CourseEditorPage({
           />
         ) : "point" in found ? (
           <>
-            <PaneHead level="Point" path={[found.chapter.title, found.stage!.title]} />
+            <PaneHead level="Bo'lak" path={[found.chapter.title, found.stage!.title]} />
             <NodeHeader level="point" id={found.point!.id} title={found.point!.title} backHref={href("stage", found.stage!.id)} />
             <PointDueForm pointId={found.point!.id} />
             <div className="hr" />
-            <SectionTitle count={found.point!.steps.length}>Steplar</SectionTitle>
+            <SectionTitle count={found.point!.steps.length}>Qadamlar</SectionTitle>
             <ChildrenList
               parentLevel="point"
               parentId={found.point!.id}
-              empty="Hali step yo'q."
+              empty="Hali qadam yo'q."
               items={found.point!.steps.map((s) => ({
                 id: s.id,
                 href: href("step", s.id),
@@ -324,47 +332,55 @@ export default async function CourseEditorPage({
           </>
         ) : "stage" in found ? (
           <>
-            <PaneHead level="Stage" path={[found.chapter.title]} />
+            <PaneHead level="Mavzu" path={[found.chapter.title]} />
             <NodeHeader level="stage" id={found.stage!.id} title={found.stage!.title} backHref={href("chapter", found.chapter.id)} />
-            <SectionTitle count={found.stage!.points.length}>Pointlar</SectionTitle>
+            <SectionTitle count={found.stage!.points.length}>Bo&apos;laklar</SectionTitle>
             <ChildrenList
               parentLevel="stage"
               parentId={found.stage!.id}
-              empty="Hali point yo'q."
+              empty="Hali bo'lak yo'q."
               items={found.stage!.points.map((p) => ({
                 id: p.id,
                 label: (
                   <>
                     {p.title}
-                    <span className="ml-2 text-[12px] text-ink3">{p.steps.length} step</span>
+                    <span className="ml-2 text-[12px] text-ink3">{p.steps.length} qadam</span>
                   </>
                 ),
                 href: href("point", p.id),
               }))}
             />
-            <AddChildForm level="point" parentId={found.stage!.id} label="Yangi point nomi" />
+            <AddChildForm level="point" parentId={found.stage!.id} label="Yangi bo'lak nomi" />
           </>
         ) : (
           <>
-            <PaneHead level="Bob" path={[tree.course.title]} />
+            <PaneHead level="Kichik kurs" path={[tree.course.title]} />
             <NodeHeader level="chapter" id={found.chapter.id} title={found.chapter.title} backHref={base} />
-            <SectionTitle count={found.chapter.stages.length}>Stagelar</SectionTitle>
+            <ChapterMetaForm
+              // Remount after a save elsewhere (import, another tab).
+              key={`${found.chapter.outcome}|${found.chapter.optional}`}
+              id={found.chapter.id}
+              outcome={found.chapter.outcome ?? ""}
+              optional={found.chapter.optional}
+            />
+            <div className="hr" />
+            <SectionTitle count={found.chapter.stages.length}>Mavzular</SectionTitle>
             <ChildrenList
               parentLevel="chapter"
               parentId={found.chapter.id}
-              empty="Hali stage yo'q."
+              empty="Hali mavzu yo'q."
               items={found.chapter.stages.map((st) => ({
                 id: st.id,
                 label: (
                   <>
                     {st.title}
-                    <span className="ml-2 text-[12px] text-ink3">{st.points.length} point</span>
+                    <span className="ml-2 text-[12px] text-ink3">{st.points.length} bo&apos;lak</span>
                   </>
                 ),
                 href: href("stage", st.id),
               }))}
             />
-            <AddChildForm level="stage" parentId={found.chapter.id} label="Yangi stage nomi" />
+            <AddChildForm level="stage" parentId={found.chapter.id} label="Yangi mavzu nomi" />
           </>
         )}
       </section>
@@ -398,14 +414,14 @@ function StepPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Link href={pointHref} className="btn sm g -ml-2.5 max-sm:h-11">
             <ArrowLeft />
-            Point
+            Bo&apos;lak
           </Link>
           <p className="min-w-0 flex-1 truncate text-[12.5px] text-ink3">{path.join(" › ")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <KindMark kind={step.kind} className="size-7 rounded-[7px] [&_svg]:size-4" />
           <h2 className="disp text-[22px] leading-tight text-ink sm:text-[24px]">
-            {index + 1}-step · {KIND_LABEL[step.kind]}
+            {index + 1}-qadam · {KIND_LABEL[step.kind]}
           </h2>
           {step.hiddenAt && <StatusChip tone="warn">yashirilgan</StatusChip>}
         </div>

@@ -17,10 +17,12 @@ import {
   setPointDueDate,
   setStepHidden,
   unenrollStudent,
+  updateChapter,
   updateCourse,
   updateStep,
   type NewStep,
 } from "@/lib/courses/mutations";
+import { COURSE_ID } from "@/lib/courses/import/format";
 import { MentorError, removeMentor } from "@/lib/courses/mentor";
 import { parseYouTubeId, youTubeWatchUrl } from "@/lib/courses/youtube";
 import { fromDueInput } from "@/lib/courses/due";
@@ -82,10 +84,20 @@ export async function copyCourseAction(courseId: unknown): Promise<ActionResult>
   redirect(`/admin/courses/${copyId}`);
 }
 
+const outcome = z
+  .string()
+  .trim()
+  .max(1000, "Natija juda uzun")
+  .transform((s) => s || null);
+
 const settingsSchema = z.object({
   courseId: id,
   title,
   descriptionMd: z.string().max(20000),
+  // "" = without a program
+  programId: z.union([z.literal("").transform(() => null), id]),
+  outcome,
+  requires: z.array(z.string().regex(COURSE_ID, "Kurs ID'si noto'g'ri")).max(20, "Ko'pi bilan 20 ta kurs"),
   sequentialUnlock: z.boolean(),
   solutionVisibility: z.enum(["never", "after_submit", "after_graded", "always"]),
   completionRule: z.enum(["attempt", "passed"]),
@@ -146,6 +158,12 @@ export async function addNodeAction(raw: unknown) {
     z.object({ level: containerLevel, parentId: id, title }),
     raw,
     (ownerId, i) => addNode(ownerId, i.level, i.parentId, i.title)
+  );
+}
+
+export async function updateChapterAction(raw: unknown) {
+  return write(z.object({ id, outcome, optional: z.boolean() }), raw, (ownerId, { id: chapterId, ...input }) =>
+    updateChapter(ownerId, chapterId, input)
   );
 }
 

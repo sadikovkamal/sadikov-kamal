@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { notifyEnrolled } from "./notifications";
 import {
   courses,
+  courseChapters,
   courseEnrollments,
   courseSteps,
   problems,
@@ -126,6 +127,9 @@ export type CourseSettings = Pick<
   Course,
   | "title"
   | "descriptionMd"
+  | "programId"
+  | "outcome"
+  | "requires"
   | "sequentialUnlock"
   | "solutionVisibility"
   | "completionRule"
@@ -146,11 +150,24 @@ export async function updateCourse(
         title: courses.title,
         firstPublishedAt: courses.firstPublishedAt,
         completionRule: courses.completionRule,
+        programId: courses.programId,
       })
       .from(courses)
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
       .for("update");
     if (!before) throw new CourseRuleError("Kurs topilmadi");
+    let position: number | undefined;
+    if (input.programId !== undefined && input.programId !== before.programId) {
+      // In its new program (or among the courses without one) it goes last.
+      const [target] = (await tx.execute(sql`
+        SELECT (${input.programId}::uuid IS NULL
+                OR EXISTS (SELECT 1 FROM course_programs WHERE id = ${input.programId}::uuid AND owner_id = ${ownerId})) AS ok,
+               (SELECT coalesce(max(position) + 1, 0)::int FROM courses
+                WHERE owner_id = ${ownerId} AND program_id IS NOT DISTINCT FROM ${input.programId}::uuid) AS position
+      `)) as unknown as Array<{ ok: boolean; position: number }>;
+      if (!target!.ok) throw new CourseRuleError("Katta kurs topilmadi");
+      position = target!.position;
+    }
     // Only the very first publication announces the course: draft →
     // published → draft → published must not message everyone again.
     const firstPublish = input.status === "published" && before.firstPublishedAt === null;
@@ -158,6 +175,7 @@ export async function updateCourse(
       .update(courses)
       .set({
         ...input,
+        ...(position === undefined ? {} : { position }),
         ...(firstPublish ? { firstPublishedAt: new Date() } : {}),
         updatedAt: new Date(),
       })
@@ -220,6 +238,18 @@ export async function addNode(
   });
 }
 
+/** What a chapter promises, and whether it is an extra one (progress-rule.ts). */
+export async function updateChapter(
+  ownerId: string,
+  id: string,
+  input: { outcome: string | null; optional: boolean }
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "chapter", id);
+    await tx.update(courseChapters).set(input).where(eq(courseChapters.id, id));
+  });
+}
+
 export async function renameNode(
   ownerId: string,
   level: Exclude<NodeLevel, "step">,
@@ -247,7 +277,7 @@ export async function deleteNode(
     if (withSubs.length > 0) {
       if (level !== "step") {
         throw new CourseRuleError(
-          "Ichida topshiriqlari bor steplar bor. Avval ularni yashiring yoki boshqa joyga ko'chiring."
+          "Ichida o'quvchilar bajargan qadamlar bor. Avval ularni yashiring yoki boshqa joyga ko'chiring."
         );
       }
       await tx.update(courseSteps).set({ hiddenAt: new Date() }).where(eq(courseSteps.id, id));

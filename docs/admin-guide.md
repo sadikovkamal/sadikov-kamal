@@ -60,6 +60,35 @@ DATABASE_URL='<production URL>' NEW_PASSWORD='<kamida 12 belgi>' \
 
 ---
 
+## Kurslarni ZIP bilan import qilish
+
+Fayl formati: [`course-format.md`](course-format.md). Uni kurs yozadigan
+Claude'ga bering, tayyor namuna `docs/examples/sample-course.zip`da.
+
+1. Kurs `ref` bilan ishlatadigan masalalarni avval `/admin/problems/new` →
+   **ZIP import** orqali bankka kiriting. Mavzular (`T1.1` kabi) ham oldindan
+   `/admin/topics`da bo'lsin.
+2. **Kurslar → ZIP import** → faylni tanlang → **Tekshirish**. Bu bosqichda
+   hech narsa yozilmaydi.
+3. Xato bo'lsa, fayl nomi va qator raqami ko'rinadi. Bankda topilmagan
+   `ref`larni **Nusxa olish** bilan olib, ZIP'ni yozgan joyga yuboring.
+4. **Importni boshlash**. Internet uzilib qolsa, shu oynada yoki
+   `/admin/imports`da **Davom ettirish**ni bosing.
+5. Yangi kurs **qoralama** holatida va narxsiz qo'shiladi. Narxini qo'yib,
+   o'zingiz nashr etasiz.
+
+Tuzatilgan ZIP'ni qayta import qilish xavfsiz: o'quvchilarning natijalari,
+narx, holat va sozlamalar saqlanadi. Panelda qo'lda o'zgartirilgan nom va
+matnlar esa fayldagisi bilan almashadi. Panelda tuzatgan bo'lsangiz, avval
+kurs sahifasidan **ZIP yuklab olish** bilan oling va keyingi o'zgarishni
+o'sha faylda qiling.
+
+Xato import: `/admin/imports` → **Bekor qilish**. O'quvchi tekkan narsalar
+qoladi, sababi ro'yxatda ko'rinadi.
+
+**Qo'shimcha kichik kurs** (kurs → kichik kurs → belgi): kurs foiziga
+kirmaydi va keyingi kichik kurslarni to'smaydi.
+
 ## Logging in
 
 - Production: `https://<your-domain>/login`

@@ -73,7 +73,7 @@ export default async function ImportsPage() {
       {rows.length === 0 ? (
         <div className="card rise d2">
           <EmptyState icon={<FileUp />} title="Hozircha import yo'q">
-            Masala (ZIP), test yoki taksonomiya (XLSX) import qilinganda shu yerda paydo bo&apos;ladi.
+            Kurs yoki masala (ZIP), test yoki taksonomiya (XLSX) import qilinganda shu yerda paydo bo&apos;ladi.
           </EmptyState>
         </div>
       ) : (
@@ -113,7 +113,9 @@ export default async function ImportsPage() {
                         >
                           CSV
                         </a>
-                        {b.resumable && <ResumeImportButton batchId={b.id} />}
+                        {b.resumable && (
+                          <ResumeImportButton batchId={b.id} kind={b.kind === "courses" ? "courses" : "problems"} />
+                        )}
                         {b.remaining > 0 && (
                           <UndoImportButton batchId={b.id} label={`${IMPORT_KIND_LABEL[b.kind]} · ${fmt(b.createdAt)}`} />
                         )}

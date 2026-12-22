@@ -175,6 +175,7 @@ async function main() {
       "/admin/promo-codes",
       "/admin/settings",
       "/admin/courses",
+      "/admin/courses/import",
       `/admin/courses/${C}`,
       `/admin/courses/${C}/gradebook`,
       `/admin/courses/${C}/students`,
@@ -191,6 +192,7 @@ async function main() {
       ...pages.map((p): Row => [p, "login", "ok", "home"]),
       ["/api/tests-import-template", "login", "ok", "home"],
       ["/api/topics-import-template", "login", "ok", "home"],
+      [`/api/admin/courses/${C}/export`, "login", "ok", 403],
       // Gone with the teachers.
       ["/admin/teachers", "login", "deny", "deny"],
       ["/admin/platform", "login", "deny", "deny"],
