@@ -52,6 +52,7 @@ import { previewCourseBundle, runCourseChunk, startCourseImport } from "../src/l
 import type { UnitView } from "../src/lib/courses/import/api-types";
 import { addNode, addSteps, copyCourse, setStepHidden, updateCourse, updateStep, upsertEnrollment } from "../src/lib/courses/mutations";
 import { answerTest, getCourseView, listMyCourses, openStep, orderedSteps } from "../src/lib/courses/student";
+import { getOffer } from "../src/lib/sales/shop";
 import { getGradebook } from "../src/lib/courses/grading";
 import { listMentees } from "../src/lib/courses/mentor";
 import { streamToBytes, zipStream } from "../src/lib/export/zip-stream";
@@ -536,7 +537,8 @@ async function main() {
     {
       const text = (id: string) => `## 1. M\n### B\n::: test ${id}\nSavol\n\nJavob: 1\n:::\n::: test ${id}x\nSavol\n\nJavob: 1\n:::\n`;
       await run({
-        [`${P}.2/kurs.md`]: course(`${P}.2`, 1),
+        "katta-kurslar.yaml": sample()["katta-kurslar.yaml"]!,
+        [`${P}.2/kurs.md`]: course(`${P}.2`, 1).replace("title:", `program: ${P}\ntitle:`),
         [`${P}.2/${P}.2.1.md`]: chapter(`${P}.2.1`, 1, text("a")),
         [`${P}.2/${P}.2.2.md`]: chapter(`${P}.2.2`, 2, text("b"), "optional: true\n"),
         [`${P}.2/${P}.2.3.md`]: chapter(`${P}.2.3`, 3, text("c")),
@@ -554,13 +556,23 @@ async function main() {
       const v = (await getCourseView(S, c.id))!;
       eqv(v.progress, { total: 4, completed: 2, percent: 50 }, "percent without the optional chapter");
       assert(v.resumeStepId === ids[4], "continue with the required work");
+      eqv(v.mastered, { total: 2, completed: 1 }, "chapters mastered: only required ones count");
+      assert(v.resumeChapterId === v.chapters[2]!.id, "the chapter to open");
+      eqv(v.chapters.map((x) => [x.completed, x.total, x.done, x.optional, x.locked]), [[2, 2, true, false, false], [0, 2, false, true, false], [0, 2, false, false, false]], "chapter cards");
+      const done = await openStep(S, ids[1]!);
+      eqv([done.step.number, done.step.total, done.chapter.done, done.chapter.next?.stepId], [2, 2, true, ids[2]], "finished chapter leads to the next one");
       await answerTest(S, ids[2]!, { text: "1" });
       const at = await openStep(S, ids[3]!);
       assert(at.nextId === ids[4] && at.nextLocked === false, "an unfinished optional step doesn't lock the next chapter");
       const a5 = await openStep(S, ids[4]!);
       assert(a5.nextLocked === true, "a required one does");
+      assert(!a5.chapter.done && a5.chapter.next === null, "an unfinished chapter leads nowhere");
       const mine = (await listMyCourses(S)).find((x) => x.id === c.id)!;
       eqv([mine.total, mine.completed, mine.percent], [4, 2, 50], "listMyCourses agrees");
+      const program = (await getOffer(S, c.id)).course.program;
+      assert(!!program && mine.program?.title === program.title, "the program is shown in the list and the offer");
+      await updateCourse(OWNER, c.id, { requires: [`${P}.2`] });
+      assert((await getOffer(S, c.id)).requires[0]?.id === c.id, "take-first courses by their IDs");
       const mentee = (await listMentees(MENTOR)).find((x) => x.courseId === c.id)!;
       eqv([mentee.total, mentee.completed], [4, 2], "mentor view agrees");
       const book = (await getGradebook(OWNER, c.id))!;

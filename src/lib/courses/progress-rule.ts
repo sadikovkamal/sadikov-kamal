@@ -24,6 +24,23 @@ export function courseProgress(steps: readonly { optional: boolean; completed: b
   return { total: counted.length, completed, percent: percent(completed, counted.length) };
 }
 
+/** Steps in course order → one entry per chapter that has steps. */
+export function chapterProgress<S extends { chapterId: string; optional: boolean; completed: boolean }>(
+  steps: readonly S[]
+) {
+  const chapters: { id: string; optional: boolean; steps: S[]; completed: number; done: boolean }[] = [];
+  for (const s of steps) {
+    let ch = chapters.at(-1);
+    if (ch?.id !== s.chapterId) {
+      chapters.push((ch = { id: s.chapterId, optional: s.optional, steps: [], completed: 0, done: false }));
+    }
+    ch.steps.push(s);
+    if (s.completed) ch.completed++;
+    ch.done = ch.completed === ch.steps.length;
+  }
+  return chapters;
+}
+
 /** For steps in course order: is each one locked? */
 export function lockedSteps(
   steps: readonly { chapterId: string; optional: boolean; completed: boolean; pastDue: boolean }[],

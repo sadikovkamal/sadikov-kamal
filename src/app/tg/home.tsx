@@ -9,6 +9,7 @@ import { formatPrice } from "@/lib/sales/price";
 import { cn } from "@/lib/utils";
 import { useTelegram } from "./telegram-provider";
 import { LoadScreen, StaleBanner, useTgJson, useTgPost } from "./tg-load";
+import { ProgramGroups, type ProgramRef } from "./program-groups";
 import type { StudentRequest } from "./student-requests";
 import { Ring, Screen, ScreenTitle } from "./tg-ui";
 
@@ -27,6 +28,7 @@ export interface Me {
 interface CourseRow {
   id: string;
   title: string;
+  program: ProgramRef | null;
   total: number;
   completed: number;
   percent: number;
@@ -35,6 +37,8 @@ interface CourseRow {
 interface ShopRow {
   id: string;
   title: string;
+  outcome: string | null;
+  program: ProgramRef | null;
   priceUzs: number;
   problems: number;
   tests: number;
@@ -173,25 +177,23 @@ export function Home({ me }: { me: Me }) {
               Baholarim
             </Link>
           </div>
-          <ul className="flex flex-col gap-2">
-            {courses.map((c) => (
-              <li key={c.id} className="rise d3">
+          <ProgramGroups name="mine" rows={courses} openId={current?.id}>
+            {(c) => (
                 <Link
                   href={`/tg/c/${c.id}`}
                   className="card lift flex min-h-16 items-center gap-3 p-3 text-ink no-underline!"
                 >
                   <Ring percent={c.percent} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium">{c.title}</span>
+                    <span className="block text-[14px] font-medium">{c.title}</span>
                     <span className="mono subtle block text-[12px]">
                       {c.completed}/{c.total} · {c.percent}%
                     </span>
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-ink3" aria-hidden />
                 </Link>
-              </li>
-            ))}
-          </ul>
+            )}
+          </ProgramGroups>
         </>
       )}
 
@@ -200,9 +202,8 @@ export function Home({ me }: { me: Me }) {
           <h2 className="pt-1 text-[15px] font-semibold text-ink">
             {courses.length > 0 ? "Boshqa kurslar" : "Kurslar"}
           </h2>
-          <ul className="flex flex-col gap-2">
-            {onSale.map((c) => (
-              <li key={c.id} className="rise d3">
+          <ProgramGroups name="shop" rows={onSale}>
+            {(c) => (
                 <Link
                   href={`/tg/shop/${c.id}`}
                   className="card lift flex min-h-16 items-center gap-3 p-3 text-ink no-underline!"
@@ -212,15 +213,16 @@ export function Home({ me }: { me: Me }) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-medium">{c.title}</span>
-                    <span className="subtle block text-[12px]">{contents(c) || "Tez orada to'ldiriladi"}</span>
+                    <span className="subtle line-clamp-2 text-[12px]">
+                      {c.outcome || contents(c) || "Tez orada to'ldiriladi"}
+                    </span>
                   </span>
                   <span className="mono shrink-0 text-[13px] font-medium text-ink">
                     {c.priceUzs === 0 ? "Bepul" : formatPrice(c.priceUzs, "UZS")}
                   </span>
                 </Link>
-              </li>
-            ))}
-          </ul>
+            )}
+          </ProgramGroups>
         </>
       )}
 

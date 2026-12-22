@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Check, ChevronRight, FileText, ListChecks, Lock, Play, Sigma } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FileText, ListChecks, Lock, Play, Sigma } from "lucide-react";
 import { EmptyState } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { DueBadge } from "../../due-badge";
-import { LoadScreen, StaleBanner, useTgJson } from "../../tg-load";
+import { LoadScreen, StaleBanner, useTgJson, type Load } from "../../tg-load";
 import { useBack } from "../../use-back";
-import { Ring, Screen } from "../../tg-ui";
+import { Progress, Ring, Screen } from "../../tg-ui";
 import { MentorCard } from "./mentor-card";
 
 // Markdown + KaTeX is a minor, below-the-fold part of this screen: split it
@@ -36,11 +36,23 @@ interface CourseView {
   progress: { total: number; completed: number; percent: number };
   /** First open step the student can still finish; null = none. */
   resumeStepId: string | null;
-  chapters: {
-    id: string;
-    title: string;
-    stages: { id: string; title: string; points: { id: string; title: string; locked: boolean; steps: StepRow[] }[] }[];
-  }[];
+  resumeChapterId: string | null;
+  /** Required chapters finished / in all. */
+  mastered: { total: number; completed: number };
+  chapters: Chapter[];
+}
+interface Chapter {
+  id: string;
+  title: string;
+  /** What the student can do after it. */
+  outcome: string | null;
+  /** Extra: not in the percent, holds nothing back. */
+  optional: boolean;
+  total: number;
+  completed: number;
+  done: boolean;
+  locked: boolean;
+  stages: { id: string; title: string; points: { id: string; title: string; locked: boolean; steps: StepRow[] }[] }[];
 }
 
 const KIND_LABEL: Record<StepRow["kind"], string> = {
@@ -102,20 +114,23 @@ function useScrollRestore(key: string, ready: boolean) {
   }, [key, ready]);
 }
 
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
-
-/** Course tree: Bob → Stage → Point → steps; locked parts in sequential mode. */
+/** The course: its chapters as cards, the steps of the open one. */
 export default function StudentCoursePage() {
   const { id } = useParams<{ id: string }>();
   useBack("/tg");
   const { state, reload } = useTgJson<CourseView>(`/api/tg/student/courses/${id}`);
   useScrollRestore(`tg:scroll:c:${id}`, state.kind === "ok");
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;
-  const { course, progress, chapters } = state.data;
+  return <CourseScreen view={state.data} state={state} reload={reload} />;
+}
+
+function CourseScreen({ view, state, reload }: { view: CourseView; state: Load<CourseView>; reload: () => Promise<void> }) {
+  const { course, progress, chapters, mastered } = view;
+  const [openId, setOpenId] = useOpenChapter(course.id, view.resumeChapterId);
   const allSteps = chapters.flatMap((ch) => ch.stages.flatMap((st) => st.points.flatMap((p) => p.steps)));
   // "Hozir": where to pick up. The server's answer is final: null means
   // nothing is left to do (done, or the rest is past due).
-  const resumeId = state.data.resumeStepId;
+  const resumeId = view.resumeStepId;
   const resume = resumeId ? allSteps.find((s) => s.id === resumeId) : undefined;
   const currentId = resume?.id ?? null;
   const started = progress.completed > 0;
@@ -129,9 +144,9 @@ export default function StudentCoursePage() {
           <h1 className="disp text-[21px] leading-[1.15] text-ink">{course.title}</h1>
           <p className="subtle mt-1 text-[12px]">
             <span className="mono">
-              {progress.completed} / {progress.total}
+              {mastered.completed} / {mastered.total}
             </span>{" "}
-            qadam
+            kichik kurs o&apos;zlashtirildi
           </p>
         </div>
       </header>
@@ -158,15 +173,118 @@ export default function StudentCoursePage() {
 
       {chapters.length === 0 && (
         <EmptyState glyph="∅" title="Kursda hali mazmun yo'q" className="py-10">
-          Bo&apos;limlar qo&apos;shilgach, ular shu yerda paydo bo&apos;ladi.
+          Kichik kurslar qo&apos;shilgach, ular shu yerda paydo bo&apos;ladi.
         </EmptyState>
       )}
 
-      {chapters.map((ch, ci) => (
-        <section key={ch.id} className="flex flex-col gap-2.5 pt-2" aria-labelledby={`ch-${ch.id}`}>
-          <h2 id={`ch-${ch.id}`} className="cap">
-            {ROMAN[ci] ?? ci + 1} bob · {ch.title}
-          </h2>
+      {chapters.length > 0 && (
+        <ol className="flex flex-col gap-2.5" aria-label="Kichik kurslar">
+          {chapters.map((ch, i) => (
+            <ChapterCard
+              key={ch.id}
+              ch={ch}
+              number={i + 1}
+              open={openId === ch.id}
+              onToggle={() => setOpenId(openId === ch.id ? null : ch.id)}
+              currentId={currentId}
+            />
+          ))}
+        </ol>
+      )}
+    </Screen>
+  );
+}
+
+/**
+ * Which chapter shows its steps: the one being studied, or what the
+ * student opened since (kept while they visit a step and come back, until
+ * the course moves on to another chapter).
+ */
+function useOpenChapter(courseId: string, current: string | null) {
+  const key = `tg:open:c:${courseId}`;
+  const [picked, setPicked] = useState<{ current: string | null; open: string | null } | null>(() => {
+    try {
+      return typeof window === "undefined" ? null : JSON.parse(sessionStorage.getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  });
+  const open = picked && picked.current === current ? picked.open : current;
+  const set = (id: string | null) => {
+    const next = { current, open: id };
+    setPicked(next);
+    try {
+      sessionStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // optional
+    }
+  };
+  return [open, set] as const;
+}
+
+/** One chapter: name, outcome, share done; its steps only while open. */
+function ChapterCard({
+  ch,
+  number,
+  open,
+  onToggle,
+  currentId,
+}: {
+  ch: Chapter;
+  number: number;
+  open: boolean;
+  onToggle: () => void;
+  currentId: string | null;
+}) {
+  return (
+    <li className="card overflow-hidden">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`ch-${ch.id}`}
+          onClick={onToggle}
+          className="row-h flex w-full items-start gap-3 p-3.5 text-left"
+        >
+          <span
+            className={cn("chip mono size-8 shrink-0 justify-center p-0 text-[13px] [&_svg]:size-4", ch.done && "ok")}
+            aria-hidden
+          >
+            {ch.done ? <Check /> : ch.locked ? <Lock /> : number}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className={cn("text-[15px] leading-snug font-semibold", ch.locked ? "text-ink2" : "text-ink")}>
+              {ch.title}
+              {ch.optional && (
+                <span className="chip ml-2 h-5 px-1.5 align-middle text-[11px] font-normal">Qo&apos;shimcha</span>
+              )}
+            </span>
+            {ch.outcome && <span className="subtle text-[12.5px] leading-snug">{ch.outcome}</span>}
+            <span className="flex items-center gap-2.5">
+              <Progress percent={(100 * ch.completed) / ch.total} label="Bajarilgan ulushi" className="flex-1" />
+              <span className="mono subtle shrink-0 text-[12px]">
+                {ch.completed} / {ch.total}
+              </span>
+            </span>
+            {ch.done && <span className="sr-only">O&apos;zlashtirildi</span>}
+            {ch.locked && <span className="sr-only">Yopiq</span>}
+          </span>
+          <ChevronDown
+            className={cn("mt-1.5 size-4 shrink-0 text-ink3 transition-transform", open && "rotate-180")}
+            aria-hidden
+          />
+        </button>
+      </h2>
+      <div id={`ch-${ch.id}`} hidden={!open}>
+        {open && <ChapterSteps ch={ch} currentId={currentId} />}
+      </div>
+    </li>
+  );
+}
+
+function ChapterSteps({ ch, currentId }: { ch: Chapter; currentId: string | null }) {
+  return (
+    <div className="flex flex-col gap-4 border-t border-line px-3.5 py-3.5">
           {ch.stages.map((st) => (
             <div key={st.id} className="flex flex-col gap-2.5">
               <h3 className="muted text-[12.5px] font-medium">{st.title}</h3>
@@ -257,8 +375,6 @@ export default function StudentCoursePage() {
               ))}
             </div>
           ))}
-        </section>
-      ))}
-    </Screen>
+    </div>
   );
 }

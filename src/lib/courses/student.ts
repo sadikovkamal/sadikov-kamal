@@ -22,7 +22,7 @@ import { checkAnswer } from "@/lib/tests/check-answer";
 import { toCheckable } from "@/lib/tests/queries";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
-import { COUNTED_STEP, countsInProgress, courseProgress, lockedSteps, percent } from "./progress-rule";
+import { chapterProgress, COUNTED_STEP, countsInProgress, courseProgress, lockedSteps, percent } from "./progress-rule";
 import { parseYouTubeId } from "./youtube";
 
 /**
@@ -190,14 +190,25 @@ export async function stepResults(studentId: string, courseId: string) {
 
 export type OrderedStep = Awaited<ReturnType<typeof orderedSteps>>[number];
 
+export interface ProgramRef {
+  id: string;
+  title: string;
+  grade: string | null;
+}
+/** For raw queries with `course_programs g` left-joined. */
+export const PROGRAM_JSON = sql.raw(
+  "CASE WHEN g.id IS NOT NULL THEN json_build_object('id', g.id, 'title', g.title, 'grade', g.grade) END"
+);
+
 /** "Kurslarim": active enrollments in published courses, with progress. */
 export async function listMyCourses(studentId: string) {
   const rows = (await db.execute(sql`
-    SELECT c.id, c.title,
+    SELECT c.id, c.title, ${PROGRAM_JSON} AS program,
       count(s.id)::int AS total, count(sp.completed_at)::int AS completed
     FROM course_enrollments e
     JOIN courses c ON c.id = e.course_id
     JOIN users u ON u.id = c.owner_id
+    LEFT JOIN course_programs g ON g.id = c.program_id
     LEFT JOIN course_chapters ch ON ch.course_id = c.id
     LEFT JOIN course_stages st ON st.chapter_id = ch.id
     LEFT JOIN course_points p ON p.stage_id = st.id
@@ -205,17 +216,19 @@ export async function listMyCourses(studentId: string) {
     LEFT JOIN step_progress sp ON sp.step_id = s.id AND sp.student_id = e.student_id
     WHERE e.student_id = ${studentId} AND e.removed_at IS NULL
       AND c.status = 'published' AND u.disabled_at IS NULL
-    GROUP BY c.id, c.title
-    ORDER BY c.title
+    GROUP BY c.id, g.id
+    ORDER BY g.position NULLS LAST, g.id, c.position, c.title, c.id
   `)) as unknown as Array<{
     id: string;
     title: string;
+    program: ProgramRef | null;
     total: number;
     completed: number;
   }>;
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
+    program: r.program,
     total: r.total,
     completed: r.completed,
     percent: percent(r.completed, r.total),
@@ -248,10 +261,22 @@ export async function getCourseView(studentId: string, courseId: string) {
   };
   type Point = { id: string; title: string; locked: boolean; steps: StepRow[] };
   type Stage = { id: string; title: string; points: Point[] };
-  const chapters: { id: string; title: string; stages: Stage[] }[] = [];
+  const byChapter = chapterProgress(steps);
+  const chapters = byChapter.map((c) => ({
+    id: c.id,
+    title: c.steps[0]!.chapterTitle,
+    outcome: c.steps[0]!.outcome,
+    optional: c.optional,
+    total: c.steps.length,
+    completed: c.completed,
+    done: c.done,
+    locked: c.steps[0]!.locked,
+    stages: [] as Stage[],
+  }));
+  let at = 0;
   for (const s of steps) {
-    let ch = chapters.at(-1);
-    if (ch?.id !== s.chapterId) chapters.push((ch = { id: s.chapterId, title: s.chapterTitle, stages: [] }));
+    if (chapters[at]!.id !== s.chapterId) at++;
+    const ch = chapters[at]!;
     let st = ch.stages.at(-1);
     if (st?.id !== s.stageId) ch.stages.push((st = { id: s.stageId, title: s.stageTitle, points: [] }));
     let p = st.points.at(-1);
@@ -283,7 +308,13 @@ export async function getCourseView(studentId: string, courseId: string) {
       sequentialUnlock: course.sequentialUnlock,
     },
     progress: courseProgress(steps),
+    /** Required chapters: "3 / 7 kichik kurs o'zlashtirildi". */
+    mastered: {
+      total: byChapter.filter(countsInProgress).length,
+      completed: byChapter.filter((c) => countsInProgress(c) && c.done).length,
+    },
     resumeStepId: resume?.id ?? null,
+    resumeChapterId: resume?.chapterId ?? null,
     chapters,
   };
 }
@@ -408,26 +439,59 @@ export async function loadQuestion(questionId: string) {
   return { ...q, options, answers };
 }
 
+/**
+ * Where to go after a finished chapter: the nearest unfinished one after
+ * it, else one left behind (required ones first). Null = everything is
+ * done, or the rest is closed.
+ */
+function nextChapter(
+  chapters: ReturnType<typeof chapterProgress<OrderedStep>>,
+  at: number,
+  isLocked: (s: OrderedStep) => boolean
+) {
+  const ahead = chapters.slice(at + 1);
+  const behind = chapters.slice(0, at);
+  for (const ch of [...ahead, ...behind.filter(countsInProgress), ...behind.filter((c) => c.optional)]) {
+    const step = ch.steps.find((s) => !s.completed && !s.pastDue && !isLocked(s));
+    if (step) return { title: step.chapterTitle, optional: ch.optional, stepId: step.id };
+  }
+  return null;
+}
+
 /** Open a step: access checks, progress, content, attempts and prev/next. */
 export async function openStep(studentId: string, stepId: string) {
   const { course, steps, index, step } = await resolveStep(studentId, stepId);
+  const before = step.completed;
   await recordOpen(studentId, step);
   const next = steps[index + 1];
+  // Asked again: recordOpen may just have completed this step.
+  const locked = lockedSteps(steps, course.sequentialUnlock);
+  const chapters = chapterProgress(steps);
+  const at = chapters.findIndex((c) => c.id === step.chapterId);
+  const chapter = chapters[at]!;
   const base = {
     course: { id: course.id, title: course.title },
     step: {
       id: step.id,
       kind: step.kind,
       pointTitle: step.pointTitle,
-      number: index + 1,
-      total: steps.length,
+      /** Place in its chapter. */
+      number: chapter.steps.findIndex((s) => s.id === step.id) + 1,
+      total: chapter.steps.length,
       maxPoints: step.maxPoints,
       dueAt: step.dueAt,
     },
     prevId: steps[index - 1]?.id ?? null,
     nextId: next?.id ?? null,
-    // Asked again: recordOpen may just have completed this step.
-    nextLocked: !!next && lockedSteps(steps, course.sequentialUnlock)[index + 1]!,
+    nextLocked: !!next && locked[index + 1]!,
+    chapter: {
+      title: step.chapterTitle,
+      outcome: step.outcome,
+      done: chapter.done,
+      /** This very opening finished it (a text or video was the last thing left). */
+      finishedNow: chapter.done && !before && step.completed,
+      next: chapter.done ? nextChapter(chapters, at, (s) => locked[steps.indexOf(s)]!) : null,
+    },
   };
 
   if (step.kind === "text" || step.kind === "video") {

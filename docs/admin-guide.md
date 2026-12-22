@@ -89,6 +89,15 @@ qoladi, sababi ro'yxatda ko'rinadi.
 **Qo'shimcha kichik kurs** (kurs → kichik kurs → belgi): kurs foiziga
 kirmaydi va keyingi kichik kurslarni to'smaydi.
 
+O'quvchi Mini App'da nimani ko'radi:
+
+- Do'kon va "Kurslarim"da kurslar katta kurslar bo'yicha yig'iladi, ichida
+  sizdagi tartibda turadi.
+- Kurs taklifida natija va "Avval o'tiladi" yoziladi. Bu tavsiya: kursni
+  olishni to'smaydi. Hali nashr qilinmagan kurslar u yerda ko'rinmaydi.
+- Kurs sahifasida har kichik kurs alohida kartada: natijasi va bajarilgan
+  ulushi bilan. Kichik kurs tugagach, tabrik va natijasi chiqadi.
+
 ## Logging in
 
 - Production: `https://<your-domain>/login`
