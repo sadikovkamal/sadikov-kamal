@@ -8,8 +8,8 @@
 
 import { createHmac } from "node:crypto";
 import { verifyInitData } from "../src/lib/telegram/init-data";
-import { botAccessChange, checkWebhookSecret, paymentOf, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
-import { sendMessage } from "../src/lib/telegram/bot-api";
+import { botAccessChange, checkWebhookSecret, commandOf, paymentOf, replyForUpdate, HELP_TEXT } from "../src/lib/telegram/webhook";
+import { BOT_COMMANDS, sendMessage } from "../src/lib/telegram/bot-api";
 
 const TOKEN = "123456:FAKE-test-token-not-real";
 const NOW = 1_800_000_000;
@@ -79,20 +79,33 @@ async function main() {
   const msg = (text: string, type = "private") => ({
     message: { text, chat: { id: 42, type }, from: { id: 42, first_name: "Ali" } },
   });
-  const start = replyForUpdate(msg("/start inv_abc"), "https://example.test/", "PAY");
-  assert(start?.chat_id === 42 && start.text.includes("Ali"), "start reply");
-  assert(
-    start.reply_markup?.inline_keyboard[0]?.[0]?.web_app.url === "https://example.test/tg",
-    "web_app button url"
+  const reply = (text: string, data = {}) => replyForUpdate(msg(text), "https://example.test/", data);
+  const urls0 = (r: ReturnType<typeof reply>) => r?.reply_markup?.inline_keyboard.flat().map((b) => b.web_app.url) ?? [];
+  const start = replyForUpdate(
+    { message: { ...msg("/start inv_abc").message, from: { id: 42, first_name: "A<b>&" } } },
+    "https://example.test/",
+    { exams: [{ id: "x", title: "Bahor <1>", when: "ertaga" }] }
   );
-  const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test", "PAY");
+  assert(start?.chat_id === 42 && start.parse_mode === "HTML", "start reply");
+  assert(start.text.includes("A&lt;b&gt;&amp;") && start.text.includes("Bahor &lt;1&gt;"), "names are escaped");
+  assert(urls0(start)[0] === "https://example.test/tg", "first button opens the app");
+  for (const p of ["/o", "/p", "/courses", "/profile", "/ranking"]) {
+    assert(urls0(start).includes(`https://example.test/tg${p}`), `menu has ${p}`);
+  }
+  const help = replyForUpdate(msg("/help@SomeBot"), "https://example.test");
   assert(help?.text === HELP_TEXT && /Yechdim/.test(help.text) && /Baholarim/.test(help.text), "help = student guide");
   assert(HELP_TEXT.length < 4096, "help fits one Telegram message");
-  assert(replyForUpdate(msg("/paysupport"), "https://x.test", "PAY")?.text === "PAY", "paysupport answered");
-  assert(replyForUpdate(msg("/started"), "https://x.test", "PAY") === null, "/started is not /start");
-  assert(replyForUpdate(msg("hello"), "https://x.test", "PAY") === null, "plain text ignored");
-  assert(replyForUpdate(msg("/start", "group"), "https://x.test", "PAY") === null, "group ignored");
-  assert(replyForUpdate({}, "https://x.test", "PAY") === null, "non-message update ignored");
+  assert(reply("/paysupport", { paySupport: "PAY" })?.text === "PAY", "paysupport answered");
+  assert(urls0(reply("/olimpiadalar", { exams: [{ id: "x", title: "T", when: "" }] }))[0]?.endsWith("/tg/o/x"), "exam button");
+  assert(/Hozircha/.test(reply("/olimpiadalar")!.text), "no exams");
+  assert(urls0(reply("/masala", { today: { code: "P0000001", text: "2+2" } }))[0]?.endsWith("/tg/p/P0000001"), "problem of the day");
+  assert(/5.*3-o'rin/.test(reply("/natijalar", { stats: { points: 5, place: 3, problems: 1, tests: 1, exams: 0 } })!.text.replaceAll("\n", " ").replace(/<\/?b>/g, "")), "stats");
+  assert(commandOf(msg("/started")) === "other" && commandOf(msg("hello")) === "other", "other text gets the menu");
+  assert(urls0(reply("hello")).length > 3, "menu for plain text");
+  assert(replyForUpdate(msg("/start"), undefined)?.reply_markup === undefined, "no buttons without APP_URL");
+  assert(replyForUpdate(msg("/start", "group"), "https://x.test") === null, "group ignored");
+  assert(replyForUpdate({}, "https://x.test") === null, "non-message update ignored");
+  for (const c of BOT_COMMANDS) assert(commandOf(msg(`/${c.command}`)) === c.command, `/${c.command} answered`);
   const pay = { message: { chat: { id: 42, type: "private" }, successful_payment: { invoice_payload: "order:x" } } };
   assert(paymentOf(pay)?.payerId === 42 && paymentOf(msg("/start")) === null, "paymentOf");
   const member = (status: string, type = "private") => ({

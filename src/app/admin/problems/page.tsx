@@ -11,6 +11,7 @@ import { parseSearchParams } from "./_url-state";
 import { ProblemsList } from "./problems-list";
 import { ProblemsFilterBar } from "./filters";
 import { PageHeader } from "../_components/page-header";
+import { VisibilityBar } from "../_components/visibility-bar";
 
 export const metadata: Metadata = {
   title: "Masalalar — Admin",
@@ -123,6 +124,8 @@ export default async function ProblemsListPage({
           </Link>
         }
       />
+
+      <VisibilityBar kind="problem" pathname="/admin/problems" query={usp.toString()} total={total} />
 
       <ProblemsFilterBar
         sourcesAvailable={sourcesAvailable}

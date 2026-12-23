@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { clearSessionCookie, requireAdmin } from "@/lib/auth";
 import { AccountError, changePassword, updateProfile } from "@/lib/auth/account";
 import { hitRateLimit, RATE_LIMIT_MESSAGE } from "@/lib/rate-limit";
+import { setupBot } from "@/lib/telegram/bot-api";
 import { saveSettings } from "@/lib/settings";
 
 type Result = { error: string } | { success: true };
@@ -21,6 +22,21 @@ export async function saveSettingsAction(raw: unknown): Promise<Result> {
   if (!p.success) return { error: p.error.issues[0]?.message ?? "Noto'g'ri ma'lumot" };
   await saveSettings(p.data);
   revalidatePath("/admin/settings");
+  return { success: true };
+}
+
+/** Register the webhook, "/" commands, menu button and descriptions with Telegram. */
+export async function setupBotAction(): Promise<Result> {
+  await requireAdmin();
+  const { APP_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET } = process.env;
+  if (!APP_URL || !TELEGRAM_BOT_TOKEN || !TELEGRAM_WEBHOOK_SECRET) {
+    return { error: "Serverda APP_URL, TELEGRAM_BOT_TOKEN yoki TELEGRAM_WEBHOOK_SECRET sozlanmagan" };
+  }
+  try {
+    await setupBot(APP_URL, TELEGRAM_WEBHOOK_SECRET);
+  } catch (e) {
+    return { error: `Telegram qabul qilmadi — ${e instanceof Error ? e.message : "noma'lum xato"}` };
+  }
   return { success: true };
 }
 

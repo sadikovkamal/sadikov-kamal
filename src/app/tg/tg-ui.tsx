@@ -4,14 +4,18 @@ import { cn } from "@/lib/utils";
 
 /**
  * One Mini App screen: a phone-first column, centered (max 560px) on
- * tablet/desktop Telegram. Fills the provider's flex column so a bottom
+ * tablet/desktop Telegram; `wide` (lists) uses more of a big window. Fills the provider's flex column so a bottom
  * nav can sit at the end with `mt-auto`.
  */
-export function Screen({ className, ...rest }: React.ComponentProps<"main">) {
+export function Screen({ className, wide, ...rest }: React.ComponentProps<"main"> & { wide?: boolean }) {
   return (
     <main
       {...rest}
-      className={cn("mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-4 px-4 pt-4 pb-6", className)}
+      className={cn(
+        "mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-4 px-4 pt-4 pb-6",
+        wide && "md:max-w-[960px] md:px-6",
+        className
+      )}
     />
   );
 }

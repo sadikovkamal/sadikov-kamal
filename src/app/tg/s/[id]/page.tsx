@@ -64,7 +64,7 @@ export default function StudentStepPage() {
   const onDraft = useCallback((d: Draft) => setDraft(d), []);
   useClosingConfirmation(draft !== "none");
   // A bot button opens the step directly: "back" then means its course.
-  useBack(v ? `/tg/c/${v.course.id}` : "/tg", draft === "none" ? null : LEAVE_DRAFT);
+  useBack(v ? `/tg/c/${v.course.id}` : "/tg/courses", draft === "none" ? null : LEAVE_DRAFT);
 
   // replace, not push: Telegram's back button returns to the course tree.
   const go = (stepId: string) => {

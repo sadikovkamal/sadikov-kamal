@@ -16,6 +16,7 @@ import {
   ShoppingBag,
   TicketPercent,
   History,
+  Trophy,
   FileUp,
   FileDown,
   type LucideIcon,
@@ -45,6 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/admin", label: "Bosh sahifa", short: "Bosh", icon: Home, goKey: "H" },
       { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
+      { href: "/admin/exams", label: "Olimpiada va testlar", icon: Trophy, prefix: true, goKey: "E" },
       { href: "/admin/orders", label: "Buyurtmalar", short: "Sotuv", icon: ShoppingBag, prefix: true, goKey: "B" },
       { href: "/admin/promo-codes", label: "Promokodlar", icon: TicketPercent, prefix: true, goKey: "R" },
       { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },

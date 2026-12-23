@@ -84,6 +84,14 @@ function describe(r: AuditRow): string {
       return `№${str(d.number)}: ${formatPrice(Number(d.amount), d.currency === "XTR" ? "XTR" : "UZS")}`;
     case "promo.create":
       return `${str(d.code)}: ${str(d.percentOff)}%, ${d.maxUses == null ? "cheksiz" : `${str(d.maxUses)} marta`}`;
+    case "exam.published":
+    case "exam.draft":
+    case "exam.archived":
+    case "exam.delete":
+      return str(d.title);
+    case "bank.publish":
+    case "bank.hide":
+      return `${str(d.count)} ta`;
     case "promo.disable":
     case "promo.enable":
       return str(d.code);

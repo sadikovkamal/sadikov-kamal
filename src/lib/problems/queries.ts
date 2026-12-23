@@ -334,6 +334,8 @@ export interface ProblemListFilters {
   hasSolutions?: boolean;
   /** Difficulty levels 0–5; empty = any. */
   levels?: number[];
+  /** true = open to everyone in the Mini App, false = courses only. */
+  isPublic?: boolean;
 }
 
 export interface ProblemListSort {
@@ -373,6 +375,7 @@ interface ProblemListRow {
   hasSolutions: boolean;
   /** Distinct courses whose steps link this problem. */
   courseCount: number;
+  isPublic: boolean;
 }
 
 export interface ProblemListResult {
@@ -382,24 +385,8 @@ export interface ProblemListResult {
 
 const MAX_SEARCH_CHARS = 200;
 
-/**
- * Listing query with filters, FTS search, sort, and pagination.
- *
- * - Search uses `to_tsvector('simple', body_md) @@ websearch_to_tsquery(...)`
- *   which lines up with the GIN index `problems_body_fts_idx` from Phase 1.
- * - Class/topic/tag filters use EXISTS-subqueries via Drizzle's `exists()`
- *   helper so a single problem with multiple matching junctions doesn't
- *   produce duplicate rows.
- * - Hydration of topicNames/classes is one extra query each, batched by
- *   `inArray` over the page's IDs — cost is O(2) regardless of pageSize.
- */
-export async function listProblems(
-  ownerId: string,
-  filters: ProblemListFilters,
-  sort: ProblemListSort,
-  page: number,
-  pageSize: number
-): Promise<ProblemListResult> {
+/** The filters of `listProblems` as one condition over `problems`. */
+export async function problemsWhere(ownerId: string, filters: ProblemListFilters): Promise<SQL> {
   // Only the owner's problems; taxonomy codes below are resolved in the
   // owner's taxonomy too (codes are unique per owner, not globally).
   const conds: SQL[] = [eq(problems.createdBy, ownerId)];
@@ -416,6 +403,7 @@ export async function listProblems(
         OR ${problems.code} = ${search.toUpperCase()})`
     );
   }
+  if (filters.isPublic !== undefined) conds.push(eq(problems.isPublic, filters.isPublic));
   if (filters.levels?.length) {
     conds.push(inArray(problems.level, filters.levels));
   }
@@ -527,7 +515,28 @@ export async function listProblems(
       .where(eq(problemSolutions.problemId, problems.id));
     conds.push(filters.hasSolutions ? exists(solution) : notExists(solution));
   }
-  const whereClause = and(...conds);
+  return and(...conds)!;
+}
+
+/**
+ * Listing query with filters, FTS search, sort, and pagination.
+ *
+ * - Search uses `to_tsvector('simple', body_md) @@ websearch_to_tsquery(...)`
+ *   which lines up with the GIN index `problems_body_fts_idx` from Phase 1.
+ * - Class/topic/tag filters use EXISTS-subqueries via Drizzle's `exists()`
+ *   helper so a single problem with multiple matching junctions doesn't
+ *   produce duplicate rows.
+ * - Hydration of topicNames/classes is one extra query each, batched by
+ *   `inArray` over the page's IDs — cost is O(2) regardless of pageSize.
+ */
+export async function listProblems(
+  ownerId: string,
+  filters: ProblemListFilters,
+  sort: ProblemListSort,
+  page: number,
+  pageSize: number
+): Promise<ProblemListResult> {
+  const whereClause = await problemsWhere(ownerId, filters);
 
   const orderColumn =
     sort.field === "code" ? problems.code : problems.createdAt;
@@ -552,6 +561,7 @@ export async function listProblems(
       code: problems.code,
       bodyMd: problems.bodyMd,
       createdAt: problems.createdAt,
+      isPublic: problems.isPublic,
       sourceCode: sources.code,
       sourceName: sources.name,
     })
@@ -647,6 +657,7 @@ export async function listProblems(
       ),
       hasSolutions: solved.has(r.id),
       courseCount: usage.get(r.id) ?? 0,
+      isPublic: r.isPublic,
     })),
     total,
   };
@@ -675,7 +686,8 @@ export function stripMarkdownToPreview(md: string, maxLen: number): string {
     .replace(/!\[[^\]]*\]\([^)]+\)/g, "[rasm]")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
-    .replace(/[*_`]/g, "")
+    // A formula is matched first and kept whole: its "_" is a subscript.
+    .replace(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)|[*_`]/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 

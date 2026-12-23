@@ -14,6 +14,7 @@ import { MarkdownPreview } from "@/components/markdown-preview";
 import { StatusChip } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "../../_components/page-header";
+import { VisibilityButton } from "../../_components/visibility";
 import { DeleteProblemButton } from "./delete-button";
 import { AddSolutionButton, SolutionCardActions } from "./solutions";
 import { listSolutions } from "@/lib/problems/solutions";
@@ -95,6 +96,7 @@ export default async function ProblemDetailPage({
               <Pencil aria-hidden />
               Tahrirlash
             </Link>
+            <VisibilityButton kind="problem" id={p.id} code={p.code} isPublic={p.isPublic} />
             <DeleteProblemButton code={p.code} />
           </>
         }

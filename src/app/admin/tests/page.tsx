@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
-import { listTests, type TestListFilters } from "@/lib/tests/queries";
+import { listTests } from "@/lib/tests/queries";
 import { EmptyState } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
+import { VisibilityBar } from "../_components/visibility-bar";
+import { VisibilitySwitch } from "../_components/visibility";
+import { parseTestFilters } from "./_url-state";
 import { loadTestTaxonomy } from "./_taxonomy";
 import { TestImportButton } from "./test-import-button";
 
@@ -35,14 +38,7 @@ export default async function TestsListPage({
     const v = sp[k];
     return (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
   };
-  const kindParam = one("kind");
-  const filters: TestListFilters = {
-    search: one("q"),
-    kind: kindParam === "closed" || kindParam === "open" ? kindParam : undefined,
-    topicCodes: one("topic") ? [one("topic")!] : [],
-    ageCategoryCodes: one("ageCategory") ? [one("ageCategory")!] : [],
-    level: /^[0-5]$/.test(one("level") ?? "") ? Number(one("level")) : undefined,
-  };
+  const filters = parseTestFilters(one);
   const page = Math.max(1, Number.parseInt(one("page") ?? "1", 10) || 1);
 
   const [{ rows, total }, { topicsAvailable, ageCategoriesAvailable }] = await Promise.all([
@@ -52,7 +48,7 @@ export default async function TestsListPage({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number) => {
     const usp = new URLSearchParams();
-    for (const k of ["q", "kind", "topic", "ageCategory", "level"]) {
+    for (const k of ["q", "kind", "topic", "ageCategory", "level", "visibility"]) {
       const v = one(k);
       if (v) usp.set(k, v);
     }
@@ -79,11 +75,14 @@ export default async function TestsListPage({
         }
       />
 
+      <VisibilityBar kind="test" pathname="/admin/tests" query={pageHref(1).split("?")[1] ?? ""} total={total} />
+
       <form
         method="get"
         role="search"
         className="rise d1 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5"
       >
+        {one("visibility") && <input type="hidden" name="visibility" value={one("visibility")} />}
         <label className="relative col-span-2 sm:w-64">
           <span className="sr-only">Qidirish</span>
           <Search
@@ -182,6 +181,7 @@ export default async function TestsListPage({
                 <th>Savol</th>
                 <th className="w-[96px]">Turi</th>
                 <th className="w-[96px] text-right!">Kurslarda</th>
+                <th className="w-[76px] text-center!">Public</th>
               </tr>
             </thead>
             <tbody>
@@ -213,6 +213,9 @@ export default async function TestsListPage({
                   <td className="mono tnum text-right align-top text-ink2">
                     {r.courseCount > 0 ? r.courseCount : <span className="text-ink3">—</span>}
                   </td>
+                  <td className="relative z-10 text-center align-top">
+                    <VisibilitySwitch kind="test" id={r.id} code={r.code} isPublic={r.isPublic} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -221,10 +224,10 @@ export default async function TestsListPage({
           {/* ≤640px: cards */}
           <ul className="divide-y divide-line sm:hidden">
             {rows.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className="flex items-start">
                 <Link
                   href={`/admin/tests/${r.code}`}
-                  className="row-h flex min-h-11 flex-col gap-1.5 px-4 py-3 text-ink no-underline!"
+                  className="row-h flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 py-3 pl-4 text-ink no-underline!"
                 >
                   <span className="flex items-center gap-2">
                     <span className="mono acc text-[12.5px]">{r.code}</span>
@@ -245,6 +248,9 @@ export default async function TestsListPage({
                     </span>
                   )}
                 </Link>
+                <span className="px-2 py-1">
+                  <VisibilitySwitch kind="test" id={r.id} code={r.code} isPublic={r.isPublic} />
+                </span>
               </li>
             ))}
           </ul>

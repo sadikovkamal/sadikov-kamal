@@ -288,6 +288,13 @@
       "when": 1782172800000,
       "tag": "0040_course-zip-import",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1782259200000,
+      "tag": "0041_exams-public-bank",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { PrimaryAction, useTelegram } from "../../telegram-provider";
 import { invalidateTg, useTgPost } from "../../tg-load";
 import { TgMarkdown } from "../../tg-markdown";
+import { Choices, LETTERS } from "../../choices";
 import { clearAnswerDraft, loadAnswerDraft, saveAnswerDraft } from "../../draft-store";
 
 export interface Attempts {
@@ -56,8 +57,6 @@ export function AttemptsLine({ attempts }: { attempts: Attempts }) {
     </p>
   );
 }
-
-const LETTERS = "ABCDEFGHIJ";
 
 /** 6.2: closed options (with formulas) or an open answer; graded on submit. */
 export function TestPanel({
@@ -134,53 +133,20 @@ export function TestPanel({
       className="rise d2 flex flex-col gap-3"
     >
       {test.kind === "closed" ? (
-        <fieldset className="flex flex-col gap-2" disabled={!attempts.canSubmit || busy}>
-          <legend className="sr-only">Variantlar</legend>
-          {test.options.map((o, i) => {
-            const isSolution = solution?.correctOptionId === o.id;
-            const isLast = last?.optionId === o.id;
-            const picked = attempts.canSubmit && optionId === o.id;
+        <Choices
+          options={test.options}
+          value={chosen}
+          onPick={setOptionId}
+          disabled={!attempts.canSubmit || busy}
+          faded={!attempts.canSubmit}
+          toneOf={(id) => {
             // Priority: the student's new pick > graded answer > revealed solution.
-            const tone = picked
-              ? "sel"
-              : isLast && lastRight
-                ? "ok"
-                : isLast && lastWrong
-                  ? "err"
-                  : isSolution
-                    ? "ok"
-                    : null;
-            return (
-              <label
-                key={o.id}
-                className={cn(
-                  "card flex min-h-[52px] items-center gap-3 px-3.5 py-2 text-[15px] transition-colors",
-                  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-acc-ink",
-                  attempts.canSubmit && !busy && "cursor-pointer hover:border-line2 hover:bg-s2",
-                  tone === "sel" && "border-acc bg-acc-soft text-ink hover:border-acc hover:bg-acc-soft",
-                  tone === "ok" && "border-ok bg-ok-soft text-ok",
-                  tone === "ok" && isLast && "pulse [animation-iteration-count:3]",
-                  tone === "err" && "shake border-err bg-err-soft text-err",
-                  !tone && !attempts.canSubmit && "text-ink3"
-                )}
-              >
-                <input
-                  type="radio"
-                  name="option"
-                  className="sr-only"
-                  checked={chosen === o.id}
-                  onChange={() => setOptionId(o.id)}
-                />
-                <span className={cn("mono w-4 shrink-0 text-[13px]", !tone && "subtle")} aria-hidden>
-                  {LETTERS[i] ?? i + 1}
-                </span>
-                <TgMarkdown source={o.bodyMd} className="min-w-0 flex-1 [&_p]:my-0 [&.prose]:text-inherit" />
-                {tone === "ok" && <Check className="size-4 shrink-0" aria-label="To'g'ri" role="img" />}
-                {tone === "err" && <X className="size-4 shrink-0" aria-label="Noto'g'ri" role="img" />}
-              </label>
-            );
-          })}
-        </fieldset>
+            if (attempts.canSubmit && optionId === id) return "sel";
+            if (last?.optionId === id && lastRight) return "ok";
+            if (last?.optionId === id && lastWrong) return "err";
+            return solution?.correctOptionId === id ? "ok" : null;
+          }}
+        />
       ) : (
         <label className="lbl">
           Javobingiz

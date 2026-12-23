@@ -117,7 +117,7 @@ function useScrollRestore(key: string, ready: boolean) {
 /** The course: its chapters as cards, the steps of the open one. */
 export default function StudentCoursePage() {
   const { id } = useParams<{ id: string }>();
-  useBack("/tg");
+  useBack("/tg/courses");
   const { state, reload } = useTgJson<CourseView>(`/api/tg/student/courses/${id}`);
   useScrollRestore(`tg:scroll:c:${id}`, state.kind === "ok");
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} />;

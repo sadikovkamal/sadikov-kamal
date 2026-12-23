@@ -43,6 +43,8 @@ export const testQuestions = pgTable(
     /** The question in its original language (`asl_matn`) and its tag (`asl_til`). */
     originalMd: text("original_md"),
     originalLang: text("original_lang"),
+    /** Listed in the Mini App for everyone; off = only inside courses and exams. */
+    isPublic: boolean("is_public").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -51,6 +53,7 @@ export const testQuestions = pgTable(
       .defaultNow(),
   },
   (t) => [
+    index("test_questions_public_idx").on(t.createdAt.desc(), t.id.desc()).where(sql`${t.isPublic}`),
     index("test_questions_owner_id_idx").on(t.ownerId),
     uniqueIndex("test_questions_owner_external_id_idx")
       .on(t.ownerId, t.externalId)

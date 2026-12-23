@@ -251,6 +251,19 @@ async function contentUsage(
     e.progress += Number(r.progress);
     out.set(r.id, e);
   }
+  if (kind === "tests") {
+    // A question of an exam always stays; `progress` marks it as in use.
+    const inExams = (await tx.execute(sql`
+      SELECT eq.question_id AS id, e.title FROM exam_questions eq JOIN exams e ON e.id = eq.exam_id
+      WHERE eq.question_id IN (${list})
+    `)) as unknown as Array<{ id: string; title: string }>;
+    for (const r of inExams) {
+      const e = out.get(r.id) ?? { steps: [], courses: [], submissions: 0, progress: 0 };
+      if (!e.courses.includes(r.title)) e.courses.push(r.title);
+      e.progress++;
+      out.set(r.id, e);
+    }
+  }
   return out;
 }
 

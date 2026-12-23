@@ -55,7 +55,11 @@ export async function GET(request: Request) {
           ? `/tg/shop/${start.courseId}${start.promo ? `?promo=${start.promo}` : ""}`
           : start?.kind === "mentor"
             ? `/tg/m/accept/${start.token}`
-            : null,
+            : start?.kind === "exam"
+              ? `/tg/o/${start.examId}`
+              : start?.kind === "item"
+                ? `/tg/${start.code.startsWith("T") ? "t" : "p"}/${start.code}`
+                : null,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

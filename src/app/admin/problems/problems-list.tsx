@@ -7,6 +7,8 @@ import { memo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Globe,
+  Lock,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -33,6 +35,8 @@ import {
 import { bulkDeleteProblemsAction } from "./_actions";
 import { BulkEditDialog } from "./bulk-edit-dialog";
 import { useSelection } from "./_selection-context";
+import { VisibilitySwitch } from "../_components/visibility";
+import { setVisibilityAction } from "../_actions/visibility";
 import { BULK_OP_LIMIT, PRINT_LIMIT } from "./_constants";
 import { PAGE_SIZE_OPTIONS } from "./_url-state";
 import type { FilterOption } from "./filters";
@@ -156,6 +160,20 @@ export function ProblemsList({
     }
   }
 
+  function setVisibility(isPublic: boolean) {
+    const ids = Array.from(selected);
+    startTransition(async () => {
+      try {
+        const res = await setVisibilityAction({ kind: "problem", ids, isPublic });
+        if ("error" in res) return toast(res.error, "error");
+        deselectMany(ids);
+        toast(`${res.changed} ta masala ${isPublic ? "public" : "private"} qilindi`);
+      } catch (e) {
+        toast(actionErrorMessage(e, "Saqlab bo'lmadi"), "error");
+      }
+    });
+  }
+
   const allSelectedOnPage =
     rows.length > 0 && rows.every((r) => selected.has(r.id));
   // Hard cap shared with the server schemas. The "Hammasini tanlash"
@@ -174,7 +192,7 @@ export function ProblemsList({
     .filter((r) => selected.has(r.id))
     .map((r) => r.code);
 
-  const hasFilters = ["q", "source", "ageCategory", "topic", "method", "solutions"].some(
+  const hasFilters = ["q", "source", "ageCategory", "topic", "method", "solutions", "level", "visibility"].some(
     (k) => params.has(k)
   );
 
@@ -252,6 +270,7 @@ export function ProblemsList({
                 <th className="hidden lg:table-cell">Manba</th>
                 <th className="hidden xl:table-cell">Qo&apos;shilgan</th>
                 <th className="text-right">Yechim</th>
+                <th className="w-[72px] text-center!">Public</th>
                 <th className="w-[76px]">
                   <span className="sr-only">Amallar</span>
                 </th>
@@ -378,6 +397,20 @@ export function ProblemsList({
                 <Settings2 aria-hidden />
                 <span className="hidden md:inline">Ommaviy tahrir</span>
               </button>
+              {([true, false] as const).map((isPublic) => (
+                <button
+                  key={String(isPublic)}
+                  type="button"
+                  className="btn sm g h-11 min-w-11 px-2.5 sm:h-[30px] sm:min-w-0"
+                  onClick={() => setVisibility(isPublic)}
+                  disabled={isPending || overBulkLimit}
+                  title={bulkTitle}
+                  aria-label={isPublic ? "Public qilish" : "Private qilish"}
+                >
+                  {isPublic ? <Globe aria-hidden /> : <Lock aria-hidden />}
+                  <span className="hidden lg:inline">{isPublic ? "Public" : "Private"}</span>
+                </button>
+              ))}
               <button
                 type="button"
                 className="btn sm g h-11 min-w-11 px-2.5 sm:h-[30px] sm:min-w-0"
@@ -640,6 +673,9 @@ const ProblemRow = memo(function ProblemRow({
       <td className="text-right">
         <SolutionCell row={row} />
       </td>
+      <td className="text-center">
+        <VisibilitySwitch kind="problem" id={row.id} code={row.code} isPublic={row.isPublic} />
+      </td>
       <td className="pl-0!">
         <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           <Link
@@ -690,8 +726,9 @@ const ProblemCard = memo(function ProblemCard({
         <Code href={`/admin/problems/${row.code}`} className="text-[12.5px]">
           {row.code}
         </Code>
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-1">
           <SolutionCell row={row} />
+          <VisibilitySwitch kind="problem" id={row.id} code={row.code} isPublic={row.isPublic} />
         </span>
       </div>
       <Link

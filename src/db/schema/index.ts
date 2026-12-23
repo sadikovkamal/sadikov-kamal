@@ -10,3 +10,4 @@ export * from "./submissions";
 export * from "./audit";
 export * from "./imports";
 export * from "./sales";
+export * from "./exams";
