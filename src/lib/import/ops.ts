@@ -64,7 +64,7 @@ export async function createImportUploadUrl(ownerId: string): Promise<UploadUrlR
  * Read a staged ZIP back out of R2 with a defensive key-shape check and a
  * size cap. Returns the bytes or a user-facing error string.
  */
-async function readStagedBundle(
+export async function readStagedBundle(
   storageKey: string,
   ownerId: string
 ): Promise<{ bytes: Uint8Array } | { error: string }> {

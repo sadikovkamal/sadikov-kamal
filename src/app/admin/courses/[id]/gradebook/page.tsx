@@ -34,7 +34,7 @@ export default async function GradebookPage({ params }: { params: Promise<{ id: 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-[17px] font-semibold text-ink">Jurnal</h2>
         <p className="text-[12.5px] text-ink3">
-          Katakcha bosilsa — o&apos;sha yechimni baholash ochiladi.
+          Testlar avtomatik, masalalarni o&apos;quvchining ustozi Telegram ilovada baholaydi.
         </p>
       </div>
 
@@ -113,14 +113,13 @@ export default async function GradebookPage({ params }: { params: Promise<{ id: 
       )}
 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-ink3">
-        <span>Ball — oxirgi baholangan urinish.</span>
+        <span>Ball — oxirgi baho.</span>
         <span className="flex items-center gap-1.5">
           <span className="chip ok mono h-[18px] px-1.5">≥ 80%</span>
           <span className="chip e mono h-[18px] px-1.5">&lt; 50%</span>
         </span>
         <span className="flex items-center gap-1">
-          <span className="dot text-err" aria-hidden /> kechikkan (muddat o&apos;tgan, topshirilmagan yoki kech
-          topshirilgan)
+          <span className="dot text-err" aria-hidden /> kechikkan (muddat o&apos;tgan, bajarilmagan)
         </span>
         <span>Progress — bajarilgan qadamlar ({book.totalSteps} tadan).</span>
       </p>

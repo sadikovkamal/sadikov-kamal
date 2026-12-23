@@ -21,6 +21,7 @@ import {
 import { audit } from "@/lib/audit";
 import { unreferencedKeys } from "@/lib/problems/mutations";
 import { cleanupOrphans } from "@/lib/problems/orphans";
+import { planCourseUndo, runCourseUndo } from "@/lib/courses/import/undo";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Exec = Pick<typeof db, "execute" | "select">;
@@ -31,6 +32,7 @@ export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
   topics: "Mavzular (XLSX)",
   sources: "Manbalar (XLSX)",
   age_categories: "Yosh toifalari (XLSX)",
+  courses: "Kurslar (ZIP)",
 };
 
 export type ImportMode = "all" | "skip";
@@ -77,12 +79,14 @@ export async function discardBatch(id: string): Promise<void> {
 
 // ---------------------------------------------------------------- reading
 
+/** Table of the rows a run creates (undo of `courses` has its own plan). */
 const KIND_TABLE = {
   problems: { table: "problems", owner: "created_by" },
   tests: { table: "test_questions", owner: "owner_id" },
   topics: { table: "topics", owner: "owner_id" },
   sources: { table: "sources", owner: "owner_id" },
   age_categories: { table: "age_categories", owner: "owner_id" },
+  courses: { table: "courses", owner: "owner_id" },
 } as const satisfies Record<ImportKind, { table: string; owner: string }>;
 
 export interface ImportBatchListRow {
@@ -102,7 +106,7 @@ export interface ImportBatchListRow {
   /** File row the run stopped at (partial runs). */
   nextRow: string | null;
   lastError: string | null;
-  /** A chunked problems import that can be continued from here. */
+  /** A chunked (ZIP) import that can be continued from here. */
   resumable: boolean;
   /** Created rows still linked to the batch (not undone / deleted). */
   remaining: number;
@@ -121,6 +125,9 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
              WHEN 'tests' THEN (SELECT count(*) FROM test_questions x WHERE x.import_batch_id = b.id)
              WHEN 'topics' THEN (SELECT count(*) FROM topics x WHERE x.import_batch_id = b.id)
              WHEN 'sources' THEN (SELECT count(*) FROM sources x WHERE x.import_batch_id = b.id)
+             WHEN 'courses' THEN (SELECT count(*) FROM course_programs x WHERE x.import_batch_id = b.id)
+               + (SELECT count(*) FROM courses x WHERE x.import_batch_id = b.id)
+               + (SELECT count(*) FROM course_chapters x WHERE x.import_batch_id = b.id)
              ELSE (SELECT count(*) FROM age_categories x WHERE x.import_batch_id = b.id)
            END::int AS remaining
     FROM import_batches b
@@ -147,7 +154,7 @@ export async function listBatches(ownerId: string, limit = 100): Promise<ImportB
     processedCount: Number(r.processed_count),
     nextRow: (r.next_row as string | null) ?? null,
     lastError: (r.last_error as string | null) ?? null,
-    resumable: r.kind === "problems" && Boolean(r.has_zip) && r.status !== "done" && !r.undone_at,
+    resumable: (r.kind === "problems" || r.kind === "courses") && Boolean(r.has_zip) && r.status !== "done" && !r.undone_at,
     remaining: Number(r.remaining),
     ownerName: (r.owner_name as string | null) ?? null,
   }));
@@ -327,7 +334,7 @@ async function buildPlan(tx: Exec, batch: ImportBatch) {
       linked.push({ id: r.id, code: r.code, usedIn: u.courses, submissions: u.submissions, removable });
       if (removable) steps.set(r.id, u.steps);
     }
-  } else {
+  } else if (batch.kind !== "courses") {
     const blocked = await taxonomyUsage(tx, batch.kind, rows);
     for (const r of rows) {
       const why = blocked.get(r.id);
@@ -341,6 +348,10 @@ async function buildPlan(tx: Exec, batch: ImportBatch) {
 export async function planUndo(id: string, ownerId: string): Promise<UndoPlan | null> {
   const batch = await getBatch(id, ownerId);
   if (!batch) return null;
+  if (batch.kind === "courses") {
+    const { total, kept } = await planCourseUndo(db, batch);
+    return { batch, total, free: total - kept.length, linked: kept, updatedNotReverted: batch.updatedCount };
+  }
   const { rows, linked } = await buildPlan(db, batch);
   return {
     batch,
@@ -381,6 +392,14 @@ export async function undoBatch(
       .for("update");
     if (!batch) throw new UndoError("Import topilmadi");
 
+    if (batch.kind === "courses") {
+      const plan = await planCourseUndo(tx, batch);
+      orphanKeys = await runCourseUndo(tx, plan, deleteTests);
+      const deleted = plan.total - plan.kept.length;
+      await closeUndo(tx, batch, ownerId, { deleted, kept: plan.kept.length, stepsDeleted: 0 });
+      return { deleted, stepsDeleted: 0, kept: plan.kept };
+    }
+
     const { rows, linked, steps } = await buildPlan(tx, batch);
     const removableLinked = opts.confirmLinked ? linked.filter((l) => l.removable) : [];
     const keepIds = new Set(linked.map((l) => l.id));
@@ -411,24 +430,28 @@ export async function undoBatch(
       }
     }
 
-    await tx.update(importBatches).set({ undoneAt: new Date() }).where(eq(importBatches.id, batch.id));
-    await audit(tx, {
-      actorId: ownerId,
-      action: "import.undo",
-      targetType: "import_batch",
-      targetId: batch.id,
-      details: {
-        kind: batch.kind,
-        filename: batch.filename,
-        deleted: ids.length,
-        kept: kept.length,
-        stepsDeleted: stepIds.length,
-      },
-    });
+    await closeUndo(tx, batch, ownerId, { deleted: ids.length, kept: kept.length, stepsDeleted: stepIds.length });
     return { deleted: ids.length, stepsDeleted: stepIds.length, kept };
   });
   await cleanupOrphans(orphanKeys);
   return result;
+}
+
+/** Mark the run undone and write the audit row. */
+async function closeUndo(
+  tx: Tx,
+  batch: ImportBatch,
+  ownerId: string,
+  counts: { deleted: number; kept: number; stepsDeleted: number }
+): Promise<void> {
+  await tx.update(importBatches).set({ undoneAt: new Date() }).where(eq(importBatches.id, batch.id));
+  await audit(tx, {
+    actorId: ownerId,
+    action: "import.undo",
+    targetType: "import_batch",
+    targetId: batch.id,
+    details: { kind: batch.kind, filename: batch.filename, ...counts },
+  });
 }
 
 /** Delete test questions; returns imported-image keys nothing uses any more. */

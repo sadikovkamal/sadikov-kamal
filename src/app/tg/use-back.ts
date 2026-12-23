@@ -8,7 +8,7 @@ type Router = ReturnType<typeof useRouter>;
 
 /**
  * Browser back, or `fallback` when there is nothing to go back to: a bot
- * button deep-links straight to /tg/s/<id> or /tg/t/<id>, where
+ * button deep-links straight to /tg/s/<id>, where
  * router.back() would do nothing and leave the user stuck.
  */
 export function goBack(router: Router, fallback = "/tg") {

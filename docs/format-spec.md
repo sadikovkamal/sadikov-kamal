@@ -41,7 +41,7 @@ A bundle MUST contain exactly one of:
 
 ```markdown
 ---
-external_id: M3781-b1-01       # optional, ≤ 64 chars, unique per teacher
+external_id: M3781-b1-01       # optional, ≤ 64 chars, unique
 level: 3                       # optional, 0–5
 source: M3781                  # code (S000001) or slug
 age_categories: [A000011, abit]
@@ -76,14 +76,14 @@ Second worked solution.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `external_id` | text, 1–64 chars, no control characters | no | Id in the outside bank. If the teacher already has a problem with this id, that problem is **updated** (its `P#######` code is kept). Two problems in one file with the same id are an error. |
+| `external_id` | text, 1–64 chars, no control characters | no | Id in the outside bank. If the bank already has a problem with this id, that problem is **updated** (its `P#######` code is kept). Two problems in one file with the same id are an error. |
 | `level` | integer 0–5 | no | Difficulty. Filter on `/admin/problems`. |
 | `source` | code or slug | yes | Must be a leaf (a source without children). |
 | `age_categories` | list of codes or slugs | yes (≥ 1) | |
 | `topics` | list of codes or slugs | yes (≥ 1) | Leaves only. |
 | `original_lang` | `ru`, `en`, `uz-Cyrl`, … | no | Only together with a `# Asl matn` section. |
 
-References are looked up among the teacher's own rows: **code first,
+References are looked up among the bank's rows: **code first,
 then slug** (case-insensitive). Unknown values are errors; the importer
 never creates taxonomy rows — import those first (section 3).
 
@@ -126,7 +126,7 @@ setting, like the worked solutions.
 
 ### Update (upsert) semantics
 
-When `external_id` matches one of the teacher's problems, the import
+When `external_id` matches one of the bank's problems, the import
 replaces its body, answer, original text, source, level, topics, age
 categories, solutions and images. The `P#######` code, methods and
 course links stay. The preview marks such rows **yangilanadi**, new
@@ -184,14 +184,14 @@ One sheet per file; one row per topic / source / age category.
 |---|---|---|---|---|
 | `name` | yes | yes | yes | Unique among siblings |
 | `description` | no | no | no | |
-| `slug` | no | no | no | `A-Z a-z 0-9 . _ -`, ≤ 64, unique per teacher (case-insensitive) |
+| `slug` | no | no | no | `A-Z a-z 0-9 . _ -`, ≤ 64, unique (case-insensitive) |
 | `parent_id` | no | no | — | `0`/empty = root, or the parent's code (`T000001` / `S000001`) |
 | `parent_slug` | no | no | — | A slug of a row in the same file **or** an existing row |
 
 - Give either `parent_id` or `parent_slug`, not both.
 - Rows may come in any order: parents are written first. A cycle
   (`A → B → A`) or a row pointing at itself is an error.
-- A `slug` the teacher already has **updates** that row's name and
+- A `slug` the bank already has **updates** that row's name and
   description. Its parent is not changed (a different parent is an
   error — move it in the tree instead).
 - Leaf rule: a node that already holds problems or tests can't get

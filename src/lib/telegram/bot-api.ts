@@ -118,6 +118,34 @@ export function sendMessage(
   return callApi<unknown>("sendMessage", sendMessagePayload(chatId, text, opts));
 }
 
+/** Whole so'm / Stars → the smallest units Telegram counts in (so'm has 2 decimals there). */
+export const telegramAmount = (currency: "UZS" | "XTR", amount: number) =>
+  currency === "UZS" ? amount * 100 : amount;
+
+/** A link `WebApp.openInvoice` opens. Stars (XTR) use no provider token. */
+export function createInvoiceLink(params: {
+  title: string;
+  description: string;
+  payload: string;
+  currency: "UZS" | "XTR";
+  amount: number;
+}) {
+  const { amount, ...rest } = params;
+  return callApi<string>("createInvoiceLink", {
+    ...rest,
+    provider_token: params.currency === "XTR" ? "" : process.env.TELEGRAM_PAYMENT_PROVIDER_TOKEN,
+    prices: [{ label: params.title, amount: telegramAmount(params.currency, amount) }],
+  });
+}
+
+/** Give a Stars payment back (the bot's balance pays it). */
+export function refundStarPayment(userId: number, telegramChargeId: string) {
+  return callApi<boolean>("refundStarPayment", {
+    user_id: userId,
+    telegram_payment_charge_id: telegramChargeId,
+  });
+}
+
 export function setWebhook(params: {
   url: string;
   secret_token: string;

@@ -1,5 +1,5 @@
 import { getCourseView, StudentStepError } from "@/lib/courses/student";
-import { asStudent } from "../../_shared";
+import { asStudent } from "../../../_shared";
 
 /** One course's tree with progress and sequential locks. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { getGradebook } from "@/lib/courses/grading";
 import { cn } from "@/lib/utils";
 
@@ -12,18 +11,19 @@ function scoreTone(score: number, max: number | null | undefined) {
 }
 
 /**
- * Gradebook cells: score chip, "kutmoqda" waiting, "qaytarilgan" returned,
- * "kechikkan" late with nothing handed in, "—" nothing; problem cells open grading.
+ * Gradebook cells: score chip, "yechdim" marked solved (the mentor hasn't
+ * checked it), "qaytarilgan" returned, "kechikkan" past due and not done,
+ * "—" nothing.
  */
 export function GradeCells({ cells, maxPoints }: { cells: Cell[]; maxPoints?: (number | null)[] }) {
   return cells.map((c, i) => {
     const max = maxPoints?.[i] ?? null;
-    const graded = c.score !== null && c.status !== "submitted";
+    const graded = c.score !== null;
     const title =
-      c.status === "submitted"
-        ? "Baholanmagan"
-        : c.status === "returned"
-          ? "Qaytarilgan"
+      c.status === "returned" && !c.done
+        ? "Ustoz qaytargan"
+        : !graded && c.done
+          ? "Yechildi, ustoz hali tekshirmagan"
           : c.late
             ? "Kechikkan"
             : undefined;
@@ -33,16 +33,11 @@ export function GradeCells({ cells, maxPoints }: { cells: Cell[]; maxPoints?: (n
     if (graded) {
       cls = cn("chip mono tnum", scoreTone(c.score!, max));
       body = max !== null ? `${c.score}/${max}` : String(c.score);
-    } else if (c.status === "submitted") {
-      cls = "chip w";
-      body = (
-        <>
-          <span className="dot" aria-hidden />
-          kutmoqda
-        </>
-      );
+    } else if (c.done) {
+      cls = "chip a";
+      body = "yechdim";
     } else if (c.status === "returned") {
-      cls = "chip i";
+      cls = "chip w";
       body = (
         <>
           <span className="dot" aria-hidden />
@@ -64,23 +59,14 @@ export function GradeCells({ cells, maxPoints }: { cells: Cell[]; maxPoints?: (n
     return (
       <td key={c.stepId} className="text-center whitespace-nowrap" title={title}>
         {body === null ? (
-          <span className="text-ink3" aria-label="Topshirilmagan">
+          <span className="text-ink3" aria-label="Bajarilmagan">
             —
           </span>
         ) : (
           <span className="inline-flex items-center gap-1">
-            {c.kind === "problem" && c.submissionId ? (
-              <Link
-                href={`/admin/submissions/${c.submissionId}`}
-                className={cn(cls, "no-underline! transition-[filter] hover:brightness-125 focus-visible:outline-2 focus-visible:outline-acc-ink")}
-              >
-                {body}
-              </Link>
-            ) : (
-              <span className={cls}>{body}</span>
-            )}
-            {/* Late but handed in / graded: keep the late flag visible next to the score. */}
-            {c.late && (graded || c.status === "submitted" || c.status === "returned") && (
+            <span className={cls}>{body}</span>
+            {/* Late but scored or returned: keep the late flag visible next to it. */}
+            {c.late && (graded || c.status === "returned") && (
               <span className="dot text-err" role="img" aria-label="kechikkan" title="Kechikkan" />
             )}
           </span>

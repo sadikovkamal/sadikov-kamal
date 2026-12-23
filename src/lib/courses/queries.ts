@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   courses,
@@ -9,12 +10,14 @@ import {
   coursePoints,
   courseSteps,
   courseEnrollments,
+  coursePrograms,
   problems,
   students,
   teacherStudents,
   testQuestions,
   testOptions,
 } from "@/db/schema";
+import { compareIds } from "./import/format";
 
 /** Route params reach these getters raw; a non-UUID would make Postgres throw. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +29,14 @@ export async function listCourses(ownerId: string) {
       title: courses.title,
       status: courses.status,
       updatedAt: courses.updatedAt,
+      priceUzs: courses.priceUzs,
+      externalId: courses.externalId,
+      program: {
+        id: coursePrograms.id,
+        externalId: coursePrograms.externalId,
+        title: coursePrograms.title,
+        grade: coursePrograms.grade,
+      },
       stepCount: sql<number>`(
         SELECT count(*)::int FROM course_steps s
         JOIN course_points p ON p.id = s.point_id
@@ -37,9 +48,38 @@ export async function listCourses(ownerId: string) {
         WHERE e.course_id = courses.id AND e.removed_at IS NULL)`,
     })
     .from(courses)
+    .leftJoin(coursePrograms, eq(coursePrograms.id, courses.programId))
     .where(eq(courses.ownerId, ownerId))
-    // Archived last, then most recently touched.
-    .orderBy(sql`${courses.status} = 'archived'`, desc(courses.updatedAt));
+    // Archived last; then programs in order (courses without one after
+    // them), courses in order, most recently touched first among equals.
+    .orderBy(
+      sql`${courses.status} = 'archived'`,
+      sql`${coursePrograms.position} NULLS LAST`,
+      asc(coursePrograms.id),
+      asc(courses.position),
+      desc(courses.updatedAt)
+    );
+}
+
+/** Choices of the settings form: programs, and courses that have an id. */
+export async function listCourseChoices(ownerId: string) {
+  const [programs, withId] = await Promise.all([
+    db
+      .select({ id: coursePrograms.id, title: coursePrograms.title })
+      .from(coursePrograms)
+      .where(eq(coursePrograms.ownerId, ownerId))
+      .orderBy(asc(coursePrograms.position), asc(coursePrograms.id)),
+    db
+      .select({ externalId: courses.externalId, title: courses.title })
+      .from(courses)
+      .where(and(eq(courses.ownerId, ownerId), isNotNull(courses.externalId))),
+  ]);
+  return {
+    programs,
+    courses: withId
+      .map((c) => ({ externalId: c.externalId!, title: c.title }))
+      .sort((a, b) => compareIds(a.externalId, b.externalId)),
+  };
 }
 
 export async function getCourse(ownerId: string, courseId: string) {
@@ -108,6 +148,9 @@ export async function getCourseTree(ownerId: string, courseId: string) {
     chapters: chapters.map((ch) => ({
       id: ch.id,
       title: ch.title,
+      externalId: ch.externalId,
+      outcome: ch.outcome,
+      optional: ch.optional,
       stages: stages
         .filter((st) => st.chapterId === ch.id)
         .map((st) => ({
@@ -134,6 +177,8 @@ export async function getOptionsFor(questionIds: string[]) {
     .orderBy(asc(testOptions.position));
 }
 
+const mentors = alias(students, "mentors");
+
 /** Students currently enrolled, named as the owner names them. */
 export async function listEnrollments(ownerId: string, courseId: string, onlyStudentId?: string) {
   if (!UUID.test(courseId)) return [];
@@ -144,6 +189,11 @@ export async function listEnrollments(ownerId: string, courseId: string, onlyStu
       tgUsername: students.tgUsername,
       enrolledAt: courseEnrollments.enrolledAt,
       inGroup: sql<boolean>`${teacherStudents.removedAt} IS NULL`,
+      /** Telegram account that checks their problems. */
+      mentorName: sql<
+        string | null
+      >`coalesce(nullif(concat_ws(' ', ${mentors.firstName}, ${mentors.lastName}), ''), ${mentors.tgUsername})`,
+      mentorId: courseEnrollments.mentorId,
     })
     .from(courseEnrollments)
     .innerJoin(courses, eq(courses.id, courseEnrollments.courseId))
@@ -152,6 +202,7 @@ export async function listEnrollments(ownerId: string, courseId: string, onlyStu
       teacherStudents,
       and(eq(teacherStudents.studentId, students.id), eq(teacherStudents.teacherId, ownerId))
     )
+    .leftJoin(mentors, eq(mentors.id, courseEnrollments.mentorId))
     .where(
       and(
         eq(courseEnrollments.courseId, courseId),

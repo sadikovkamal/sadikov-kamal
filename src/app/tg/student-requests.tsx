@@ -12,7 +12,7 @@ export interface StudentRequest {
 }
 
 /**
- * Teachers who asked to add this account by Telegram ID. Nothing is
+ * The admin asked to add this account by Telegram ID. Nothing is
  * shared with them until the student accepts here.
  */
 export function StudentRequests({
@@ -50,8 +50,8 @@ export function StudentRequests({
       <div className="rise flex flex-col gap-1.5 text-center">
         <h1 className="disp text-[24px] leading-tight text-ink">Guruhga taklif</h1>
         <p className="muted text-[13.5px]">
-          Tasdiqlasangiz, o&apos;qituvchi ismingiz va Telegram profilingizni ko&apos;radi,
-          kurslar va topshiriqlar shu ilovaga keladi.
+          Tasdiqlasangiz, ismingiz va Telegram profilingiz ko&apos;rinadi, sizga berilgan
+          kurslar shu ilovada ochiladi.
         </p>
       </div>
       {error && (

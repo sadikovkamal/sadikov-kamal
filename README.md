@@ -1,8 +1,10 @@
 # Sadikov Kamal
 
-Math olympiad problem bank and course platform for Uzbekistan. Teachers
-keep their own problems, tests and courses in the web panel; students
-work through courses in a Telegram Mini App. Lives at `sadikov-kamal.uz`.
+Math olympiad problem bank and course platform for Uzbekistan. One admin
+owns the problems, tests and courses in the web panel and sells the
+courses; students buy (or claim by promo code) and study them in a
+Telegram Mini App, and name their own teacher (mentor) by link, who sees
+the answers and checks their notebook. Lives at `sadikov-kamal.uz`.
 
 ## Stack
 
@@ -56,6 +58,7 @@ second dev server on port 3001 (see "Smoke tests").
 | `npm run db:migrate` | Apply pending migrations |
 | `npm run db:seed` | Seed dev admin + reference data (idempotent on email) |
 | `npm run db:seed:prod` | Create the production admin (refuses weak defaults) |
+| `npx tsx scripts/reset-admin-password.ts` | New password for the admin (`NEW_PASSWORD`, `DATABASE_URL`) |
 | `npm run db:studio` | Browse the DB in a web UI (https://local.drizzle.studio) |
 | `npm run db:local` | PGlite server on 127.0.0.1:5434 (no Docker) |
 | `npm run smoke` | Run the smoke suite (see below) |
@@ -69,8 +72,8 @@ migrations from `0018` on are hand-written SQL (add the file and a
 ### Smoke tests
 
 `scripts/<area>-smoke.ts` scripts exercise each area end-to-end against a
-local database. `scripts/run-all-smokes.sh` is the list of record: 33
-scripts, 31 of which run by default (`r2-smoke.ts` and `import-smoke.ts`
+local database. `scripts/run-all-smokes.sh` is the list of record: 44
+scripts, 42 of which run by default (`r2-smoke.ts` and `import-smoke.ts`
 need a live bucket and `SMOKE_LIVE_R2=1`).
 
 ```bash
@@ -106,7 +109,8 @@ CRON_SECRET                   # bearer token for /api/cron/* routes
 R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, R2_PUBLIC_URL
 TELEGRAM_BOT_TOKEN            # from @BotFather
 TELEGRAM_WEBHOOK_SECRET       # webhook secret_token
-TELEGRAM_BOT_USERNAME         # without @, for invite links
+TELEGRAM_BOT_USERNAME         # without @, for course / mentor / invite links
+TELEGRAM_PAYMENT_PROVIDER_TOKEN  # optional: Click / Payme token from @BotFather
 APP_URL                       # public origin, e.g. https://sadikov-kamal.uz
 ```
 
@@ -119,7 +123,7 @@ Cron jobs (Cloudflare Cron Triggers in `wrangler.jsonc`, dispatched by `worker.t
 | `/api/cron/cleanup-sessions` | `0 3 * * *` | Drop expired session rows |
 | `/api/cron/cleanup-login-attempts` | `0 5 * * *` | Drop login_attempts older than 24h |
 | `/api/cron/due-reminders` | `0 * * * *` | Remind students about deadlines |
-| `/api/cron/teacher-digest` | `0 14 * * *` | Daily digest for teachers (19:00 Tashkent) |
+| `/api/cron/mentor-digest` | `0 14 * * *` | Daily digest for mentors (19:00 Tashkent) |
 
 > Images uploaded in the editor go to `problems/draft/` (new problem) or
 > `problems/{id}/` (edit). Deleting a problem or a solution removes
@@ -139,8 +143,8 @@ secrets exist, and refuses the public uploads bucket. See
 |---|---|
 | [`docs/format-spec.md`](docs/format-spec.md) | Bulk-import bundle format (v2) — source of truth for the importer |
 | [`docs/ai-import-prompt.md`](docs/ai-import-prompt.md) | LLM prompt that converts PDFs/web pages into the import format |
-| [`docs/admin-guide.md`](docs/admin-guide.md) | Day-to-day operations: how to add problems, manage taxonomy, restore backups |
-| [`docs/teacher-guide.md`](docs/teacher-guide.md) | O'qituvchi uchun qo'llanma: kurs yaratish, o'quvchi qo'shish, baholash |
+| [`docs/admin-guide.md`](docs/admin-guide.md) | Day-to-day operations: selling courses, adding problems, taxonomy, restore backups |
+| [`docs/teacher-guide.md`](docs/teacher-guide.md) | Ustoz (mentor) uchun qo'llanma: o'quvchini tekshirish |
 | [`docs/deployment.md`](docs/deployment.md) | Cloudflare Workers + Neon + R2 deployment |
 | [`docs/r2-setup.md`](docs/r2-setup.md) | Cloudflare R2 bucket setup — bucket, public URL, API token |
 | [`docs/examples/`](docs/examples/) | Reference bundles used by the importer smoke tests |

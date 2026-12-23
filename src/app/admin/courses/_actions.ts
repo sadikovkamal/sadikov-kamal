@@ -17,10 +17,13 @@ import {
   setPointDueDate,
   setStepHidden,
   unenrollStudent,
+  updateChapter,
   updateCourse,
   updateStep,
   type NewStep,
 } from "@/lib/courses/mutations";
+import { COURSE_ID } from "@/lib/courses/import/format";
+import { MentorError, removeMentor } from "@/lib/courses/mentor";
 import { parseYouTubeId, youTubeWatchUrl } from "@/lib/courses/youtube";
 import { fromDueInput } from "@/lib/courses/due";
 import { listProblems } from "@/lib/problems/queries";
@@ -47,7 +50,7 @@ async function write<T>(
   try {
     await fn(ownerId, parsed.data);
   } catch (e) {
-    if (e instanceof CourseRuleError) return { error: e.message };
+    if (e instanceof CourseRuleError || e instanceof MentorError) return { error: e.message };
     console.error("[courses]", e);
     return { error: fallback };
   }
@@ -81,10 +84,20 @@ export async function copyCourseAction(courseId: unknown): Promise<ActionResult>
   redirect(`/admin/courses/${copyId}`);
 }
 
+const outcome = z
+  .string()
+  .trim()
+  .max(1000, "Natija juda uzun")
+  .transform((s) => s || null);
+
 const settingsSchema = z.object({
   courseId: id,
   title,
   descriptionMd: z.string().max(20000),
+  // "" = without a program
+  programId: z.union([z.literal("").transform(() => null), id]),
+  outcome,
+  requires: z.array(z.string().regex(COURSE_ID, "Kurs ID'si noto'g'ri")).max(20, "Ko'pi bilan 20 ta kurs"),
   sequentialUnlock: z.boolean(),
   solutionVisibility: z.enum(["never", "after_submit", "after_graded", "always"]),
   completionRule: z.enum(["attempt", "passed"]),
@@ -101,6 +114,37 @@ export async function updateCourseSettingsAction(raw: unknown) {
   );
 }
 
+const price = (max: number, label: string) =>
+  // "" = no price in this currency
+  z.union([
+    z.literal("").transform(() => null),
+    z.coerce
+      .number({ error: `${label}: raqam kiriting` })
+      .int(`${label}: butun son kiriting`)
+      .min(0, `${label}: manfiy bo'lmasin`)
+      .max(max, `${label}: juda katta`),
+  ]);
+
+const salesSchema = z
+  .object({
+    courseId: id,
+    priceUzs: price(100_000_000, "So'm narxi"),
+    // Telegram's cap for one Stars invoice.
+    priceStars: price(10_000, "Stars narxi").transform((n) => n || null),
+  })
+  .refine((v) => v.priceStars === null || v.priceUzs !== null, "Stars narxi uchun so'm narxini ham kiriting");
+
+export async function updateCourseSalesAction(raw: unknown) {
+  return write(salesSchema, raw, (ownerId, { courseId, ...input }) => updateCourse(ownerId, courseId, input));
+}
+
+/** The admin takes the mentor's right to see answers away. */
+export async function removeMentorAction(raw: unknown) {
+  return write(z.object({ courseId: id, studentId: id }), raw, (ownerId, i) =>
+    removeMentor(i.studentId, i.courseId, { ownerId })
+  );
+}
+
 export async function setCourseStatusAction(raw: unknown) {
   return write(
     z.object({ courseId: id, status: z.enum(["draft", "published", "archived"]) }),
@@ -114,6 +158,12 @@ export async function addNodeAction(raw: unknown) {
     z.object({ level: containerLevel, parentId: id, title }),
     raw,
     (ownerId, i) => addNode(ownerId, i.level, i.parentId, i.title)
+  );
+}
+
+export async function updateChapterAction(raw: unknown) {
+  return write(z.object({ id, outcome, optional: z.boolean() }), raw, (ownerId, { id: chapterId, ...input }) =>
+    updateChapter(ownerId, chapterId, input)
   );
 }
 

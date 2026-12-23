@@ -5,7 +5,6 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
   FileCheck2,
   Upload,
@@ -20,24 +19,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { PreviewSuccess } from "@/lib/import/api-types";
+import type { FinishResult, PreviewSuccess } from "@/lib/import/api-types";
 import {
   importApi,
   failureMessage,
   resumeImport,
   runImport,
   type ImportSummary,
+  type RunOutcome,
   type RunState,
 } from "../../_components/import-api";
+import { MAX_IMPORT_MB, Metric, RunProgress, Step, uploadToR2 } from "../../_components/import-parts";
 import {
   ImportModeToggle,
   ImportResultLinks,
   ImportRowsTable,
   type ImportMode,
 } from "../../_components/import-rows";
-
-/** Mirror of the server-side import cap (`BUNDLE_LIMITS.maxBytes`). */
-const MAX_IMPORT_MB = 25;
 
 /** Merge one validated slice into the report so far. */
 function mergePreview(acc: PreviewSuccess, part: PreviewSuccess): PreviewSuccess {
@@ -50,41 +48,6 @@ function mergePreview(acc: PreviewSuccess, part: PreviewSuccess): PreviewSuccess
       errorCount: acc.validation.errorCount + part.validation.errorCount,
     },
   };
-}
-
-/**
- * PUT a file straight to R2 via a presigned URL, reporting upload
- * progress. Uses XMLHttpRequest because `fetch` can't observe upload
- * progress. The `Content-Type` must match what the URL was signed with,
- * or R2 rejects the signature.
- */
-function uploadToR2(
-  url: string,
-  file: File,
-  contentType: string,
-  onProgress: (pct: number) => void
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("Content-Type", contentType);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        onProgress(Math.round((e.loaded / e.total) * 100));
-      }
-    };
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else reject(new Error(`Yuklab bo'lmadi (HTTP ${xhr.status})`));
-    };
-    xhr.onerror = () =>
-      reject(
-        new Error(
-          "Yuklab bo'lmadi — tarmoq yoki CORS xatosi. R2 sozlamalarini tekshiring."
-        )
-      );
-    xhr.send(file);
-  });
 }
 
 /**
@@ -201,7 +164,7 @@ export function ImportUploader() {
   }
 
   /** After the loop: show the result, or leave the stopped state up. */
-  function settle(res: Awaited<ReturnType<typeof runImport>>) {
+  function settle(res: RunOutcome<FinishResult>) {
     if (!res.done) return;
     setRun(null);
     setPreview(null);
@@ -228,6 +191,7 @@ export function ImportUploader() {
       }
       settle(
         await runImport(
+          importApi,
           { batchId: st.batchId, processed: 0, total: st.total, created: 0, updated: 0, skipped: 0, error: null },
           setRun
         )
@@ -239,7 +203,7 @@ export function ImportUploader() {
     if (!run) return;
     const batchId = run.batchId;
     startImport(async () => {
-      settle(await resumeImport(batchId, (s) => setRun(s.total ? s : (cur) => (cur ? { ...cur, error: s.error } : cur))));
+      settle(await resumeImport(importApi, batchId, (s) => setRun(s.total ? s : (cur) => (cur ? { ...cur, error: s.error } : cur))));
     });
   }
 
@@ -491,7 +455,12 @@ export function ImportUploader() {
       >
         <DialogContent className="sm:max-w-sm">
           {run ? (
-            <RunProgress run={run} busy={isImporting} onResume={onResume} />
+            <RunProgress
+              run={run}
+              hint="Masalalar 50 tadan bo'laklab yoziladi."
+              busy={isImporting}
+              onResume={onResume}
+            />
           ) : (
           <>
           <DialogHeader>
@@ -609,130 +578,6 @@ export function ImportUploader() {
   );
 }
 
-/** Live progress of a run: written / total, and the stop + resume state. */
-function RunProgress({
-  run,
-  busy,
-  onResume,
-}: {
-  run: RunState;
-  busy: boolean;
-  onResume: () => void;
-}) {
-  const pct = run.total ? Math.round((run.processed / run.total) * 100) : 0;
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2">
-          {run.error ? (
-            <>
-              <AlertTriangle className="size-4 text-warn" aria-hidden />
-              Import to&apos;xtadi
-            </>
-          ) : (
-            <>
-              <span className="spin" aria-hidden />
-              Import davom etmoqda
-            </>
-          )}
-        </DialogTitle>
-        <DialogDescription>
-          Masalalar 50 tadan bo&apos;laklab yoziladi. Sahifani yopmang.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="flex flex-col gap-2" aria-live="polite">
-        <p className="mono text-[13px] text-ink tnum" data-testid="import-progress">
-          {run.processed} / {run.total} ishlandi
-        </p>
-        <span
-          className="bar"
-          role="progressbar"
-          aria-label="Import"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: `${pct}%` }} />
-        </span>
-        <p className="subtle text-[12px] tnum">
-          {run.created} yangi · {run.updated} yangilandi
-          {run.skipped > 0 && ` · ${run.skipped} o'tkazildi`}
-        </p>
-        {run.error && (
-          <p
-            role="alert"
-            className="rounded-[8px] border border-[color-mix(in_oklab,var(--g-err)_35%,transparent)] bg-err-soft px-3 py-2 text-[12.5px] leading-relaxed text-err"
-          >
-            {run.error}
-          </p>
-        )}
-      </div>
-      {run.error && (
-        <DialogFooter>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href="/admin/imports" />}
-          >
-            Importlar tarixi
-          </Button>
-          <Button onClick={onResume} disabled={busy}>
-            {busy ? <span className="spin" aria-hidden /> : null}
-            Davom ettirish
-          </Button>
-        </DialogFooter>
-      )}
-    </>
-  );
-}
-
-function Step({
-  n,
-  label,
-  state,
-  progress,
-}: {
-  n: number;
-  label: string;
-  state: "todo" | "active" | "done";
-  /** 0-100 while this step is running. */
-  progress?: number;
-}) {
-  const fill =
-    state === "done" ? 100 : progress !== undefined ? progress : 0;
-  return (
-    <li
-      className="flex min-w-0 flex-col gap-1.5"
-      aria-current={state === "active" ? "step" : undefined}
-    >
-      <span className="bar">
-        {fill > 0 && (
-          <i
-            style={{ width: `${fill}%` }}
-            className={state === "done" ? "bg-ok" : undefined}
-          />
-        )}
-      </span>
-      <span
-        className={
-          state === "done"
-            ? "flex items-center gap-1 truncate text-ok"
-            : state === "active"
-              ? "truncate font-medium text-ink"
-              : "subtle truncate"
-        }
-      >
-        {state === "done" ? (
-          <Check className="size-3 shrink-0" strokeWidth={2.5} aria-hidden />
-        ) : (
-          <span className="mono">{n} ·</span>
-        )}{" "}
-        {label}
-      </span>
-    </li>
-  );
-}
-
 function ValidationDetails({
   validation,
   parsed,
@@ -787,45 +632,6 @@ function ValidationDetails({
           errors: p.errors,
         }))}
       />
-    </div>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  sub,
-  tone = "neutral",
-}: {
-  label: string;
-  value: number;
-  sub?: string;
-  tone?: "neutral" | "ok" | "err";
-}) {
-  return (
-    <div
-      className={
-        "flex flex-col gap-0.5 border-r border-line p-3 last:border-r-0 " +
-        (tone === "err" ? "bg-err-soft" : "")
-      }
-    >
-      <dt
-        className={
-          "order-2 text-[12px] " +
-          (tone === "err" ? "text-err" : "subtle")
-        }
-      >
-        {label}
-        {sub && <span className="subtle"> · {sub}</span>}
-      </dt>
-      <dd
-        className={
-          "disp order-1 text-[24px] leading-7 tnum " +
-          (tone === "ok" ? "text-ok" : tone === "err" ? "text-err" : "text-ink")
-        }
-      >
-        {value}
-      </dd>
     </div>
   );
 }

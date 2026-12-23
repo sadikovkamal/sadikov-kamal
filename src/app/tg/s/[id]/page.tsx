@@ -14,7 +14,8 @@ import { useBack } from "../../use-back";
 import { useSwipe } from "../../use-swipe";
 import { Progress, Screen } from "../../tg-ui";
 import { TestPanel, type Attempts, type Draft, type SubmissionRow } from "./test-panel";
-import { ProblemPanel } from "./problem-panel";
+import { ChapterDone, useChapterDone, type ChapterEnd } from "./chapter-done";
+import { ProblemPanel, type ProblemCheck } from "./problem-panel";
 
 const LEAVE_DRAFT = "Javobingiz hali yuborilmagan. U shu qurilmada qoralama bo'lib qoladi. Chiqasizmi?";
 
@@ -32,14 +33,14 @@ interface StepView {
   prevId: string | null;
   nextId: string | null;
   nextLocked: boolean;
+  chapter: ChapterEnd & { title: string };
   bodyMd?: string;
   videoId?: string | null;
   test?: { kind: "closed" | "open"; options: { id: string; bodyMd: string }[]; numeric: boolean };
   attempts?: Attempts;
   submissions?: SubmissionRow[];
   solution?: { correctOptionId: string | null; answers: string[]; explanationMd: string | null } | null;
-  solutions?: string[] | null;
-  answerMd?: string | null;
+  check?: ProblemCheck;
   original?: { md: string; lang: string | null } | null;
 }
 
@@ -58,7 +59,7 @@ export default function StudentStepPage() {
   const { confirm, haptic } = useTelegram();
   const { state, reload } = useTgJson<StepView>(`/api/tg/student/steps/${id}`);
   const v = state.kind === "ok" ? state.data : null;
-  // An unsent answer / picked photos ("dirty") or a request in flight ("busy").
+  // An unsent answer ("dirty") or a request in flight ("busy").
   const [draft, setDraft] = useState<Draft>("none");
   const onDraft = useCallback((d: Draft) => setDraft(d), []);
   useClosingConfirmation(draft !== "none");
@@ -75,16 +76,17 @@ export default function StudentStepPage() {
     if (draft === "none") return leave();
     void confirm(LEAVE_DRAFT).then((ok) => ok && leave());
   };
-  // No swiping away from a draft: an accidental swipe must not cost the photos.
+  // No swiping away from a draft: an accidental swipe must not cost the answer.
   const canSwipe = draft === "none";
   const swipe = useSwipe(
     canSwipe && v?.prevId ? () => go(v.prevId!) : null,
     canSwipe && v?.nextId && !v.nextLocked ? () => go(v.nextId!) : null
   );
+  const celebrate = useChapterDone(id, v, state.kind === "ok" && !!state.refreshing);
   if (!v) return <LoadScreen state={state} reload={reload} skeleton="page" />;
-  const attempted = (v.submissions?.length ?? 0) > 0;
+  const attempted = v.check ? v.check.done : (v.submissions?.length ?? 0) > 0;
 
-  const hasOwnAction = !!v.attempts?.canSubmit && (v.step.kind === "test" || v.step.kind === "problem");
+  const hasOwnAction = v.check ? !v.check.done : !!v.attempts?.canSubmit;
   const nextBlocked = !v.nextId || v.nextLocked;
   const isText = v.step.kind === "text";
 
@@ -95,7 +97,7 @@ export default function StudentStepPage() {
         <div className="flex items-center gap-2.5">
           <Progress
             percent={(100 * v.step.number) / Math.max(1, v.step.total)}
-            label="Kursdagi o'rni"
+            label="Kichik kursdagi o'rni"
             className="flex-1"
           />
           <span className="mono subtle shrink-0 text-[12px]">
@@ -103,7 +105,7 @@ export default function StudentStepPage() {
           </span>
         </div>
         <p className="subtle truncate text-[12px]">
-          {v.course.title}
+          {v.chapter.title}
           {v.step.maxPoints !== null && (
             <>
               {" · "}
@@ -165,20 +167,19 @@ export default function StudentStepPage() {
             onDraft={onDraft}
           />
         )}
-        {v.step.kind === "problem" && v.attempts && (
+        {v.check && (
           <ProblemPanel
             key={v.step.id}
             stepId={v.step.id}
+            courseId={v.course.id}
             maxPoints={v.step.maxPoints}
-            attempts={v.attempts}
-            submissions={v.submissions ?? []}
-            solutions={v.solutions ?? null}
-            answerMd={v.answerMd ?? null}
+            check={v.check}
             onDone={reload}
-            onDraft={onDraft}
           />
         )}
       </div>
+
+      {celebrate && <ChapterDone courseId={v.course.id} chapter={v.chapter} onGo={go} disabled={draft === "busy"} />}
 
       {(v.prevId || v.nextId) && (
         <p className="subtle text-center text-[12px]" aria-hidden>
@@ -201,7 +202,7 @@ export default function StudentStepPage() {
           onClick={() => v.nextId && go(v.nextId)}
           // One indigo action per screen: when the step has its own submit
           // (Telegram MainButton), "Keyingi" stays secondary.
-          className={cn("btn lg w-full", !hasOwnAction && !nextBlocked && "p")}
+          className={cn("btn lg w-full", !hasOwnAction && !nextBlocked && !celebrate && "p")}
         >
           {v.nextLocked ? (
             <>

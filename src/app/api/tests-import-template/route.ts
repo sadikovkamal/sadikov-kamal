@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { testsTemplateXlsx } from "@/lib/tests/tests-xlsx";
 
 // exceljs uses Buffer → force the Node runtime.
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /** Starter `.xlsx` for the test importer (roadmap 3.2.5). */
 export async function GET() {
-  await requireRole("teacher");
+  await requireAdmin();
   return new Response(new Uint8Array(await testsTemplateXlsx()), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -2,7 +2,7 @@ import { pgTable, uuid, text, integer, jsonb, timestamp, index } from "drizzle-o
 import { sql } from "drizzle-orm";
 import { users } from "./users";
 
-export const IMPORT_KINDS = ["problems", "tests", "topics", "sources", "age_categories"] as const;
+export const IMPORT_KINDS = ["problems", "tests", "topics", "sources", "age_categories", "courses"] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export const IMPORT_STATUSES = ["running", "done", "partial"] as const;
@@ -43,7 +43,7 @@ export const importBatches = pgTable(
     /** running: chunks still coming; partial: stopped before the end. */
     status: text("status", { enum: IMPORT_STATUSES }).notNull().default("done"),
     totalCount: integer("total_count"),
-    /** Problems of the file handled so far (a prefix of the file). */
+    /** Problems (course import: files) handled so far, a prefix of the ZIP. */
     processedCount: integer("processed_count").notNull().default(0),
     /** File row the next chunk starts at (where a stopped run stopped). */
     nextRow: text("next_row"),

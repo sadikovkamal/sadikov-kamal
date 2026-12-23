@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
-import { getViewedTeacher } from "@/lib/auth/scope";
 import { TaxonomyRuleError } from "@/lib/taxonomy/mutations";
 import {
   DELETE_ALL_WORD,
@@ -26,7 +25,7 @@ const idsSchema = z.array(z.string().uuid()).max(MAX_DELETE_IDS);
 
 async function gate(): Promise<{ userId: string } | { error: string }> {
   const user = await getCurrentUser();
-  const error = deleteGateError(user, !!(await getViewedTeacher()));
+  const error = deleteGateError(user);
   return error ? { error } : { userId: user!.id };
 }
 

@@ -6,7 +6,7 @@ import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/export/manifest?owner=&source=&topic=&age=[&deep=1]
+ * GET /api/admin/export/manifest?source=&topic=&age=[&deep=1]
  *
  * Temporary export (src/lib/export/config.ts). Plans the problem export:
  * how many problems the filter matches, how they split into

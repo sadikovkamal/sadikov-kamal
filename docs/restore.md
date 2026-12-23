@@ -49,8 +49,8 @@ curl -I <R2_PUBLIC_URL>/backups/backup-<date>.sql.gz   # must NOT be 200
    and its own Object Read & Write token; add the three GitHub secrets.
 2. Copy the old `backups/` objects over, then delete them from the image
    bucket.
-3. If the `curl` above ever returned 200, treat the dumps as leaked: send
-   every teacher a new password link, and rotate `SESSION_SECRET` (this
+3. If the `curl` above ever returned 200, treat the dumps as leaked: change
+   the admin password, and rotate `SESSION_SECRET` (this
    signs everyone out).
 
 ## Pulling backups from R2 to your machine

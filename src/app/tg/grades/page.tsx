@@ -2,19 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
-import { ChevronRight } from "lucide-react";
 import { EmptyState, StatusChip } from "@/components/grafit";
 import { cn } from "@/lib/utils";
 import { LoadScreen, StaleBanner, useTgJson } from "../tg-load";
 import { useBack } from "../use-back";
 import { Screen, ScreenTitle } from "../tg-ui";
-
-// Markdown + KaTeX is a minor, below-the-fold part of this screen: split it
-// (and its KaTeX CSS) out of the page's initial chunk.
-const TgMarkdown = dynamic(() => import("../tg-markdown").then((m) => m.TgMarkdown), {
-  loading: () => <div className="skel h-4 w-2/3" aria-hidden />,
-});
 
 interface Grades {
   courses: {
@@ -27,10 +19,10 @@ interface Grades {
       kind: "test" | "problem";
       pointTitle: string;
       maxPoints: number | null;
-      status: "submitted" | "graded" | "returned" | null;
+      status: "graded" | "returned" | null;
+      done: boolean;
       score: number | null;
       comment: string | null;
-      solutions: string[] | null;
     }[];
   }[];
 }
@@ -45,12 +37,12 @@ function StepChip({ s }: { s: Step }) {
       </StatusChip>
     );
   }
-  if (s.status === "submitted") return <StatusChip tone="warn">Tekshirilmoqda</StatusChip>;
-  if (s.status === "returned") return <StatusChip tone="err">Qayta yuboring</StatusChip>;
-  return <StatusChip>Topshirilmagan</StatusChip>;
+  if (s.status === "returned") return <StatusChip tone="err">Qayta ishlang</StatusChip>;
+  if (s.done) return <StatusChip tone="acc">Yechildi</StatusChip>;
+  return <StatusChip>Bajarilmagan</StatusChip>;
 }
 
-/** "Baholarim": score, teacher comment and (when allowed) solutions per step. */
+/** "Baholarim": score and the mentor's comment per step. */
 export default function GradesPage() {
   useBack("/tg");
   const { state, reload } = useTgJson<Grades>("/api/tg/student/grades");
@@ -70,7 +62,7 @@ export default function GradesPage() {
       <StaleBanner state={state} reload={reload} />
       {courses.length === 0 ? (
         <EmptyState glyph="∅" title="Hali baholanadigan topshiriq yo'q" className="py-10">
-          Test yoki masala topshirganingizdan so&apos;ng natijalar shu yerda ko&apos;rinadi.
+          Kurs boshlaganingizdan so&apos;ng natijalar shu yerda ko&apos;rinadi.
         </EmptyState>
       ) : (
         <>
@@ -134,18 +126,9 @@ export default function GradesPage() {
                           <StepChip s={s} />
                         </span>
                         {s.comment && (
-                          <span className="subtle text-[12.5px]">O&apos;qituvchi: &ldquo;{s.comment}&rdquo;</span>
+                          <span className="subtle text-[12.5px]">Ustoz: &ldquo;{s.comment}&rdquo;</span>
                         )}
                       </Link>
-                      {s.solutions?.map((md, i) => (
-                        <details key={i} className="group border-t border-line px-3.5">
-                          <summary className="acc flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-[13px] [&::-webkit-details-marker]:hidden">
-                            <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden />
-                            Yechim {s.solutions!.length > 1 ? i + 1 : ""}
-                          </summary>
-                          <TgMarkdown source={md} className="read pb-3 [&>:first-child]:mt-0" />
-                        </details>
-                      ))}
                     </li>
                   ))}
                 </ul>

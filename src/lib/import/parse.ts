@@ -40,6 +40,46 @@ export interface ParsedBundle {
 }
 
 /**
+ * Open an uploaded ZIP with the zip-bomb guards every bundle import
+ * shares. `budget` is what is left to inflate; readText / readImages spend
+ * it.
+ */
+export async function openZip(
+  zipBytes: Uint8Array
+): Promise<{ zip: JSZip; budget: { left: number } } | { error: string }> {
+  if (zipBytes.byteLength > BUNDLE_LIMITS.maxBytes) {
+    return {
+      error: `ZIP ${BUNDLE_LIMITS.maxBytes / 1024 / 1024} MB dan katta (${Math.round(
+        zipBytes.byteLength / 1024 / 1024
+      )} MB)`,
+    };
+  }
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(zipBytes);
+  } catch (e) {
+    return { error: `ZIP faylni ochib bo'lmadi: ${e instanceof Error ? e.message : "noma'lum xato"}` };
+  }
+
+  // Declared sizes come from the (untrusted) central directory, so they
+  // are only a fast pre-check — readCapped() enforces the real budget
+  // while inflating.
+  const entryCount = Object.keys(zip.files).length;
+  if (entryCount > BUNDLE_LIMITS.maxEntries) {
+    return {
+      error: `ZIP ichida ${entryCount} ta fayl bor, ko'pi bilan ${BUNDLE_LIMITS.maxEntries} ta bo'lishi mumkin`,
+    };
+  }
+  const declaredBytes = Object.values(zip.files).reduce(
+    (sum, f) =>
+      sum + ((f as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0),
+    0
+  );
+  if (declaredBytes > BUNDLE_LIMITS.maxUncompressedBytes) return { error: UNPACKED_TOO_LARGE };
+  return { zip, budget: { left: BUNDLE_LIMITS.maxUncompressedBytes } };
+}
+
+/**
  * Parse a ZIP bundle into a structured shape. Pure function (no DB, no R2).
  *
  * The v2 layout is intentionally minimal:
@@ -54,45 +94,10 @@ export interface ParsedBundle {
  * resolves them against the DB).
  */
 export async function parseBundle(zipBytes: Uint8Array): Promise<ParsedBundle> {
+  const opened = await openZip(zipBytes);
+  if ("error" in opened) return emptyBundle([opened.error]);
+  const { zip, budget } = opened;
   const bundleErrors: string[] = [];
-
-  if (zipBytes.byteLength > BUNDLE_LIMITS.maxBytes) {
-    return emptyBundle([
-      `ZIP ${BUNDLE_LIMITS.maxBytes / 1024 / 1024} MB dan katta (${
-        Math.round(zipBytes.byteLength / 1024 / 1024)
-      } MB)`,
-    ]);
-  }
-
-  let zip: JSZip;
-  try {
-    zip = await JSZip.loadAsync(zipBytes);
-  } catch (e) {
-    return emptyBundle([
-      `ZIP faylni ochib bo'lmadi: ${e instanceof Error ? e.message : "noma'lum xato"}`,
-    ]);
-  }
-
-  // Zip-bomb guards. Declared sizes come from the (untrusted) central
-  // directory, so they are only a fast pre-check — readCapped() enforces
-  // the real budget while inflating.
-  const entryCount = Object.keys(zip.files).length;
-  if (entryCount > BUNDLE_LIMITS.maxEntries) {
-    return emptyBundle([
-      `ZIP ichida ${entryCount} ta fayl bor, ko'pi bilan ${BUNDLE_LIMITS.maxEntries} ta bo'lishi mumkin`,
-    ]);
-  }
-  const declaredBytes = Object.values(zip.files).reduce(
-    (sum, f) =>
-      sum +
-      ((f as unknown as { _data?: { uncompressedSize?: number } })._data
-        ?.uncompressedSize ?? 0),
-    0
-  );
-  if (declaredBytes > BUNDLE_LIMITS.maxUncompressedBytes) {
-    return emptyBundle([UNPACKED_TOO_LARGE]);
-  }
-  const budget = { left: BUNDLE_LIMITS.maxUncompressedBytes };
 
   // 1. Problems — exactly one of problems.md or problems/*.md.
   const singleFile = zip.file("problems.md");
@@ -204,7 +209,7 @@ const UNPACKED_TOO_LARGE = `ZIP ochilganda ${
   BUNDLE_LIMITS.maxUncompressedBytes / 1024 / 1024
 } MB dan oshib ketadi`;
 
-async function readText(
+export async function readText(
   entry: JSZip.JSZipObject,
   budget: { left: number }
 ): Promise<string> {

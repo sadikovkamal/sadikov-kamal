@@ -85,7 +85,7 @@ async function main() {
   try {
     const [t] = await db
       .insert(users)
-      .values({ email: `load-${TAG}@local.test`, passwordHash: "!unusable", fullName: "Load teacher", isTeacher: true })
+      .values({ email: `load-${TAG}@local.test`, passwordHash: "!unusable", fullName: "Load teacher" })
       .returning({ id: users.id });
     teacherId = t!.id;
     const test = await createTestTx(

@@ -1,6 +1,6 @@
 // HTTP smoke for the temporary admin export (src/lib/export/config.ts):
-// guest → 401, teacher (not admin) → 403 on every /api/admin/export/*
-// route and a 403 notice on /admin/export; admin → manifest, a part ZIP,
+// guest → 401, non-admin account → 403 on every /api/admin/export/*
+// route and sent home from /admin/export; admin → manifest, a part ZIP,
 // taxonomy and tests downloads, each leaving exactly one audit_log row
 // and no other write. Against the running dev server.
 //
@@ -10,10 +10,10 @@
 import "../src/db/load-env";
 
 import JSZip from "jszip";
-import { and, eq, gte, inArray, like, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../src/db";
 import { ageCategories, auditLog, problemAgeCategories, problemTopics, problems, sessions, sources, topics, users } from "../src/db/schema";
-import { createSession } from "../src/lib/auth/sessions";
+import { createSession, invalidateSession } from "../src/lib/auth/sessions";
 import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 import { formatProblemCode } from "../src/lib/problems/codes";
 
@@ -25,21 +25,27 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 async function main() {
   const tag = `${Date.now()}`;
-  const mk = async (name: string, isAdmin: boolean, isTeacher: boolean) =>
+  const mk = async (name: string) =>
     (
       await db
         .insert(users)
-        .values({ email: `${name}-${tag}@export-http.test`, passwordHash: "x", fullName: `${name} ${tag}`, isAdmin, isTeacher })
+        .values({ email: `${name}-${tag}@export-http.test`, passwordHash: "x", fullName: `${name} ${tag}` })
         .returning({ id: users.id })
     )[0]!.id;
-  const ADMIN = await mk("admin", true, false);
-  const T = await mk("teacher", false, true);
-  const ids = [ADMIN, T];
+  // The platform has one admin (unique index): use the seeded account.
+  const [admin] = await db.select({ id: users.id }).from(users).where(eq(users.isAdmin, true));
+  assert(admin, "seeded admin missing — run npm run db:seed");
+  const ADMIN = admin.id;
+  const T = await mk("teacher");
+  const ids = [T];
+  // Fixtures live in the admin's own bank, under one throwaway source.
+  const num = `9${tag.slice(-8)}`;
   const started = new Date();
+  const tokens: string[] = [];
   try {
-    const [s] = await db.insert(sources).values({ ownerId: T, code: "S000001", name: "Manba" }).returning();
-    const [t] = await db.insert(topics).values({ ownerId: T, code: "T000001", name: "Mavzu" }).returning();
-    const [a] = await db.insert(ageCategories).values({ ownerId: T, code: "A000001", name: "Yosh" }).returning();
+    const [s] = await db.insert(sources).values({ ownerId: ADMIN, code: `S${num}`, name: `Manba ${tag}` }).returning();
+    const [t] = await db.insert(topics).values({ ownerId: ADMIN, code: `T${num}`, name: `Mavzu ${tag}` }).returning();
+    const [a] = await db.insert(ageCategories).values({ ownerId: ADMIN, code: `A${num}`, name: `Yosh ${tag}` }).returning();
     const [row] = await db
       .select({ m: sql<number | null>`max(substr(${problems.code}, 2)::bigint)::float8` })
       .from(problems)
@@ -47,17 +53,21 @@ async function main() {
     const codes = [1, 2].map((i) => formatProblemCode((row?.m ?? 0) + i));
     const ps = await db
       .insert(problems)
-      .values(codes.map((code) => ({ code, bodyMd: `Shart ${code}: $\\frac{1}{2}$`, sourceId: s!.id, createdBy: T })))
+      .values(codes.map((code) => ({ code, bodyMd: `Shart ${code}: $\\frac{1}{2}$`, sourceId: s!.id, createdBy: ADMIN })))
       .returning({ id: problems.id });
     await db.insert(problemTopics).values(ps.map((p) => ({ problemId: p.id, topicId: t!.id })));
     await db.insert(problemAgeCategories).values(ps.map((p) => ({ problemId: p.id, ageCategoryId: a!.id })));
 
-    const cookie = async (id: string) => `${SESSION_COOKIE_NAME}=${signSessionToken((await createSession(id)).token)}`;
+    const cookie = async (id: string) => {
+      const { token } = await createSession(id);
+      tokens.push(token);
+      return `${SESSION_COOKIE_NAME}=${signSessionToken(token)}`;
+    };
     const as = { guest: "", admin: await cookie(ADMIN), teacher: await cookie(T) };
     const get = (path: string, c: string) =>
       fetch(`${BASE}${path}`, { headers: c ? { cookie: c } : {}, redirect: "manual" });
 
-    const q = `owner=${T}`;
+    const q = `source=${s!.id}`;
     const routes = [
       `/api/admin/export/manifest?${q}`,
       `/api/admin/export/part?${q}&from=${codes[0]}&to=${codes[1]}&n=1&total=1`,
@@ -71,10 +81,12 @@ async function main() {
       assert(te.status === 403, `teacher ${r}: ${te.status}`);
     }
     const page = await get("/admin/export", as.teacher);
-    assert(page.status === 200 && (await page.text()).includes("403"), "teacher sees the 403 notice");
+    // Streamed pages carry the redirect in the body.
+    const sentHome = page.status === 307 || /NEXT_REDIRECT;(?:replace|push);\/;/.test(await page.text());
+    assert(sentHome, `non-admin is sent home from the page (${page.status})`);
     const writesBefore = await db.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(gte(auditLog.createdAt, started));
     assert(writesBefore[0]!.n === 0, "denied requests leave no audit row");
-    console.log("[1] guest → 401, teacher → 403 on all export routes and the page");
+    console.log("[1] guest → 401, non-admin → 403 on all export routes, home from the page");
 
     const adminPage = await get(`/admin/export?${q}`, as.admin);
     const html = await adminPage.text();
@@ -118,25 +130,26 @@ async function main() {
     const actions = rows.map((r) => r.action).sort().join();
     assert(actions === "export.part,export.problems,export.taxonomy,export.taxonomy,export.tests", actions);
     const plan = rows.find((r) => r.action === "export.problems")!.details as Record<string, unknown>;
-    assert(plan.problems === 2 && plan.filter === "hammasi" && plan.owner === `teacher ${tag}`, JSON.stringify(plan));
-    const nAfter = await db.select({ id: problems.id }).from(problems).where(eq(problems.createdBy, T));
+    assert(plan.problems === 2 && plan.filter !== "hammasi", JSON.stringify(plan));
+    const nAfter = await db.select({ id: problems.id }).from(problems).where(eq(problems.sourceId, s!.id));
     assert(nAfter.length === 2, "no problem rows written");
     console.log("[3] one audit row per export request (who, filter, count); nothing else written");
 
     // Filter by source over HTTP + a foreign id is refused.
-    const bad = await get(`/api/admin/export/manifest?${q}&source=00000000-0000-4000-8000-000000000000`, as.admin);
+    const bad = await get(`/api/admin/export/manifest?source=00000000-0000-4000-8000-000000000000`, as.admin);
     assert(bad.status === 400, `foreign source id → ${bad.status}`);
     console.log("[4] a source id that isn't the owner's → 400");
 
     console.log("\nSmoke: PASSED");
   } finally {
-    await db.delete(problems).where(eq(problems.createdBy, T));
-    await db.delete(sources).where(eq(sources.ownerId, T));
-    await db.delete(topics).where(eq(topics.ownerId, T));
-    await db.delete(ageCategories).where(eq(ageCategories.ownerId, T));
-    await db.delete(auditLog).where(inArray(auditLog.actorId, ids));
-    await db.delete(auditLog).where(and(like(auditLog.action, "export.%"), eq(auditLog.targetId, T)));
+    const [src] = await db.select({ id: sources.id }).from(sources).where(eq(sources.name, `Manba ${tag}`));
+    if (src) await db.delete(problems).where(eq(problems.sourceId, src.id));
+    await db.delete(sources).where(eq(sources.name, `Manba ${tag}`));
+    await db.delete(topics).where(eq(topics.name, `Mavzu ${tag}`));
+    await db.delete(ageCategories).where(eq(ageCategories.name, `Yosh ${tag}`));
+    await db.delete(auditLog).where(and(eq(auditLog.actorId, ADMIN), gte(auditLog.createdAt, started)));
     await db.delete(sessions).where(inArray(sessions.userId, ids));
+    for (const t of tokens) await invalidateSession(t);
     await db.delete(users).where(inArray(users.id, ids));
   }
 }

@@ -19,7 +19,6 @@ export interface Attempts {
 export interface SubmissionRow {
   id: string;
   attemptNo: number;
-  status: "submitted" | "graded" | "returned";
   optionId: string | null;
   answerText: string | null;
   isCorrect: boolean | null;
@@ -27,7 +26,6 @@ export interface SubmissionRow {
   comment: string | null;
   /** When it was sent (ISO). */
   createdAt?: string;
-  images?: { id: string }[];
 }
 
 /** What the panel holds that leaving the step would lose. */

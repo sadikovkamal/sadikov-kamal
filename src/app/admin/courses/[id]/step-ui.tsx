@@ -261,7 +261,7 @@ export function PointDueForm({ pointId }: { pointId: string }) {
       }}
     >
       <label htmlFor="point-due" className="lbl">
-        Barcha masala va test steplariga muddat
+        Barcha masala va test qadamlariga muddat
         <span className="font-normal text-ink3">Bo&apos;sh qoldirilsa — muddatsiz</span>
       </label>
       <div className="flex gap-2">
@@ -287,7 +287,7 @@ export function AddStepButtons({ pointId, taxonomy }: { pointId: string; taxonom
   const { error, isPending, run } = useAction();
   return (
     <div className="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-line2 p-3">
-      <p className="cap">Step qo&apos;shish</p>
+      <p className="cap">Qadam qo&apos;shish</p>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Button
           variant="outline"

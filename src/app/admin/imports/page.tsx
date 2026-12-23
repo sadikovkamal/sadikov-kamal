@@ -60,7 +60,7 @@ function State({ b }: { b: ImportBatchListRow }) {
 
 /** Import runs (import v3 items 9–10): who, when, what; CSV report; undo. */
 export default async function ImportsPage() {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const rows = await listBatches(ownerId);
 
   return (
@@ -73,7 +73,7 @@ export default async function ImportsPage() {
       {rows.length === 0 ? (
         <div className="card rise d2">
           <EmptyState icon={<FileUp />} title="Hozircha import yo'q">
-            Masala (ZIP), test yoki taksonomiya (XLSX) import qilinganda shu yerda paydo bo&apos;ladi.
+            Kurs yoki masala (ZIP), test yoki taksonomiya (XLSX) import qilinganda shu yerda paydo bo&apos;ladi.
           </EmptyState>
         </div>
       ) : (
@@ -113,8 +113,10 @@ export default async function ImportsPage() {
                         >
                           CSV
                         </a>
-                        {!readOnly && b.resumable && <ResumeImportButton batchId={b.id} />}
-                        {!readOnly && b.remaining > 0 && (
+                        {b.resumable && (
+                          <ResumeImportButton batchId={b.id} kind={b.kind === "courses" ? "courses" : "problems"} />
+                        )}
+                        {b.remaining > 0 && (
                           <UndoImportButton batchId={b.id} label={`${IMPORT_KIND_LABEL[b.kind]} · ${fmt(b.createdAt)}`} />
                         )}
                       </span>

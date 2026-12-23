@@ -7,7 +7,7 @@ import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/export/part?owner=&source=&topic=&age=&from=P…&to=P…&n=1&total=11
+ * GET /api/admin/export/part?source=&topic=&age=&from=P…&to=P…&n=1&total=11
  *
  * One problems_NN.zip (import v3: problems/*.md + images/) — the
  * filter's problems with codes in [from, to], as planned by the

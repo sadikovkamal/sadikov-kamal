@@ -27,7 +27,6 @@ async function seed() {
       passwordHash,
       fullName: adminName,
       isAdmin: true,
-      isTeacher: true,
     })
     .onConflictDoNothing({ target: users.email });
 

@@ -4,9 +4,13 @@
 //                        zipped as-is with forward-slash paths
 //   sample-tests/tests.xlsx + sample-tests.zip  ← generated here: a tests
 //                        sheet using every v3 column, plus its images
+//   sample-course.zip ← docs/examples/sample-course/ (docs/course-format.md),
+//                        zipped as-is
 //
 // The references (S000005, T000001, A000011, …) match `npm run db:seed`;
 // on a real database replace them with your own codes or slugs.
+//
+// (sample-course names topic T1.1 and problem M3900-q2-b02-07: see the README.)
 //
 // Run: npx tsx scripts/build-sample-zip.ts
 
@@ -93,6 +97,12 @@ async function main() {
   const testsBuf = await tests.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
   writeFileSync(join(EXAMPLES, "sample-tests.zip"), testsBuf);
   console.log(`Wrote sample-tests.zip (${testsBuf.length} bytes)`);
+
+  const course = new JSZip();
+  addDir(course, join(EXAMPLES, "sample-course"));
+  const courseBuf = await course.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  writeFileSync(join(EXAMPLES, "sample-course.zip"), courseBuf);
+  console.log(`Wrote sample-course.zip (${courseBuf.length} bytes)`);
 }
 
 main().catch((e) => {

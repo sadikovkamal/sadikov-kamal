@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { taxonomyTemplateXlsx } from "@/lib/taxonomy/taxonomy-xlsx";
 
 // Generated on every request so the template stays in sync with the
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 /** Starter `.xlsx` for the topics importer (name, parent_id, description, slug, parent_slug). */
 export async function GET() {
-  await requireRole("teacher");
+  await requireAdmin();
   return xlsxResponse(await taxonomyTemplateXlsx("topics"), "mavzular-namuna.xlsx");
 }
 

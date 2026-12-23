@@ -112,7 +112,7 @@ export async function startChunkedImport(p: {
   return { batchId: row!.id, total };
 }
 
-function progressOf(b: ImportBatch): ChunkProgress {
+export function progressOf(b: ImportBatch): ChunkProgress {
   const total = b.totalCount ?? b.processedCount;
   return {
     processed: b.processedCount,
@@ -124,14 +124,21 @@ function progressOf(b: ImportBatch): ChunkProgress {
   };
 }
 
-async function loadRun(batchId: string, ownerId: string): Promise<ImportBatch> {
+/** Kinds imported in chunks; the course import reuses this bookkeeping. */
+export type ChunkedKind = "problems" | "courses";
+
+export async function loadRun(
+  batchId: string,
+  ownerId: string,
+  kind: ChunkedKind = "problems"
+): Promise<ImportBatch> {
   if (!/^[0-9a-f-]{36}$/i.test(batchId)) throw new ChunkError("Import topilmadi");
   const [b] = await db
     .select()
     .from(importBatches)
     .where(and(eq(importBatches.id, batchId), eq(importBatches.ownerId, ownerId)))
     .limit(1);
-  if (!b || b.kind !== "problems" || !b.storageKey || b.totalCount === null) {
+  if (!b || b.kind !== kind || !b.storageKey || b.totalCount === null) {
     throw new ChunkError("Import topilmadi");
   }
   if (b.undoneAt) throw new ChunkError(UNDONE_MESSAGE);
@@ -159,6 +166,47 @@ const toReport = (r: ExecuteRow): ImportReportRow => ({
   status: r.status,
   error: r.error,
 });
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Take the run's row lock inside the write transaction. Throws when the
+ * run was undone meanwhile, or when this chunk is already written.
+ */
+export async function lockRun(tx: Tx, batchId: string, from: number): Promise<void> {
+  // Same chunk twice at once: only the first one may write.
+  const [locked] = await tx
+    .select({ processed: importBatches.processedCount, undoneAt: importBatches.undoneAt })
+    .from(importBatches)
+    .where(eq(importBatches.id, batchId))
+    .for("update");
+  // Undone since loadRun(): writing now would leave rows the undo never saw.
+  if (locked?.undoneAt) throw new ImportWriteError(UNDONE_MESSAGE);
+  if (locked?.processed !== from) throw new Error("chunk already written");
+}
+
+/** Record a written chunk: progress, counts and its report rows. */
+export async function advanceRun(
+  tx: Tx,
+  batchId: string,
+  p: { to: number; total: number; nextRow: string | null; rows: ImportReportRow[] }
+): Promise<void> {
+  const n = (s: ImportReportRow["status"]) => p.rows.filter((r) => r.status === s).length;
+  await tx
+    .update(importBatches)
+    .set({
+      processedCount: p.to,
+      report: sql`${importBatches.report} || ${JSON.stringify(p.rows)}::jsonb`,
+      createdCount: sql`${importBatches.createdCount} + ${n("created")}`,
+      updatedCount: sql`${importBatches.updatedCount} + ${n("updated")}`,
+      skippedCount: sql`${importBatches.skippedCount} + ${n("skipped")}`,
+      status: p.to >= p.total ? "done" : "running",
+      nextRow: p.nextRow,
+      lastError: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(importBatches.id, batchId));
+}
 
 /**
  * Validate and write the chunk starting at `from`. Returns the progress;
@@ -206,31 +254,13 @@ export async function runImportChunk(p: {
       stableImageNames: true,
       maxOrphanDeletes: CHUNK_LIMITS.maxOrphanDeletes,
       inTx: async (tx, rows) => {
-        // Same chunk twice at once: only the first one may write.
-        const [locked] = await tx
-          .select({ processed: importBatches.processedCount, undoneAt: importBatches.undoneAt })
-          .from(importBatches)
-          .where(eq(importBatches.id, batchId))
-          .for("update");
-        // Undone since loadRun(): writing now would leave problems the
-        // undo never saw.
-        if (locked?.undoneAt) throw new ImportWriteError(UNDONE_MESSAGE);
-        if (locked?.processed !== from) throw new Error("chunk already written");
-        const n = (s: ExecuteRow["status"]) => rows.filter((r) => r.status === s).length;
-        await tx
-          .update(importBatches)
-          .set({
-            processedCount: to,
-            report: sql`${importBatches.report} || ${JSON.stringify(rows.map(toReport))}::jsonb`,
-            createdCount: sql`${importBatches.createdCount} + ${n("created")}`,
-            updatedCount: sql`${importBatches.updatedCount} + ${n("updated")}`,
-            skippedCount: sql`${importBatches.skippedCount} + ${n("skipped")}`,
-            status: to >= total ? "done" : "running",
-            nextRow: to < total ? bundle.problems[to]!.sourcePath : null,
-            lastError: null,
-            updatedAt: new Date(),
-          })
-          .where(eq(importBatches.id, batchId));
+        await lockRun(tx, batchId, from);
+        await advanceRun(tx, batchId, {
+          to,
+          total,
+          nextRow: to < total ? bundle.problems[to]!.sourcePath : null,
+          rows: rows.map(toReport),
+        });
       },
     });
     return progressOf(await loadRun(batchId, ownerId));
@@ -247,8 +277,12 @@ export async function runImportChunk(p: {
 }
 
 /** Resume a stopped run from where it stopped. */
-export async function resumeRun(batchId: string, ownerId: string): Promise<ChunkProgress> {
-  const b = await loadRun(batchId, ownerId);
+export async function resumeRun(
+  batchId: string,
+  ownerId: string,
+  kind: ChunkedKind = "problems"
+): Promise<ChunkProgress> {
+  const b = await loadRun(batchId, ownerId, kind);
   if (b.status === "partial") {
     await db
       .update(importBatches)

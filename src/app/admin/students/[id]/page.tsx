@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Inbox, Layers } from "lucide-react";
+import { ArrowRight, Layers } from "lucide-react";
 import { getOwnerScope } from "@/lib/auth/scope";
 import { getStudentCard } from "@/lib/courses/grading";
-import { Button } from "@/components/ui/button";
 import { EmptyState, Panel, TableScroll } from "@/components/grafit";
 import { PageHeader } from "../../_components/page-header";
 import { GradeCells } from "../../courses/[id]/gradebook/grade-cells";
@@ -16,7 +15,7 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-/** 7.2.2: the student's results in each of this teacher's courses. */
+/** 7.2.2: the student's results in each course. */
 export default async function StudentCardPage({ params }: { params: Promise<{ id: string }> }) {
   const { ownerId } = await getOwnerScope();
   const card = await getStudentCard(ownerId, (await params).id);
@@ -49,18 +48,6 @@ export default async function StudentCardPage({ params }: { params: Promise<{ id
             </span>
             {student.tgUsername && <span className="chip mono">@{student.tgUsername}</span>}
           </>
-        }
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-11 flex-1 sm:h-[30px] sm:flex-none"
-            nativeButton={false}
-            render={<Link href={`/admin/submissions?student=${student.id}&status=all`} />}
-          >
-            <Inbox data-icon="inline-start" />
-            Topshiriqlari
-          </Button>
         }
       />
 
@@ -172,8 +159,7 @@ export default async function StudentCardPage({ params }: { params: Promise<{ id
             ))}
           </div>
           <p className="subtle text-[12px]">
-            <span className="mono">M</span> — masala, <span className="mono">T</span> — test ·{" "}
-            <span className="mono">?</span> baholanmagan · <span className="mono">↺</span> qaytarilgan
+            <span className="mono">M</span> — masala, <span className="mono">T</span> — test
           </p>
         </>
       )}

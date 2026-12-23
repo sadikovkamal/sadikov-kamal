@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
+import { startAppUrl } from "@/lib/sales/links";
 import { invites, studentRequests, students, teacherStudents, users } from "@/db/schema";
 
 export interface StudentRow {
@@ -82,32 +83,4 @@ export async function listActiveInvites(ownerId: string, courseId: string | null
 }
 
 /** `https://t.me/<bot>?startapp=<token>`, or null without TELEGRAM_BOT_USERNAME. */
-export function inviteUrl(token: string): string | null {
-  const bot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "");
-  return bot ? `https://t.me/${bot}?startapp=${token}` : null;
-}
-
-export interface TelegramRoles {
-  /** Active (not blocked) teacher account with this telegram_id. */
-  teacher: { id: string; fullName: string } | null;
-  student: { id: string } | null;
-}
-
-/** Who a Telegram account is in this app. Looked up on every request. */
-export async function findTelegramRoles(telegramId: number): Promise<TelegramRoles> {
-  const [[teacher], [student]] = await Promise.all([
-    db
-      .select({ id: users.id, fullName: users.fullName })
-      .from(users)
-      .where(
-        and(eq(users.telegramId, telegramId), eq(users.isTeacher, true), isNull(users.disabledAt))
-      )
-      .limit(1),
-    db
-      .select({ id: students.id })
-      .from(students)
-      .where(eq(students.telegramId, telegramId))
-      .limit(1),
-  ]);
-  return { teacher: teacher ?? null, student: student ?? null };
-}
+export const inviteUrl = (token: string): string | null => startAppUrl(token);

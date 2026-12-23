@@ -20,7 +20,7 @@ const CRON_ROUTES: Record<string, string> = {
   "0 5 * * *": "/api/cron/cleanup-login-attempts",
   "0 * * * *": "/api/cron/due-reminders",
   // 14:00 UTC = 19:00 Tashkent.
-  "0 14 * * *": "/api/cron/teacher-digest",
+  "0 14 * * *": "/api/cron/mentor-digest",
 };
 
 const worker = {

@@ -94,7 +94,7 @@ export async function loginAction(formData: FormData): Promise<LoginResult | voi
 
   // --- Rate limit ----------------------------------------------------------
   // Tight limit per (email, IP); looser ones per IP and per email, so
-  // nobody can lock a teacher out from elsewhere by guessing against
+  // nobody can lock the admin out from elsewhere by guessing against
   // their address, yet a distributed guess run still hits a ceiling.
   // The attempt is recorded BEFORE counting (the count includes it), so a
   // parallel burst can't all pass the check; and before bcrypt, so a
@@ -147,7 +147,8 @@ export async function loginAction(formData: FormData): Promise<LoginResult | voi
     : await bcrypt.compare(password, getDummyHash());
 
   // A blocked account gets the same generic message as a wrong password.
-  if (!user || !passwordOk || user.disabledAt) {
+  // So does a former teacher account: the panel has one admin.
+  if (!user || !passwordOk || user.disabledAt || !user.isAdmin) {
     // Under attack each try needs a fresh challenge (tokens are single-use).
     return {
       error: "Email yoki parol noto'g'ri",

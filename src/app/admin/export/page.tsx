@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { FileDown } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth";
-import { getViewedTeacher } from "@/lib/auth/scope";
+import { eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { problems } from "@/db/schema";
+import { getOwnerScope } from "@/lib/auth/scope";
 import { EXPORT_ENABLED } from "@/lib/export/config";
 import { loadTaxonomy } from "@/lib/export/problems";
-import { listTeachers } from "@/lib/teachers/queries";
 import { EmptyState } from "@/components/grafit";
 import { PageHeader } from "../_components/page-header";
 import { ExportClient, type Option } from "./export-client";
@@ -41,15 +42,10 @@ function treeOptions(nodes: TreeNode[]): Option[] {
 }
 
 /**
- * Temporary export page (src/lib/export/config.ts). Admin only: the
- * page shows a 403 notice to anyone else and every /api/admin/export/*
- * route answers 403 on its own.
+ * Temporary export page (src/lib/export/config.ts). Admin only,
+ * like every /api/admin/export/* route.
  */
-export default async function ExportPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function ExportPage() {
   const header = (
     <PageHeader
       eyebrow="Kontent"
@@ -67,51 +63,16 @@ export default async function ExportPage({
       </div>
     );
   }
-  const user = await getCurrentUser();
-  if (!user?.isAdmin) {
-    return (
-      <div className="flex flex-col gap-5">
-        {header}
-        <div className="card">
-          <EmptyState icon={<FileDown />} title="403 — ruxsat yo'q">
-            Eksport faqat admin uchun.
-          </EmptyState>
-        </div>
-      </div>
-    );
-  }
-
-  const sp = await searchParams;
-  const teachers = (await listTeachers()).filter((t) => !t.disabledAt || t.problemCount > 0);
-  const wanted = typeof sp.owner === "string" ? sp.owner : null;
-  const viewed = await getViewedTeacher();
-  const owner =
-    teachers.find((t) => t.id === wanted) ??
-    teachers.find((t) => t.id === viewed?.id) ??
-    teachers.find((t) => t.id === user.id) ??
-    teachers.find((t) => t.problemCount > 0) ??
-    teachers[0];
-
-  if (!owner) {
-    return (
-      <div className="flex flex-col gap-5">
-        {header}
-        <div className="card">
-          <EmptyState icon={<FileDown />} title="O'qituvchi yo'q" />
-        </div>
-      </div>
-    );
-  }
-
-  const taxo = await loadTaxonomy(owner.id);
+  const { ownerId } = await getOwnerScope();
+  const [[count], taxo] = await Promise.all([
+    db.select({ n: sql<number>`count(*)::int` }).from(problems).where(eq(problems.createdBy, ownerId)),
+    loadTaxonomy(ownerId),
+  ]);
   return (
     <div className="flex flex-col gap-5">
       {header}
       <ExportClient
-        teachers={teachers.map((t) => ({ id: t.id, label: `${t.fullName} — ${t.problemCount} ta masala` }))}
-        ownerId={owner.id}
-        ownerName={owner.fullName}
-        problemCount={owner.problemCount}
+        problemCount={count?.n ?? 0}
         sources={treeOptions(taxo.sources)}
         topics={treeOptions(taxo.topics)}
         ageCategories={taxo.ageCategories.map((a) => ({ id: a.id, label: `${a.code} · ${a.name}` }))}

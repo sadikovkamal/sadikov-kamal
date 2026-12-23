@@ -54,7 +54,7 @@ export default async function StudentsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const [students, requests, invites, sp] = await Promise.all([
     listStudents(ownerId),
     listStudentRequests(ownerId),
@@ -115,7 +115,7 @@ export default async function StudentsPage({
         title="O'quvchilar"
         subtitle="O'quvchilar Telegram Mini App orqali o'qiydi. Ism-familiyani siz kiritasiz."
         actions={
-          !readOnly && (
+          (
             <>
               {canInvite && <CreateInviteButton />}
               <AddStudentButton />
@@ -238,9 +238,7 @@ export default async function StudentsPage({
                           {formatDate(s.createdAt)}
                         </td>
                         <td className="py-1.5 text-right">
-                          {!readOnly && (
-                            <StudentRowActions student={{ id: s.id, fullName: s.fullName }} />
-                          )}
+                          <StudentRowActions student={{ id: s.id, fullName: s.fullName }} />
                         </td>
                       </tr>
                     );
@@ -277,11 +275,9 @@ export default async function StudentsPage({
                     <StatusChip tone={st.tone}>{st.label}</StatusChip>
                     <span className="mono subtle text-[11.5px]">{formatDate(s.createdAt)}</span>
                   </div>
-                  {!readOnly && (
-                    <div className="border-t border-line pt-2">
+                  <div className="border-t border-line pt-2">
                       <StudentRowActions student={{ id: s.id, fullName: s.fullName }} />
                     </div>
-                  )}
                 </li>
               );
             })}
@@ -335,7 +331,7 @@ export default async function StudentsPage({
                     {r.telegramId} · {formatDate(r.createdAt)}
                   </span>
                 </span>
-                {!readOnly && <RequestRowActions id={r.id} fullName={r.fullName} />}
+                <RequestRowActions id={r.id} fullName={r.fullName} />
               </li>
             ))}
           </ul>
@@ -383,7 +379,7 @@ export default async function StudentsPage({
                       <i style={{ width: `${Math.max(pct, 2)}%` }} />
                     </span>
                   </div>
-                  {!readOnly && <InviteRowActions id={inv.id} url={inviteUrl(inv.token)!} />}
+                  <InviteRowActions id={inv.id} url={inviteUrl(inv.token)!} />
                 </li>
               );
             })}

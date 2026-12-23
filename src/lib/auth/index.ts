@@ -30,29 +30,14 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   return result?.user ?? null;
 });
 
-export type Role = "admin" | "teacher";
-
-function hasRole(user: User, role: Role): boolean {
-  return role === "admin" ? user.isAdmin : user.isTeacher;
-}
-
-/** Where a logged-in user lands when a page isn't theirs. */
-export function homePathFor(user: User): string {
-  if (user.isTeacher) return "/admin";
-  if (user.isAdmin) return "/admin/platform";
-  return "/";
-}
-
 /**
- * Use in role-gated server components, actions and route handlers.
- * Redirects to /login if no user, or to the user's home if they lack
- * the role. Teacher-data pages go through `@/lib/auth/scope` instead,
- * which also handles the admin's read-only "view as" mode.
+ * Gate for admin-only routes and actions that don't need an owner id.
+ * Redirects to /login without a session, home for any other account.
  */
-export async function requireRole(role: Role): Promise<User> {
+export async function requireAdmin(): Promise<User> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (!hasRole(user, role)) redirect(homePathFor(user));
+  if (!user.isAdmin) redirect("/");
   return user;
 }
 

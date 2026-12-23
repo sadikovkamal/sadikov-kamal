@@ -31,7 +31,7 @@ export const stepProgress = pgTable(
       .notNull()
       .references(() => courseSteps.id, { onDelete: "cascade" }),
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
-    /** Roadmap §2 "bajarilgan": text/video on open, test answered, problem submitted. */
+    /** Roadmap §2 "bajarilgan": text/video on open, test answered, problem marked solved or graded. */
     completedAt: timestamp("completed_at", { withTimezone: true }),
   },
   (t) => [
@@ -62,6 +62,10 @@ export const submissions = pgTable(
     status: text("status", { enum: SUBMISSION_STATUSES }).notNull().default("submitted"),
     comment: text("comment"),
     gradedBy: uuid("graded_by").references(() => users.id, { onDelete: "set null" }),
+    /** Since 0039 grades come from the student's mentor (a Telegram account). */
+    gradedByMentorId: uuid("graded_by_mentor_id").references(() => students.id, {
+      onDelete: "set null",
+    }),
     gradedAt: timestamp("graded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

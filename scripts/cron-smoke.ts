@@ -16,7 +16,7 @@ const ROUTES = [
   "/api/cron/cleanup-sessions",
   "/api/cron/cleanup-login-attempts",
   "/api/cron/due-reminders",
-  "/api/cron/teacher-digest",
+  "/api/cron/mentor-digest",
 ];
 
 function assert(cond: unknown, msg: string): asserts cond {

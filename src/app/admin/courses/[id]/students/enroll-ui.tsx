@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Search, UserMinus } from "lucide-react";
+import { GraduationCap, Search, UserMinus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { enrollStudentsAction, unenrollStudentAction } from "../../_actions";
+import { enrollStudentsAction, removeMentorAction, unenrollStudentAction } from "../../_actions";
 import { ErrorText, useAction } from "../../course-ui";
 import { useConfirm } from "@/components/confirm-dialog";
 
@@ -149,5 +149,34 @@ export function UnenrollButton({
       </Button>
       {confirmDialog}
     </>
+  );
+}
+
+/** The student's mentor (sees the answers); the admin can take the right away. */
+export function MentorChip({ courseId, studentId, name }: { courseId: string; studentId: string; name: string }) {
+  const { error, isPending, run } = useAction();
+  const { confirm, confirmDialog } = useConfirm();
+  return (
+    <span className="chip max-w-[220px] gap-1 pr-0.5" title={`Ustoz: ${name}`}>
+      <GraduationCap className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{error ?? name}</span>
+      <button
+        type="button"
+        className="flex size-5 shrink-0 items-center justify-center rounded text-ink3 hover:text-err"
+        aria-label={`${name}ni ustozlikdan olib tashlash`}
+        disabled={isPending}
+        onClick={async () => {
+          const ok = await confirm({
+            title: `${name} ustozlikdan olib tashlansinmi?`,
+            description: "U javob va yechimlarni ko'rmay qoladi. O'quvchi boshqa ustozga havola yuborishi mumkin.",
+            confirmLabel: "Olib tashlash",
+          });
+          if (ok) run(() => removeMentorAction({ courseId, studentId }), null, "Ustoz olib tashlandi");
+        }}
+      >
+        <X className="size-3" aria-hidden />
+      </button>
+      {confirmDialog}
+    </span>
   );
 }

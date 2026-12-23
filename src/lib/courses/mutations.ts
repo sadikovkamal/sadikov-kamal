@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { notifyEnrolled } from "./notifications";
 import {
   courses,
+  courseChapters,
   courseEnrollments,
   courseSteps,
   problems,
@@ -126,10 +127,15 @@ export type CourseSettings = Pick<
   Course,
   | "title"
   | "descriptionMd"
+  | "programId"
+  | "outcome"
+  | "requires"
   | "sequentialUnlock"
   | "solutionVisibility"
   | "completionRule"
   | "maxAttempts"
+  | "priceUzs"
+  | "priceStars"
 >;
 
 export async function updateCourse(
@@ -144,11 +150,24 @@ export async function updateCourse(
         title: courses.title,
         firstPublishedAt: courses.firstPublishedAt,
         completionRule: courses.completionRule,
+        programId: courses.programId,
       })
       .from(courses)
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)))
       .for("update");
     if (!before) throw new CourseRuleError("Kurs topilmadi");
+    let position: number | undefined;
+    if (input.programId !== undefined && input.programId !== before.programId) {
+      // In its new program (or among the courses without one) it goes last.
+      const [target] = (await tx.execute(sql`
+        SELECT (${input.programId}::uuid IS NULL
+                OR EXISTS (SELECT 1 FROM course_programs WHERE id = ${input.programId}::uuid AND owner_id = ${ownerId})) AS ok,
+               (SELECT coalesce(max(position) + 1, 0)::int FROM courses
+                WHERE owner_id = ${ownerId} AND program_id IS NOT DISTINCT FROM ${input.programId}::uuid) AS position
+      `)) as unknown as Array<{ ok: boolean; position: number }>;
+      if (!target!.ok) throw new CourseRuleError("Katta kurs topilmadi");
+      position = target!.position;
+    }
     // Only the very first publication announces the course: draft →
     // published → draft → published must not message everyone again.
     const firstPublish = input.status === "published" && before.firstPublishedAt === null;
@@ -156,13 +175,14 @@ export async function updateCourse(
       .update(courses)
       .set({
         ...input,
+        ...(position === undefined ? {} : { position }),
         ...(firstPublish ? { firstPublishedAt: new Date() } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(courses.id, courseId), eq(courses.ownerId, ownerId)));
-    // "passed" → "attempt": every step already answered now counts as done,
-    // else a wrong answer or an ungraded solution sent under the old rule
-    // would keep a sequential course locked. ("attempt" → "passed" keeps
+    // "passed" → "attempt": every test already answered now counts as done,
+    // else a wrong answer given under the old rule would keep a sequential
+    // course locked. ("attempt" → "passed" keeps
     // the progress students already have.)
     if (input.completionRule === "attempt" && before.completionRule !== "attempt") {
       await tx.execute(sql`
@@ -173,7 +193,7 @@ export async function updateCourse(
         JOIN course_points p ON p.id = s.point_id
         JOIN course_stages st ON st.id = p.stage_id
         JOIN course_chapters ch ON ch.id = st.chapter_id
-        WHERE ch.course_id = ${courseId}
+        WHERE ch.course_id = ${courseId} AND sub.kind = 'test'
         ON CONFLICT (student_id, step_id)
         DO UPDATE SET completed_at = coalesce(step_progress.completed_at, excluded.completed_at)
       `);
@@ -218,6 +238,18 @@ export async function addNode(
   });
 }
 
+/** What a chapter promises, and whether it is an extra one (progress-rule.ts). */
+export async function updateChapter(
+  ownerId: string,
+  id: string,
+  input: { outcome: string | null; optional: boolean }
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await ownedCourseOf(tx, ownerId, "chapter", id);
+    await tx.update(courseChapters).set(input).where(eq(courseChapters.id, id));
+  });
+}
+
 export async function renameNode(
   ownerId: string,
   level: Exclude<NodeLevel, "step">,
@@ -245,7 +277,7 @@ export async function deleteNode(
     if (withSubs.length > 0) {
       if (level !== "step") {
         throw new CourseRuleError(
-          "Ichida topshiriqlari bor steplar bor. Avval ularni yashiring yoki boshqa joyga ko'chiring."
+          "Ichida o'quvchilar bajargan qadamlar bor. Avval ularni yashiring yoki boshqa joyga ko'chiring."
         );
       }
       await tx.update(courseSteps).set({ hiddenAt: new Date() }).where(eq(courseSteps.id, id));
@@ -519,8 +551,9 @@ export async function unenrollStudent(
  * Copy `ownerId`'s course: settings and the whole tree (chapters → stages →
  * points → visible steps), as a new draft titled "… (nusxa)". Not copied:
  * students, enrollments, invites, submissions, progress and step deadlines
- * (a new group gets new dates). Bank problems/tests are referenced, as in
- * the original; text-step images keep pointing at the same files.
+ * (a new group gets new dates), nor the import ids (`external_id`,
+ * `import_batch_id`: they name the original). Bank problems/tests are
+ * referenced, as in the original; text-step images keep pointing at the same files.
  */
 export async function copyCourse(ownerId: string, courseId: string): Promise<string> {
   return db.transaction(async (tx) => {
@@ -539,6 +572,10 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
         solutionVisibility: src.solutionVisibility,
         completionRule: src.completionRule,
         maxAttempts: src.maxAttempts,
+        programId: src.programId,
+        position: src.position,
+        outcome: src.outcome,
+        requires: src.requires,
       })
       .returning({ id: courses.id });
     const newId = copy!.id;
@@ -547,24 +584,34 @@ export async function copyCourse(ownerId: string, courseId: string): Promise<str
     // the old id → new id map needs no RETURNING round trip per row.
     const copyLevel = async (level: Exclude<NodeLevel, "step">, parentMap: Map<string, string>) => {
       const { table, parent } = LEVEL[level];
+      const extra = sql.raw(level === "chapter" ? ", outcome, optional" : "");
       const map = new Map<string, string>();
       if (parentMap.size === 0) return map;
       const olds = sql.join([...parentMap.keys()].map((id) => sql`${id}::uuid`), sql`, `);
       const rows = (await tx.execute(sql`
-        SELECT id, ${sql.raw(parent)} AS parent_id, title, position FROM ${sql.raw(table)}
+        SELECT id, ${sql.raw(parent)} AS parent_id, title, position${extra} FROM ${sql.raw(table)}
         WHERE ${sql.raw(parent)} IN (${olds}) ORDER BY position, id
-      `)) as unknown as Array<{ id: string; parent_id: string; title: string; position: number }>;
+      `)) as unknown as Array<{
+        id: string;
+        parent_id: string;
+        title: string;
+        position: number;
+        outcome?: string | null;
+        optional?: boolean;
+      }>;
       if (rows.length === 0) return map;
       for (const r of rows) map.set(r.id, crypto.randomUUID());
       const values = sql.join(
         rows.map(
           (r) =>
-            sql`(${map.get(r.id)!}::uuid, ${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position}::int)`
+            sql`(${map.get(r.id)!}::uuid, ${parentMap.get(r.parent_id)!}::uuid, ${r.title}, ${r.position}::int${
+              level === "chapter" ? sql`, ${r.outcome ?? null}::text, ${r.optional ?? false}::boolean` : sql``
+            })`
         ),
         sql`, `
       );
       await tx.execute(sql`
-        INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position) VALUES ${values}
+        INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position${extra}) VALUES ${values}
       `);
       return map;
     };

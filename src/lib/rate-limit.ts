@@ -15,11 +15,15 @@ export const LIMITS = {
   api: { max: 120, windowSec: 60 },
   /** Test answers, per student. */
   answer: { max: 20, windowSec: 60 },
-  /** Photo solution uploads, per student. */
-  submit: { max: 10, windowSec: 10 * 60 },
-  /** Adding a student by Telegram ID from the web panel, per teacher —
+  /** Promo code tries, per student: codes must not be guessable. */
+  promo: { max: 20, windowSec: 10 * 60 },
+  /** Orders / invoice links, per student. */
+  order: { max: 15, windowSec: 10 * 60 },
+  /** Adding a student by Telegram ID from the web panel —
    *  each add makes the bot message that account. */
   addStudent: { max: 30, windowSec: 10 * 60 },
+  /** Current-password checks on /admin/settings. */
+  password: { max: 10, windowSec: 10 * 60 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

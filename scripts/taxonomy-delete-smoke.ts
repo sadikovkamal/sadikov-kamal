@@ -54,11 +54,11 @@ async function nextProblemCode(): Promise<string> {
 async function main() {
   const [admin] = await db
     .insert(users)
-    .values({ email: `tdel-${tag}@smoke.test`, passwordHash: "x", fullName: `TDel ${tag}`, isTeacher: true, isAdmin: true })
+    .values({ email: `tdel-${tag}@smoke.test`, passwordHash: "x", fullName: `TDel ${tag}` })
     .returning();
   const [other] = await db
     .insert(users)
-    .values({ email: `tdel-o-${tag}@smoke.test`, passwordHash: "x", fullName: `TDel O ${tag}`, isTeacher: true })
+    .values({ email: `tdel-o-${tag}@smoke.test`, passwordHash: "x", fullName: `TDel O ${tag}` })
     .returning();
   const A = admin!.id;
   const O = other!.id;
@@ -93,11 +93,10 @@ async function main() {
 
   try {
     // ---- 0. Gate -------------------------------------------------------
-    assert(deleteGateError(null, false) !== null, "guest refused");
-    assert(deleteGateError({ isAdmin: false, isTeacher: true }, false) === "Bu amal faqat admin uchun", "teacher refused");
-    assert(deleteGateError({ isAdmin: true, isTeacher: true }, true) !== null, "view mode refused");
-    assert(deleteGateError({ isAdmin: true, isTeacher: true }, false) === null, "admin allowed");
-    console.log("[0] gate: guest / non-admin teacher / view mode refused, admin allowed");
+    assert(deleteGateError(null) !== null, "guest refused");
+    assert(deleteGateError({ isAdmin: false }) === "Bu amal faqat admin uchun", "non-admin refused");
+    assert(deleteGateError({ isAdmin: true }) === null, "admin allowed");
+    console.log("[0] gate: guest / non-admin refused, admin allowed");
 
     // ---- 1. Lift (default) --------------------------------------------
     //  R ─ B ─ C ─ E          R ─ D

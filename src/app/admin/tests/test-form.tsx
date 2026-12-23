@@ -51,14 +51,12 @@ export function TestForm({
   defaultValues,
   topicsAvailable,
   ageCategoriesAvailable,
-  readOnly = false,
 }: {
   /** Set when editing. */
   code?: string;
   defaultValues: TestFormValues;
   topicsAvailable: Topic[];
   ageCategoriesAvailable: AgeCategory[];
-  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(defaultValues.kind);
@@ -96,7 +94,7 @@ export function TestForm({
   const [cleanSnapshot, setCleanSnapshot] = useState(snapshot);
   const dirty = snapshot !== cleanSnapshot;
   // Creating ends in a redirect; stand down while that save is in flight.
-  const { guardDialog, confirmLeave } = useUnsavedGuard(dirty && !readOnly && !saving);
+  const { guardDialog, confirmLeave } = useUnsavedGuard(dirty && !saving);
 
   const patchOption = (key: string, patch: Partial<OptionRow>) =>
     setOptions((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -380,7 +378,7 @@ export function TestForm({
             type="button"
             className="btn g max-sm:h-11 max-sm:flex-1"
             onClick={async () => {
-              if (!readOnly && !(await confirmLeave())) return;
+              if (!(await confirmLeave())) return;
               router.back();
             }}
             disabled={saving}
@@ -390,7 +388,7 @@ export function TestForm({
           <button
             type="submit"
             className="btn p min-w-32 max-sm:h-11 max-sm:flex-1"
-            disabled={saving || readOnly}
+            disabled={saving}
           >
             {saving && <span className="spin border-white/35 border-t-white" aria-hidden />}
             {saving ? "Saqlanmoqda" : code ? "Saqlash" : "Yaratish"}

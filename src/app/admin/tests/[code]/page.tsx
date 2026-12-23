@@ -26,7 +26,7 @@ export default async function EditTestPage({
 }: {
   params: Promise<{ code: string }>;
 }) {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const { code } = await params;
   const [q, { topicsAvailable, ageCategoriesAvailable }] = await Promise.all([
     getTestByCode(ownerId, code),
@@ -50,13 +50,12 @@ export default async function EditTestPage({
             </span>
           </>
         }
-        actions={!readOnly ? <DeleteTestButton code={q.code} /> : undefined}
+        actions={<DeleteTestButton code={q.code} />}
       />
 
       <div className="rise d1 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <TestForm
           code={q.code}
-          readOnly={readOnly}
           defaultValues={{
             kind: q.kind,
             bodyMd: q.bodyMd,

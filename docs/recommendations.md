@@ -1,5 +1,9 @@
 # Loyihani yaxshilash bo'yicha tavsiyalar (2026-12-05)
 
+> 2026-12-22 dan boshlab platformada bitta admin bor va o'quvchi rasm
+> yubormaydi (`HANDOFF.md`): o'qituvchilar, rasm yuborish va topshiriqlar
+> navbatiga oid bandlar eskirgan.
+
 To'liq auditdan keyin tayyorlandi. Audit rejasi va bajarilgan ishlar:
 [`superpowers/plans/2026-12-05-full-audit.md`](superpowers/plans/2026-12-05-full-audit.md).
 

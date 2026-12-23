@@ -28,6 +28,12 @@ interface WebApp {
   disableClosingConfirmation?(): void;
   /** Bot API 7.7+: stop a downward drag from minimizing the app. */
   disableVerticalSwipes?(): void;
+  /** Bot API 6.1+: the native payment sheet for a createInvoiceLink URL. */
+  openInvoice?(url: string, cb?: (status: InvoiceStatus) => void): void;
+  /** Bot API 6.9+: ask to let the bot message this user. */
+  requestWriteAccess?(cb?: (allowed: boolean) => void): void;
+  /** Bot API 6.1+: open a t.me link inside Telegram. */
+  openTelegramLink?(url: string): void;
   showConfirm?(message: string, cb?: (ok: boolean) => void): void;
   HapticFeedback?: {
     impactOccurred(style: "light" | "medium" | "heavy"): void;
@@ -51,6 +57,8 @@ interface WebApp {
     offClick(cb: () => void): void;
   };
 }
+
+export type InvoiceStatus = "paid" | "cancelled" | "failed" | "pending";
 
 declare global {
   interface Window {
@@ -228,7 +236,7 @@ export function useTelegram(): TelegramContextValue {
 }
 
 /**
- * While `dirty` (picked photos, a typed answer): Telegram asks before
+ * While `dirty` (a typed answer): Telegram asks before
  * closing the Mini App, so a stray swipe doesn't throw the draft away.
  */
 export function useClosingConfirmation(dirty: boolean) {
@@ -325,4 +333,17 @@ export function PrimaryAction({
       {busy ? "Yuborilmoqda…" : label}
     </button>
   );
+}
+
+/**
+ * Ask once to let the bot write to this user (results, new students to
+ * check). Someone who came by a link has never pressed /start, so the bot
+ * couldn't reach them. Telegram skips the popup when it is already allowed.
+ */
+export function askWriteAccess(webApp: WebApp | null): void {
+  try {
+    if (webApp?.isVersionAtLeast?.("6.9")) webApp.requestWriteAccess?.();
+  } catch {
+    /* old client or already asked */
+  }
 }

@@ -1,14 +1,13 @@
-// Phase 7 grading, end to end against a real DB with a fake bot token
-// and a stubbed Bot API (no Telegram):
-//   - grading queue: owner only, pending first, filters, status=all
-//   - grading view: problem, solutions, photos, attempts, late; foreign → null
-//   - grade / return: validation, re-grade, audit_log in the same tx,
-//     student notified; returned → the student can resubmit
-//   - teacher Mini App routes (/api/tg/teacher/submissions*): auth, queue,
-//     view + nextId, POST grade
-//   - "yangi yechim keldi" per submission vs the daily digest opt-in
-//   - gradebook + student card: cells, total, late, progress
-//   - crons: due reminders once per student × step × due date; teacher digest
+// Mentor ("ustoz") checking, end to end against a real DB with a fake bot
+// token and a stubbed Bot API (no Telegram):
+//   - naming the mentor by a one-time link: view, accept, single use,
+//     own link, expiry, replacement, removal by student / mentor / admin
+//   - only the mentor sees answers and solutions; strangers get 404
+//   - "Yechdim" → waiting; grade / return: validation, re-grade, audit,
+//     bot messages, the step's completion
+//   - tests can't be graded by hand
+//   - gradebook + student card on the admin panel
+//   - crons: due reminders once per due date; mentor digest
 // Throwaway rows are deleted in `finally`.
 //
 // Run: NODE_OPTIONS=--conditions=react-server npx tsx scripts/grading-smoke.ts
@@ -21,62 +20,48 @@ import { db } from "../src/db";
 import {
   ageCategories,
   auditLog,
+  courseEnrollments,
   courses,
   problems,
+  rateLimits,
   sources,
   students,
   submissions,
+  testQuestions,
   topics,
   users,
 } from "../src/db/schema";
 import { createProblemTx } from "../src/lib/problems/mutations";
 import { createSolutionTx } from "../src/lib/problems/solutions";
 import { addNode, addSteps, createCourse, enrollStudents, updateCourse, updateStep } from "../src/lib/courses/mutations";
-import { addStudent } from "../src/lib/students/mutations";
+import { addStudent, markBotStarted } from "../src/lib/students/mutations";
 import { createAgeCategory, createSource, createTopic } from "../src/lib/taxonomy/mutations";
-import {
-  GradingError,
-  getGradebook,
-  getStudentCard,
-  getSubmissionForGrading,
-  gradeSubmission,
-  listQueue,
-  nextPendingId,
-  parseQueueFilters,
-} from "../src/lib/courses/grading";
-import { sendDueReminders, sendTeacherDigests, setNotifyDigest } from "../src/lib/courses/notifications";
+import { getGradebook, getStudentCard } from "../src/lib/courses/grading";
+import { removeMentor } from "../src/lib/courses/mentor";
+import { sendDueReminders, sendMentorDigests } from "../src/lib/courses/notifications";
+import { createTestTx } from "../src/lib/tests/mutations";
+import { GET as courseRoute } from "../src/app/api/tg/student/courses/[id]/route";
+import { POST as linkRoute } from "../src/app/api/tg/student/courses/[id]/mentor/route";
 import { GET as stepRoute } from "../src/app/api/tg/student/steps/[id]/route";
-import { POST as submitRoute } from "../src/app/api/tg/student/steps/[id]/submit/route";
-import { GET as queueRoute } from "../src/app/api/tg/teacher/submissions/route";
-import { GET as oneRoute, POST as gradeRoute } from "../src/app/api/tg/teacher/submissions/[id]/route";
+import { POST as doneRoute } from "../src/app/api/tg/student/steps/[id]/done/route";
+import { GET as menteesRoute } from "../src/app/api/tg/mentor/route";
+import { GET as viewLink, POST as acceptLink } from "../src/app/api/tg/mentor/link/[token]/route";
+import { GET as menteeRoute, DELETE as leaveRoute } from "../src/app/api/tg/mentor/[student]/[course]/route";
+import { GET as menteeStepRoute, POST as gradeRoute } from "../src/app/api/tg/mentor/[student]/[course]/[step]/route";
 
 const TOKEN = "123456:FAKE-grading-smoke-token";
 process.env.TELEGRAM_BOT_TOKEN = TOKEN;
+process.env.TELEGRAM_BOT_USERNAME = "smoke_bot";
 
 // Background tasks (notify → waitUntil) are collected so the smoke can await them.
 const pendingTasks: Promise<unknown>[] = [];
 const flush = async () => {
   while (pendingTasks.length) await Promise.all(pendingTasks.splice(0));
 };
-// In-memory SUBMISSIONS bucket, exposed the way the Worker does.
-const bucket = new Map<string, Uint8Array>();
 (globalThis as Record<symbol, unknown>)[Symbol.for("__cloudflare-context__")] = {
   cf: undefined,
   ctx: { waitUntil: (p: Promise<unknown>) => pendingTasks.push(p) },
-  env: {
-    SUBMISSIONS: {
-      async put(key: string, value: Uint8Array) {
-        bucket.set(key, value);
-      },
-      async get(key: string) {
-        const v = bucket.get(key);
-        return v ? { body: new Response(v as BlobPart).body } : null;
-      },
-      async delete(keys: string | string[]) {
-        for (const k of [keys].flat()) bucket.delete(k);
-      },
-    },
-  },
+  env: {},
 };
 
 // Stubbed Bot API: every sendMessage is recorded and "delivered".
@@ -86,8 +71,6 @@ globalThis.fetch = (async (_url: string, init?: RequestInit) => {
   return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
 }) as typeof fetch;
 const to = (chatId: number) => sent.filter((m) => m.chat_id === chatId).map((m) => m.text);
-
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`assertion failed: ${msg}`);
@@ -104,35 +87,26 @@ function initData(telegramId: number): string {
   return new URLSearchParams({ ...fields, hash }).toString();
 }
 
-type Handler = (req: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
-
-async function call(
-  handler: Handler,
+/** Call a route handler as Telegram user `tgId`. */
+async function call<P extends Record<string, string>>(
+  handler: (req: Request, ctx: { params: Promise<P> }) => Promise<Response>,
   tgId: number,
-  id = "",
-  init: { json?: unknown; body?: BodyInit; query?: string } = {}
+  params: P,
+  json?: unknown
 ) {
   const headers = new Headers({ authorization: `tma ${initData(tgId)}` });
-  if (init.json !== undefined) headers.set("content-type", "application/json");
+  if (json !== undefined) headers.set("content-type", "application/json");
   const res = await handler(
-    new Request(`http://local.test/api/x/${id}${init.query ? `?${init.query}` : ""}`, {
-      method: init.json !== undefined || init.body ? "POST" : "GET",
+    new Request("http://local.test/api/x", {
+      method: json !== undefined ? "POST" : "GET",
       headers,
-      body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
+      body: json !== undefined ? JSON.stringify(json) : undefined,
     }),
-    { params: Promise.resolve({ id }) }
+    { params: Promise.resolve(params) }
   );
+  await flush();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- smoke reads loose JSON
   return { status: res.status, body: (await res.json()) as any };
-}
-
-async function refused(p: Promise<unknown>, status: number, re: RegExp) {
-  try {
-    await p;
-  } catch (e) {
-    return e instanceof GradingError && e.status === status && re.test(e.message);
-  }
-  return false;
 }
 
 const TAG = Date.now();
@@ -145,12 +119,13 @@ async function makeTeacher(n: number) {
       email: `grading-smoke-${n}-${TAG}@local.test`,
       passwordHash: "!unusable",
       fullName: `Grading smoke ${n}`,
-      isTeacher: true,
       telegramId: tg(n),
     })
     .returning({ id: users.id });
   return u!.id;
 }
+
+const tokenOf = (url: string) => /startapp=m_([A-Za-z0-9_-]{22})$/.exec(url)?.[1] ?? "";
 
 async function main() {
   const teacherIds: string[] = [];
@@ -166,194 +141,170 @@ async function main() {
     const tax = { topicIds: [topicId], ageCategoryIds: [ageId] };
     const p1 = (await createProblemTx({ bodyMd: "Birinchi masala", sourceId, ...tax }, A)).id;
     const p2 = (await createProblemTx({ bodyMd: "Ikkinchi masala", sourceId, ...tax }, A)).id;
+    await db.update(problems).set({ answerMd: "JAVOB-42" }).where(eq(problems.id, p1));
     await createSolutionTx(p1, "Yechim: $x = 2$", A);
-
-    // Course C: text + two problems; B's course E with one problem of its own.
-    const C = await createCourse(A, "Baholash kursi");
+    const test = await createTestTx(
+      { kind: "closed", bodyMd: "2+2?", options: [{ bodyMd: "4", isCorrect: true }, { bodyMd: "5", isCorrect: false }] },
+      A
+    );
+    const C = await createCourse(A, "Tekshirish kursi");
     const point = await addNode(A, "point", await addNode(A, "stage", await addNode(A, "chapter", C, "1-bob"), "Stage"), "Nuqta");
-    const [, sP1, sP2] = await addSteps(A, point, null, [
+    const [, sP1, sP2, sT] = await addSteps(A, point, null, [
       { kind: "text", bodyMd: "Kirish" },
       { kind: "problem", problemId: p1 },
       { kind: "problem", problemId: p2 },
+      { kind: "test", testQuestionId: test.id },
     ]);
     await updateStep(A, sP1!, { maxPoints: 5, dueAt: null });
     await updateStep(A, sP2!, { maxPoints: 3, dueAt: null });
     await updateCourse(A, C, { status: "published", sequentialUnlock: false, maxAttempts: null });
-    const taxB = {
-      topicIds: [await createTopic({ name: "TB", parentId: null, description: null }, B)],
-      ageCategoryIds: [await createAgeCategory({ name: "AB", description: null }, B)],
-    };
-    const sourceB = await createSource({ name: "SB", parentId: null, logoStorageKey: null, description: null }, B);
-    const pB = (await createProblemTx({ bodyMd: "B masalasi", sourceId: sourceB, ...taxB }, B)).id;
-    const E = await createCourse(B, "B kursi");
-    const [sE] = await addSteps(B, await addNode(B, "point", await addNode(B, "stage", await addNode(B, "chapter", E, "b"), "s"), "p"), null, [
-      { kind: "problem", problemId: pB },
-    ]);
-    await updateCourse(B, E, { status: "published", sequentialUnlock: false });
 
-    const s1 = tg(11), s2 = tg(12), s3 = tg(13);
-    tgIds.push(s1, s2, s3);
+    const [s1, s2, m1, m2, x] = [tg(11), tg(12), tg(21), tg(22), tg(31)];
+    tgIds.push(s1, s2, m1, m2, x);
     const S1 = await addStudent(A, { telegramId: s1, fullName: "Ali" });
     const S2 = await addStudent(A, { telegramId: s2, fullName: "Vali" });
-    const S3 = await addStudent(B, { telegramId: s3, fullName: "Bek" });
     await enrollStudents(A, C, [S1, S2]);
-    await enrollStudents(B, E, [S3]);
     await flush();
-
-    const form = () => {
-      const f = new FormData();
-      f.append("images", new Blob([PNG as BlobPart]), "x.png");
-      return f;
-    };
-    const submit = async (tgId: number, stepId: string) => {
-      const r = await call(submitRoute, tgId, stepId, { body: form() });
-      await flush();
-      return r;
+    const at = { student: S1, course: C };
+    const newLink = async (tgId: number) => {
+      const r = await call(linkRoute, tgId, { id: C }, { action: "link" });
+      assert(r.status === 200, `link ${JSON.stringify(r)}`);
+      return tokenOf(r.body.url);
     };
 
-    // ---- [1] new submission → teacher message (unless digest) ---------------
+    // ---- [1] naming the mentor --------------------------------------------------
+    assert((await call(linkRoute, x, { id: C }, { action: "link" })).status === 404, "not enrolled → no link");
+    const token = await newLink(s1);
+    assert(token.length === 22 && (await newLink(s1)) === token, "an unused link is given again");
+    const v = await call(viewLink, m1, { token });
+    assert(v.status === 200 && v.body.studentName === "Ali" && v.body.own === false, "link shows who asks");
+    assert((await call(viewLink, s1, { token })).body.own === true, "own link flagged");
+    assert((await call(acceptLink, s1, { token }, {})).status === 409, "nobody mentors themselves");
+    assert((await call(menteeRoute, m1, at)).status === 404, "nothing before accepting");
     sent.length = 0;
-    const a1 = await submit(s1, sP1!);
-    assert(a1.status === 200 && a1.body.submissionId, "S1 submits P1");
-    assert(to(tg(1)).some((t) => /Yangi yechim keldi: Ali/.test(t) && t.includes("Baholash kursi")), "teacher told about the new solution");
-    await setNotifyDigest(A, true);
+    const race = await Promise.all([call(acceptLink, m1, { token }, {}), call(acceptLink, m2, { token }, {})]);
+    const statuses = race.map((r) => r.status);
+    assert(statuses.filter((n) => n === 200).length === 1, `one link, one mentor (${statuses})`);
+    const [M, other] = statuses[0] === 200 ? [m1, m2] : [m2, m1];
+    assert(to(s1).some((t) => /ustozingiz bo'ldi/.test(t)), "student told");
+    assert(to(tg(1)).some((t) => /Ustoz belgilandi: Ali/.test(t)), "admin told who sees the answers");
+    assert((await call(acceptLink, other, { token }, {})).status === 404, "the link is used up");
+    const [setAudit] = await db.select().from(auditLog).where(and(eq(auditLog.targetId, S1), eq(auditLog.action, "mentor.set")));
+    assert((setAudit?.details as { mentorTelegramId?: number })?.mentorTelegramId === M, "audited with the mentor's Telegram ID");
+    assert((await call(courseRoute, s1, { id: C })).body.course?.mentorName !== null, "student sees the mentor");
+    console.log("[1] mentor link: one-time, race-safe, not oneself, announced and audited");
+
+    // ---- [2] who sees the answers ------------------------------------------------
+    const seen = await call(menteeStepRoute, M, { ...at, step: sP1! });
+    assert(seen.status === 200 && seen.body.answerMd === "JAVOB-42" && /x = 2/.test(seen.body.solutions[0]), "mentor sees answer + solution");
+    for (const [who, id] of [["student", s1], ["classmate", s2], ["other", other], ["stranger", x]] as const) {
+      assert((await call(menteeStepRoute, id, { ...at, step: sP1! })).status === 404, `${who} → 404`);
+      assert((await call(gradeRoute, id, { ...at, step: sP1! }, { action: "grade", score: 5 })).status === 404, `${who} can't grade`);
+    }
+    assert((await call(menteeStepRoute, M, { student: S2, course: C, step: sP1! })).status === 404, "not this mentor's student → 404");
+    assert(!JSON.stringify((await call(stepRoute, s1, { id: sP1! })).body).includes("JAVOB"), "student never gets the answer");
+    const tv = await call(menteeStepRoute, M, { ...at, step: sT! });
+    assert(tv.body.test.options.some((o: { isCorrect: boolean }) => o.isCorrect), "tests show the key to the mentor");
+    console.log("[2] answers: the mentor only");
+
+    // ---- [3] Yechdim → grade / return ------------------------------------------------
+    await call(doneRoute, s1, { id: sP1! }, { done: true });
+    const list = (await call(menteesRoute as never, M, {})).body.mentees;
+    assert(list.length === 1 && list[0].waiting === 1 && list[0].studentName === "Ali", "one solved problem waits");
+    const grade = (json: unknown, step = sP1!) => call(gradeRoute, M, { ...at, step }, json);
+    const bad: [unknown, RegExp][] = [
+      [{ action: "nuke" }, /amal/],
+      [{ action: "grade", score: 6 }, /0 dan 5/],
+      [{ action: "grade", score: -1 }, /0 dan 5/],
+      [{ action: "grade", score: "abc" }, /0 dan 5/],
+      [{ action: "grade" }, /0 dan 5/],
+      [{ action: "return", comment: "  " }, /sabab/],
+      [{ action: "grade", score: 1, comment: "x".repeat(2001) }, /2000/],
+    ];
+    for (const [json, re] of bad) {
+      const r = await grade(json);
+      assert(r.status === 400 && re.test(r.body.error), `refused ${JSON.stringify(json).slice(0, 60)} (${JSON.stringify(r.body)})`);
+    }
+    assert((await grade({ action: "grade", score: 1 }, sT!)).status === 400, "tests are graded automatically");
+    const subs = () => db.select().from(submissions).where(eq(submissions.studentId, S1));
+    assert((await subs()).length === 0, "refusals write nothing");
     sent.length = 0;
-    const b1 = await submit(s2, sP1!);
-    assert(b1.status === 200, "S2 submits P1");
-    assert(to(tg(1)).length === 0, "digest on → no per-submission message");
-    await new Promise((r) => setTimeout(r, 20));
-    const a2 = await submit(s1, sP2!);
-    assert(a2.status === 200, "S1 submits P2");
-    assert((await submit(s3, sE!)).status === 200, "S3 submits to B's course");
-    console.log("[1] 'yangi yechim keldi' per submission; digest opt-in silences it");
-
-    // ---- [2] queue ----------------------------------------------------------------
-    const pending = parseQueueFilters(() => null);
-    const q = await listQueue(A, pending);
-    assert(q.length === 3, `A sees 3 waiting (${q.length})`);
-    assert(q.map((r) => r.id).join() === [a1, b1, a2].map((r) => r.body.submissionId).join(), "oldest waiting first");
-    assert(q.every((r) => r.courseId === C && r.status === "submitted"), "only A's course, only waiting");
-    assert(q.find((r) => r.studentId === S1)?.studentName === "Ali", "teacher's name for the student");
-    assert((await listQueue(B, pending)).length === 1, "B sees only its own");
-    assert((await listQueue(A, parseQueueFilters((k) => ({ step: sP2!, course: C } as Record<string, string>)[k]))).length === 1, "step filter");
-    assert((await listQueue(A, parseQueueFilters((k) => (k === "student" ? S2 : null)))).length === 1, "student filter");
-    assert((await listQueue(A, parseQueueFilters((k) => (k === "course" ? "' OR 1=1 --" : null)))).length === 3, "garbage id dropped");
-    assert((await nextPendingId(A, pending, a1.body.submissionId)) === b1.body.submissionId, "next waiting after the first");
-    console.log("[2] queue: owner only, oldest first, filters, next");
-
-    // ---- [3] grading view ----------------------------------------------------------
-    const v = await getSubmissionForGrading(A, a1.body.submissionId);
-    assert(v && v.problemBodyMd === "Birinchi masala" && v.maxPoints === 5, "problem + max points");
-    assert(v.solutions.length === 1 && /x = 2/.test(v.solutions[0]!), "teacher sees the solution");
-    assert(v.images.length === 1 && v.attempts.length === 1 && v.late === false, "photo, one attempt, not late");
-    assert((await getSubmissionForGrading(B, a1.body.submissionId)) === null, "other teacher → null");
-    assert((await getSubmissionForGrading(A, "nope")) === null, "garbage id → null");
-    console.log("[3] grading view: problem, solution, photos, attempts; foreign → null");
-
-    // ---- [4] grade / return: validation, audit, notify -------------------------------
-    const id1 = a1.body.submissionId as string;
-    assert(await refused(gradeSubmission(A, id1, { action: "nuke" }), 400, /amal/), "bad action");
-    assert(await refused(gradeSubmission(A, id1, { action: "grade", score: 6 }), 400, /0 dan 5/), "score > max");
-    assert(await refused(gradeSubmission(A, id1, { action: "grade", score: -1 }), 400, /0 dan 5/), "score < 0");
-    assert(await refused(gradeSubmission(A, id1, { action: "grade", score: "abc" }), 400, /0 dan 5/), "non-number score");
-    assert(await refused(gradeSubmission(A, id1, { action: "grade" }), 400, /0 dan 5/), "missing score");
-    assert(await refused(gradeSubmission(A, id1, { action: "return", comment: "  " }), 400, /sabab/), "return needs a reason");
-    assert(await refused(gradeSubmission(A, id1, { action: "grade", score: 1, comment: "x".repeat(2001) }), 400, /2000/), "comment cap");
-    assert(await refused(gradeSubmission(B, id1, { action: "grade", score: 1 }), 404, /Topilmadi/), "other teacher → 404");
-    assert(await refused(gradeSubmission(A, "nope", { action: "grade", score: 1 }), 404, /Topilmadi/), "garbage id → 404");
-    let audits = await db.select().from(auditLog).where(eq(auditLog.targetId, id1));
-    assert(audits.length === 0, "refusals write no audit");
-
-    sent.length = 0;
-    const g = await gradeSubmission(A, id1, { action: "grade", score: "4,5", comment: " Yaxshi " });
-    await flush();
-    assert(g.status === "graded" && g.score === 4.5, "graded 4,5 → 4.5");
-    const [row] = await db.select().from(submissions).where(eq(submissions.id, id1));
-    assert(row?.status === "graded" && row.score === 4.5 && row.comment === "Yaxshi" && row.gradedBy === A && row.gradedAt, "row updated");
-    assert(to(s1).some((t) => /baholandi: 4\.5 \/ 5 ball/.test(t) && /izohi: Yaxshi/.test(t)), "student told the grade");
-    await gradeSubmission(A, id1, { action: "grade", score: 5 });
-    audits = await db.select().from(auditLog).where(eq(auditLog.targetId, id1)).orderBy(auditLog.createdAt);
-    assert(audits.length === 2 && audits.every((x) => x.actorId === A && x.action === "submission.grade"), "re-grade allowed, both audited");
+    const g = await grade({ action: "grade", score: "4,5", comment: " Yaxshi " });
+    assert(g.status === 200 && g.body.score === 4.5, "4,5 → 4.5");
+    assert(to(s1).some((t) => /4\.5 \/ 5 ball/.test(t) && /Yaxshi/.test(t)), "student told the grade");
+    await grade({ action: "grade", score: 5 });
+    const [row] = await subs();
+    assert((await subs()).length === 1 && row!.score === 5 && row!.gradedBy === null && row!.gradedByMentorId, "re-graded in place, by the mentor");
+    const audits = await db.select().from(auditLog).where(eq(auditLog.targetId, row!.id)).orderBy(auditLog.createdAt);
     const d = audits[1]!.details as { from: { score: number }; to: { score: number } };
-    assert(d.from.score === 4.5 && d.to.score === 5, "audit keeps from → to");
+    assert(audits.length === 2 && d.from.score === 4.5 && d.to.score === 5, "audit keeps from → to");
+    let view = (await call(stepRoute, s1, { id: sP1! })).body;
+    assert(view.check.status === "graded" && view.check.score === 5, "student sees the score");
+    // Return: the step reopens; Yechdim again puts it back in the queue.
+    await grade({ action: "return", comment: "Isbot yo'q" });
+    view = (await call(stepRoute, s1, { id: sP1! })).body;
+    assert(view.check.status === "returned" && view.check.done === false && view.check.comment === "Isbot yo'q", "returned with the reason, step reopened");
+    await call(doneRoute, s1, { id: sP1! }, { done: true });
+    assert((await call(menteesRoute as never, M, {})).body.mentees[0].waiting === 1, "waits again");
+    await grade({ action: "grade", score: 5 });
+    // The mentor may grade without waiting for "Yechdim".
+    await grade({ action: "grade", score: 2 }, sP2!);
+    const mc = (await call(menteeRoute, M, at)).body;
+    assert(mc.score === 7 && mc.progress.completed === 2 && mc.steps.length === 3, `mentee course ${mc.score} ${mc.progress.completed}`);
+    console.log("[3] Yechdim → waiting → grade / return, validation, audit, messages");
 
-    // Return S2's attempt: the student may hand in again.
-    const id2 = b1.body.submissionId as string;
-    sent.length = 0;
-    await gradeSubmission(A, id2, { action: "return", comment: "Rasm xira" });
-    await flush();
-    assert(to(s2).some((t) => /qaytarildi/.test(t) && /Rasm xira/.test(t)), "student told it was returned");
-    const [ret] = await db.select().from(submissions).where(eq(submissions.id, id2));
-    assert(ret?.status === "returned" && ret.score === null, "returned, no score");
-    const step2 = (await call(stepRoute, s2, sP1!)).body;
-    assert(step2.attempts.canSubmit, "returned → can submit again");
-    const b2 = await submit(s2, sP1!);
-    assert(b2.status === 200, "S2 resubmits");
-    assert((await getSubmissionForGrading(A, b2.body.submissionId))!.attempts.length === 2, "two attempts listed");
-    console.log("[4] grade/return: validation, re-grade, audit from→to, notify, resubmit after return");
-
-    // ---- [5] teacher Mini App routes ---------------------------------------------------
-    assert((await call(queueRoute, s1)).status === 403, "student → 403 on teacher routes");
-    assert((await call(queueRoute, tg(99))).status === 403, "unknown Telegram user → 403");
-    const tq = await call(queueRoute, tg(1));
-    assert(tq.status === 200 && tq.body.queue.length === 2, `route queue has 2 waiting (${tq.body.queue?.length})`);
-    assert(tq.body.courses.some((c: { id: string }) => c.id === C) && tq.body.students.length === 2, "filter options + group");
-    const all = await call(queueRoute, tg(1), "", { query: "status=all" });
-    assert(all.body.queue.length === 4 && all.body.queue[0].status === "submitted", "status=all: history after waiting");
-    const one = await call(oneRoute, tg(1), a2.body.submissionId);
-    assert(one.status === 200 && one.body.submission.problemBodyMd === "Ikkinchi masala" && one.body.nextId === b2.body.submissionId, "view + next");
-    assert((await call(oneRoute, tg(2), a2.body.submissionId)).status === 404, "other teacher's view → 404");
-    const bad = await call(gradeRoute, tg(1), a2.body.submissionId, { json: { action: "grade", score: 9 } });
-    assert(bad.status === 400 && /0 dan 3/.test(bad.body.error), "route refusal → 400 + message");
-    assert((await call(gradeRoute, tg(2), a2.body.submissionId, { json: { action: "grade", score: 1 } })).status === 404, "other teacher can't grade");
-    const ok = await call(gradeRoute, tg(1), a2.body.submissionId, { json: { action: "grade", score: 3 } });
-    await flush();
-    assert(ok.status === 200 && ok.body.status === "graded" && ok.body.score === 3, "graded through the Mini App");
-    console.log("[5] teacher Mini App: auth, queue, status=all, view + next, grade");
-
-    // ---- [6] gradebook + student card ------------------------------------------------------
-    // Deadline just after Ali's P2 attempt and already past.
-    const [a2Row] = await db.select({ at: submissions.createdAt }).from(submissions).where(eq(submissions.id, a2.body.submissionId));
-    await updateStep(A, sP2!, { maxPoints: 3, dueAt: new Date(a2Row!.at.getTime() + 1) });
-    await new Promise((r) => setTimeout(r, 5));
+    // ---- [4] gradebook + student card -------------------------------------------------
+    await updateStep(A, sP2!, { maxPoints: 3, dueAt: new Date(Date.now() - 1000) });
     const book = await getGradebook(A, C);
-    assert(book && book.steps.length === 2 && book.maxTotal === 8 && book.totalSteps === 3, "2 graded steps of 3, max 8");
-    const ali = book.rows.find((r) => r.studentId === S1)!;
-    const vali = book.rows.find((r) => r.studentId === S2)!;
-    assert(ali.total === 8 && ali.cells.every((c) => c.status === "graded"), "Ali: 5 + 3");
-    assert(ali.cells[1]!.late === false, "handed in before the deadline → not late");
-    assert(vali.cells[0]!.status === "submitted" && vali.cells[0]!.score === null, "Vali P1: resubmitted, waiting");
-    assert(vali.cells[1]!.status === null && vali.cells[1]!.late === true, "Vali P2: nothing and past due → late");
-    assert(vali.total === 0, "Vali total 0");
-    assert((await getGradebook(B, C)) === null, "other teacher's gradebook → null");
+    const ali = book!.rows.find((r) => r.studentId === S1)!;
+    const vali = book!.rows.find((r) => r.studentId === S2)!;
+    assert(book!.steps.length === 3 && ali.total === 7, `Ali 5 + 2 (${ali.total})`);
+    assert(vali.total === 0 && vali.cells[1]!.late === true && !vali.cells[1]!.done, "Vali: past due and not done → late");
+    await call(doneRoute, s2, { id: sP1! }, { done: true });
+    const vali2 = (await getGradebook(A, C))!.rows.find((r) => r.studentId === S2)!;
+    assert(vali2.cells[0]!.done && vali2.cells[0]!.score === null, "Vali: done, not graded");
+    assert((await getGradebook(B, C)) === null, "other owner → null");
     const card = await getStudentCard(A, S1);
-    assert(card?.student.fullName === "Ali" && card.courses.length === 1 && card.courses[0]!.row.total === 8, "student card");
-    assert((await getStudentCard(B, S1)) === null && (await getStudentCard(A, S3)) === null, "card: own group only");
-    console.log("[6] gradebook: totals, latest status, late; student card owner-only");
+    assert(card?.courses[0]?.row.total === 7 && (await getStudentCard(B, S1)) === null, "student card, owner only");
+    console.log("[4] gradebook and student card");
 
-    // ---- [7] crons ---------------------------------------------------------------------------
-    // Due within 24 h: Vali hasn't handed in P2 → one reminder, once.
+    // ---- [5] crons -----------------------------------------------------------------------
     await updateStep(A, sP2!, { maxPoints: 3, dueAt: new Date(Date.now() + 12 * 3_600_000) });
+    // Only accounts the bot may write to are reminded.
+    await markBotStarted(s2);
+    await markBotStarted(M);
     sent.length = 0;
     await sendDueReminders();
-    assert(to(s2).filter((t) => /Eslatma/.test(t) && /masalasi/.test(t)).length === 1, "Vali reminded");
-    assert(to(s1).length === 0, "Ali handed in → no reminder");
+    assert(to(s2).filter((t) => /Eslatma/.test(t)).length === 1 && to(s1).length === 0, `only the one who hasn't done it (${JSON.stringify([to(s1), to(s2)])})`);
     sent.length = 0;
     await sendDueReminders();
     assert(to(s2).length === 0, "second run: no repeat");
-    await updateStep(A, sP2!, { maxPoints: 3, dueAt: new Date(Date.now() + 20 * 3_600_000) });
-    await sendDueReminders();
-    assert(to(s2).length === 1, "moved deadline → a new reminder");
-    // Digest: A opted in after a1, so b1, a2 and b2 are fresh; only b2 still waits.
+    await grade({ action: "return", comment: "Qayta" });
+    await call(doneRoute, s1, { id: sP1! }, { done: true });
     sent.length = 0;
-    await sendTeacherDigests();
-    const digest = to(tg(1));
-    assert(digest.length === 1 && /3 ta yangi yechim/.test(digest[0]!) && /Baholanmagan: 1 ta/.test(digest[0]!), `digest (${digest[0]})`);
-    assert(to(tg(2)).length === 0, "B didn't opt in → no digest");
-    sent.length = 0;
-    await sendTeacherDigests();
-    assert(to(tg(1)).length === 0, "nothing new → no second digest");
-    console.log("[7] crons: due reminder once per due date; teacher digest");
+    await sendMentorDigests();
+    assert(to(M).length === 1 && /1 ta o'quvchingiz/.test(to(M)[0]!), `digest (${to(M)[0]})`);
+    assert(to(other).length === 0, "not a mentor → no digest");
+    console.log("[5] crons: due reminder once; mentor digest");
+
+    // ---- [6] ending it ----------------------------------------------------------------------
+    // The student names another teacher: the old one loses access at once.
+    await call(acceptLink, other, { token: await newLink(s1) }, {});
+    assert((await call(menteeRoute, M, at)).status === 404 && (await call(menteeRoute, other, at)).status === 200, "replaced");
+    assert((await call(leaveRoute, M, at)).status === 404, "a former mentor can't remove the new one");
+    assert((await call(leaveRoute, other, at)).status === 200 && (await call(menteeRoute, other, at)).status === 404, "mentor leaves");
+    await call(acceptLink, M, { token: await newLink(s1) }, {});
+    assert((await removeMentor(S1, C, { ownerId: B }).then(() => true, () => false)) === false, "another owner can't remove");
+    await removeMentor(S1, C, { ownerId: A });
+    assert((await call(menteeStepRoute, M, { ...at, step: sP1! })).status === 404, "removed by the admin");
+    await call(acceptLink, M, { token: await newLink(s1) }, {});
+    assert((await call(linkRoute, s1, { id: C }, { action: "remove" })).status === 200, "removed by the student");
+    assert((await call(menteeRoute, M, at)).status === 404, "access gone");
+    const old = await newLink(s1);
+    await db.update(courseEnrollments).set({ mentorTokenExpiresAt: new Date(Date.now() - 1000) }).where(eq(courseEnrollments.studentId, S1));
+    assert((await call(viewLink, M, { token: old })).status === 404, "expired link");
+    assert((await newLink(s1)) !== old, "a new link after expiry");
+    console.log("[6] replaced / left / removed by admin / by student / expired link");
   } finally {
     if (tgIds.length) {
       const subIds = (
@@ -363,12 +314,16 @@ async function main() {
           .innerJoin(students, eq(students.id, submissions.studentId))
           .where(inArray(students.telegramId, tgIds))
       ).map((r) => r.id);
+      const sids = (await db.select({ id: students.id }).from(students).where(inArray(students.telegramId, tgIds))).map((r) => r.id);
+      if (sids.length) await db.delete(auditLog).where(inArray(auditLog.targetId, sids));
+      await db.delete(rateLimits).where(inArray(rateLimits.key, tgIds.map((t) => `api:tg${t}`)));
       if (subIds.length) await db.delete(auditLog).where(and(inArray(auditLog.targetId, subIds), eq(auditLog.targetType, "submission")));
       await db.delete(students).where(inArray(students.telegramId, tgIds)); // cascades submissions, reminders
     }
     if (teacherIds.length) {
       await db.delete(courses).where(inArray(courses.ownerId, teacherIds));
       await db.delete(problems).where(inArray(problems.createdBy, teacherIds));
+      await db.delete(testQuestions).where(inArray(testQuestions.ownerId, teacherIds));
       await db.delete(topics).where(inArray(topics.ownerId, teacherIds));
       await db.delete(sources).where(inArray(sources.ownerId, teacherIds));
       await db.delete(ageCategories).where(inArray(ageCategories.ownerId, teacherIds));

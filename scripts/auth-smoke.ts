@@ -31,16 +31,15 @@ async function main() {
       email,
       passwordHash: await bcrypt.hash(password, 12),
       fullName: "Auth Smoke",
-      isTeacher: true,
     })
     .returning();
   assert(user, "insert returned no row");
 
   try {
     // 1. New accounts default to no admin flag.
-    assert(user.isTeacher && !user.isAdmin, "role flags not as inserted");
+    assert(!user.isAdmin, "role flags not as inserted");
     assert(user.disabledAt === null, "new user must not be disabled");
-    console.log(`[1] user row: ${user.id} (teacher=${user.isTeacher}, admin=${user.isAdmin})`);
+    console.log(`[1] user row: ${user.id} (admin=${user.isAdmin})`);
 
     // 2/3. bcrypt
     assert(await bcrypt.compare(password, user.passwordHash), "bcrypt.compare failed");

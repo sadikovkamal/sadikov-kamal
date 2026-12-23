@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Notice, Panel, StatusChip, TableScroll } from "@/components/grafit";
 import {
   exportStamp,
@@ -89,15 +88,11 @@ async function fetchFile(url: string, label = "fayl"): Promise<{ blob: Blob; nam
 
 /** Admin export UI: plan → per-part downloads, or everything in one ZIP built in the browser. */
 export function ExportClient(props: {
-  teachers: Option[];
-  ownerId: string;
-  ownerName: string;
   problemCount: number;
   sources: Option[];
   topics: Option[];
   ageCategories: Option[];
 }) {
-  const router = useRouter();
   const [source, setSource] = useState("");
   const [topic, setTopic] = useState("");
   const [age, setAge] = useState("");
@@ -107,7 +102,7 @@ export function ExportClient(props: {
   const [error, setError] = useState<string | null>(null);
 
   const query = (extra: Record<string, string | number> = {}) => {
-    const p = new URLSearchParams({ owner: props.ownerId });
+    const p = new URLSearchParams();
     if (source) p.set("source", source);
     if (topic) p.set("topic", topic);
     if (age) p.set("age", age);
@@ -192,13 +187,13 @@ export function ExportClient(props: {
         zip.file(f.name, await f.blob.arrayBuffer(), { compression: "STORE" });
       }
       setBusy("Taksonomiya…");
-      const tx = await fetchFile(`/api/admin/export/taxonomy?owner=${props.ownerId}`);
+      const tx = await fetchFile("/api/admin/export/taxonomy");
       const inner = await JSZip.loadAsync(await tx.blob.arrayBuffer());
       for (const e of Object.values(inner.files)) {
         if (!e.dir) zip.file(e.name, await e.async("uint8array"));
       }
       setBusy("Testlar…");
-      const ts = await fetchFile(`/api/admin/export/tests?owner=${props.ownerId}`);
+      const ts = await fetchFile("/api/admin/export/tests");
       if (ts.name.endsWith(".xlsx")) {
         zip.file(ts.name, await ts.blob.arrayBuffer());
       } else {
@@ -228,21 +223,6 @@ export function ExportClient(props: {
   return (
     <div className="flex flex-col gap-4">
       <Panel title="Filtr" bodyClassName="flex flex-col gap-3 p-4">
-        <label className="flex flex-col gap-1 text-[12.5px] text-ink2">
-          O&apos;qituvchi (kimning banki)
-          <select
-            className={select}
-            value={props.ownerId}
-            onChange={(e) => router.push(`/admin/export?owner=${e.target.value}`)}
-            disabled={!!busy}
-          >
-            {props.teachers.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-[12.5px] text-ink2">
             Manba (ichidagilari bilan)
@@ -289,7 +269,7 @@ export function ExportClient(props: {
           <button
             type="button"
             className="btn sm"
-            onClick={() => one(`/api/admin/export/taxonomy?owner=${props.ownerId}`, "Taksonomiya…")}
+            onClick={() => one("/api/admin/export/taxonomy", "Taksonomiya…")}
             disabled={!!busy}
           >
             Taksonomiya (ZIP)
@@ -297,7 +277,7 @@ export function ExportClient(props: {
           <button
             type="button"
             className="btn sm"
-            onClick={() => one(`/api/admin/export/taxonomy?owner=${props.ownerId}&file=taksonomiya.xlsx`, "Taksonomiya…")}
+            onClick={() => one("/api/admin/export/taxonomy?file=taksonomiya.xlsx", "Taksonomiya…")}
             disabled={!!busy}
           >
             taksonomiya.xlsx
@@ -305,7 +285,7 @@ export function ExportClient(props: {
           <button
             type="button"
             className="btn sm"
-            onClick={() => one(`/api/admin/export/tests?owner=${props.ownerId}`, "Testlar…")}
+            onClick={() => one("/api/admin/export/tests", "Testlar…")}
             disabled={!!busy}
           >
             tests.xlsx
@@ -313,7 +293,7 @@ export function ExportClient(props: {
           {busy && <span className="muted text-[12.5px]" role="status">{busy}</span>}
         </div>
         <p className="subtle text-[12px]">
-          {props.ownerName}: bazada {props.problemCount} ta masala. Har bir bo&apos;lak alohida so&apos;rov bilan
+          Bazada {props.problemCount} ta masala. Har bir bo&apos;lak alohida so&apos;rov bilan
           tayyorlanadi (≤ 500 masala, import hajm chegarasida), shuning uchun katta eksport ham timeout bermaydi.
         </p>
       </Panel>

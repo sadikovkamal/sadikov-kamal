@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Home,
-  Inbox,
   Sigma,
   ListChecks,
   Layers,
@@ -13,8 +12,9 @@ import {
   Lightbulb,
   BookOpen,
   GraduationCap,
-  BarChart3,
-  IdCard,
+  Settings,
+  ShoppingBag,
+  TicketPercent,
   History,
   FileUp,
   FileDown,
@@ -33,54 +33,36 @@ export interface NavItem {
   prefix?: boolean;
   /** Second key of the "G then …" shortcut. */
   goKey?: string;
-  /** Extra role check on top of the section's (e.g. admin-only items in a teacher section). */
-  visible?: (roles: NavRoles) => boolean;
-}
-
-export interface NavRoles {
-  admin: boolean;
-  teacher: boolean;
 }
 
 export interface NavSection {
   label?: string;
-  /** Which role sees the section. An admin+teacher account sees both. */
-  role: keyof NavRoles;
   items: NavItem[];
 }
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    role: "teacher",
     items: [
       { href: "/admin", label: "Bosh sahifa", short: "Bosh", icon: Home, goKey: "H" },
-      {
-        href: "/admin/submissions",
-        label: "Topshiriqlar",
-        short: "Baholash",
-        icon: Inbox,
-        prefix: true,
-        goKey: "B",
-      },
+      { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
+      { href: "/admin/orders", label: "Buyurtmalar", short: "Sotuv", icon: ShoppingBag, prefix: true, goKey: "B" },
+      { href: "/admin/promo-codes", label: "Promokodlar", icon: TicketPercent, prefix: true, goKey: "R" },
+      { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },
     ],
   },
   {
-    role: "teacher",
     label: "Kontent",
     items: [
       { href: "/admin/problems", label: "Masalalar", icon: Sigma, prefix: true, goKey: "M" },
       { href: "/admin/tests", label: "Testlar", icon: ListChecks, prefix: true, goKey: "T" },
-      { href: "/admin/courses", label: "Kurslar", icon: Layers, prefix: true, goKey: "K" },
-      { href: "/admin/students", label: "O'quvchilar", icon: Users, prefix: true, goKey: "O" },
       { href: "/admin/imports", label: "Importlar", icon: FileUp, prefix: true },
       // export (temporary) — see src/lib/export/config.ts
       ...(EXPORT_ENABLED
-        ? [{ href: "/admin/export", label: "Eksport", icon: FileDown, prefix: true, visible: (r: NavRoles) => r.admin }]
+        ? [{ href: "/admin/export", label: "Eksport", icon: FileDown, prefix: true }]
         : []),
     ],
   },
   {
-    role: "teacher",
     label: "Taksonomiya",
     items: [
       { href: "/admin/topics", label: "Mavzular", icon: FolderTree, prefix: true },
@@ -95,28 +77,15 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    role: "admin",
     label: "Boshqaruv",
     items: [
-      { href: "/admin/platform", label: "Platforma", icon: BarChart3, goKey: "P" },
-      { href: "/admin/teachers", label: "O'qituvchilar", icon: IdCard, prefix: true },
+      { href: "/admin/settings", label: "Sozlamalar", icon: Settings, goKey: "S" },
       { href: "/admin/audit", label: "Audit jurnali", icon: History },
-      // export (temporary): admins without a teacher section see it here.
-      ...(EXPORT_ENABLED
-        ? [{ href: "/admin/export", label: "Eksport", icon: FileDown, prefix: true, visible: (r: NavRoles) => !r.teacher }]
-        : []),
     ],
   },
 ];
 
 const ALL_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
-
-export function visibleSections(roles: NavRoles): NavSection[] {
-  return NAV_SECTIONS.filter((s) => roles[s.role]).map((s) => ({
-    ...s,
-    items: s.items.filter((i) => !i.visible || i.visible(roles)),
-  }));
-}
 
 /** Most-specific match wins. */
 function matches(pathname: string, item: NavItem): boolean {
@@ -144,15 +113,13 @@ export function isActive(pathname: string, item: NavItem): boolean {
  */
 export function SidebarNav({
   mode,
-  roles,
   onNavigate,
 }: {
   mode: "full" | "rail" | "auto";
-  roles: NavRoles;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const sections = visibleSections(roles);
+  const sections = NAV_SECTIONS;
   // Classes that show only when the label is visible.
   const label =
     mode === "full" ? "" : mode === "rail" ? "hidden" : "hidden xl:inline";

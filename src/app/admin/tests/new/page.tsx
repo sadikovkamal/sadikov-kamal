@@ -7,7 +7,7 @@ import { loadTestTaxonomy } from "../_taxonomy";
 export const metadata: Metadata = { title: "Yangi test — Admin" };
 
 export default async function NewTestPage() {
-  const { ownerId, readOnly } = await getOwnerScope();
+  const { ownerId } = await getOwnerScope();
   const { topicsAvailable, ageCategoriesAvailable } = await loadTestTaxonomy(ownerId);
 
   return (
@@ -19,7 +19,6 @@ export default async function NewTestPage() {
       />
       <div className="rise d1">
         <TestForm
-          readOnly={readOnly}
           defaultValues={{
             kind: "closed",
             bodyMd: "",
