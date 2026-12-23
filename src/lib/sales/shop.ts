@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { courseEnrollments, courses, orders, promoCodes, type OrderMethod } from "@/db/schema";
+import { courseEnrollments, coursePrograms, courses, orders, promoCodes, type OrderMethod } from "@/db/schema";
+import { PROGRAM_JSON, type ProgramRef } from "@/lib/courses/student";
 import { getSettings, type Settings } from "@/lib/settings";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
@@ -36,16 +37,21 @@ const COUNTS = sql`
 /** Published courses with a price that the student doesn't have yet. */
 export async function listShop(studentId: string) {
   const rows = (await db.execute(sql`
-    SELECT c.id, c.title, c.price_uzs, c.price_stars, n.problems, n.tests, n.videos
-    FROM courses c CROSS JOIN LATERAL (${COUNTS}) n
+    SELECT c.id, c.title, c.outcome, ${PROGRAM_JSON} AS program,
+      c.price_uzs, c.price_stars, n.problems, n.tests, n.videos
+    FROM courses c LEFT JOIN course_programs g ON g.id = c.program_id CROSS JOIN LATERAL (${COUNTS}) n
     WHERE c.status = 'published' AND c.price_uzs IS NOT NULL
       AND NOT EXISTS (
         SELECT 1 FROM course_enrollments e
         WHERE e.course_id = c.id AND e.student_id = ${studentId} AND e.removed_at IS NULL)
-    ORDER BY c.first_published_at DESC NULLS LAST, c.id
+    -- Programs and their courses in order; the rest newest first.
+    ORDER BY g.position NULLS LAST, g.id, CASE WHEN g.id IS NOT NULL THEN c.position END,
+      c.first_published_at DESC NULLS LAST, c.id
   `)) as unknown as Array<{
     id: string;
     title: string;
+    outcome: string | null;
+    program: ProgramRef | null;
     price_uzs: number;
     price_stars: number | null;
     problems: number;
@@ -70,6 +76,9 @@ export async function sellable(tx: Reader, courseId: string) {
           ownerId: courses.ownerId,
           title: courses.title,
           descriptionMd: courses.descriptionMd,
+          outcome: courses.outcome,
+          requires: courses.requires,
+          programId: courses.programId,
           priceUzs: courses.priceUzs,
           priceStars: courses.priceStars,
         })
@@ -156,15 +165,37 @@ export function paymentMethods(
 /** The offer page: description, outline, price with the promo applied. */
 export async function getOffer(studentId: string, courseId: string, promo?: string | null) {
   const course = await sellable(db, courseId);
-  const [settings, enrolled, outline, [counts], [pending], applied] = await Promise.all([
+  const [settings, enrolled, [program], requires, outline, [counts], [pending], applied] = await Promise.all([
     getSettings(),
     isEnrolled(db, studentId, course.id),
+    course.programId
+      ? db
+          .select({ title: coursePrograms.title, grade: coursePrograms.grade })
+          .from(coursePrograms)
+          .where(eq(coursePrograms.id, course.programId))
+      : [],
+    // Advice only; a course that can't be opened yet is no advice.
+    course.requires.length
+      ? db
+          .select({ id: courses.id, title: courses.title })
+          .from(courses)
+          .where(
+            and(
+              eq(courses.ownerId, course.ownerId),
+              eq(courses.status, "published"),
+              inArray(courses.externalId, course.requires)
+            )
+          )
+          .orderBy(asc(courses.position), asc(courses.id))
+      : [],
     db.execute(sql`
-      SELECT ch.title, -- json: the driver leaves Postgres arrays unparsed in raw queries
+      SELECT ch.title, ch.outcome, ch.optional, -- json: the driver leaves Postgres arrays unparsed in raw queries
         coalesce(json_agg(st.title ORDER BY st.position, st.id) FILTER (WHERE st.id IS NOT NULL), '[]') AS stages
       FROM course_chapters ch LEFT JOIN course_stages st ON st.chapter_id = ch.id
       WHERE ch.course_id = ${course.id} GROUP BY ch.id ORDER BY ch.position, ch.id
-    `) as unknown as Promise<Array<{ title: string; stages: string[] }>>,
+    `) as unknown as Promise<
+      Array<{ title: string; outcome: string | null; optional: boolean; stages: string[] }>
+    >,
     db.execute(sql`SELECT n.* FROM courses c CROSS JOIN LATERAL (${COUNTS}) n WHERE c.id = ${course.id}`) as unknown as Promise<
       Array<{ total: number; problems: number; tests: number; videos: number }>
     >,
@@ -194,12 +225,16 @@ export async function getOffer(studentId: string, courseId: string, promo?: stri
     course: {
       id: course.id,
       title: course.title,
+      outcome: course.outcome,
+      program: program ?? null,
       descriptionMd: resolveImageRefs(course.descriptionMd, getR2PublicUrlOrEmpty()),
       priceUzs: course.priceUzs,
       priceStars: course.priceStars,
     },
+    /** Courses to take first (a recommendation, not a gate). */
+    requires,
     counts: counts!,
-    outline: outline.map((c) => ({ title: c.title, stages: c.stages })),
+    outline: [...outline],
     enrolled,
     promo: applied,
     price,

@@ -30,6 +30,10 @@
 > - Qo'shimcha kichik kurs (`course_chapters.optional`): foizga kirmaydi,
 >   keyingisini to'smaydi. Qoida bitta joyda:
 >   `src/lib/courses/progress-rule.ts`.
+> - Mini App: do'kon va "Kurslarim" katta kurslar bo'yicha yig'iladi
+>   (`src/app/tg/program-groups.tsx`); kurs sahifasi kichik kurslar
+>   kartalaridan iborat, qadamlar faqat ochilganida ko'rinadi; kichik kurs
+>   tugaganda tabrik va natija chiqadi (`src/app/tg/s/[id]/chapter-done.tsx`).
 > - Tekshiruv: `scripts/course-import-smoke.ts`.
 
 Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:

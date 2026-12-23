@@ -154,8 +154,29 @@ function OfferView({
     <Screen className="gap-3.5">
       {banner}
       <header className="rise flex flex-col gap-1.5">
-        <p className="subtle text-[12px]">{contents(o.counts) || "Kurs"}</p>
+        <p className="subtle text-[12px]">
+          {[o.course.program?.title, contents(o.counts)].filter(Boolean).join(" · ") || "Kurs"}
+        </p>
         <h1 className="disp text-[26px] leading-[1.15] text-ink">{o.course.title}</h1>
+        {o.course.outcome && (
+          <p className="mt-1 text-[14px] leading-relaxed text-ink2">
+            <span className="font-medium text-ink">Natija:</span> {o.course.outcome}
+          </p>
+        )}
+        {o.requires.length > 0 && (
+          <p className="text-[13px] leading-relaxed text-ink3">
+            Avval o&apos;tiladi:{" "}
+            {o.requires.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && ", "}
+                <Link href={`/tg/shop/${r.id}`} className="acc inline-block py-1">
+                  {r.title}
+                </Link>
+              </span>
+            ))}{" "}
+            (tavsiya)
+          </p>
+        )}
       </header>
 
       {o.enrolled ? (
@@ -197,9 +218,12 @@ function OfferView({
               <li key={i} className="flex gap-3 border-b border-line px-3.5 py-3 last:border-b-0">
                 <span className="mono subtle w-5 shrink-0 text-[13px]">{i + 1}</span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-medium text-ink">{c.title}</span>
-                  {c.stages.length > 0 && (
-                    <span className="subtle block text-[12.5px]">{c.stages.join(" · ")}</span>
+                  <span className="block text-[14px] font-medium text-ink">
+                    {c.title}
+                    {c.optional && <span className="chip ml-2 h-5 px-1.5 text-[11px] font-normal">Qo&apos;shimcha</span>}
+                  </span>
+                  {(c.outcome || c.stages.length > 0) && (
+                    <span className="subtle block text-[12.5px]">{c.outcome || c.stages.join(" · ")}</span>
                   )}
                 </span>
               </li>
