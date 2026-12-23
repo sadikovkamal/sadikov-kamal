@@ -9,7 +9,7 @@ import { formatPrice } from "@/lib/sales/price";
 import type { Offer } from "@/lib/sales/shop";
 import type { OrderResult } from "@/lib/sales/orders";
 import { cn } from "@/lib/utils";
-import { contents } from "../../home";
+import { contents } from "../../courses-list";
 import { askWriteAccess, PrimaryAction, useTelegram } from "../../telegram-provider";
 import { invalidateTg, LoadScreen, StaleBanner, useTgJson, useTgPost } from "../../tg-load";
 import { useBack } from "../../use-back";
@@ -37,7 +37,7 @@ export default function OfferPage({
   const { id } = use(params);
   const sp = use(searchParams);
   const [promo, setPromo] = useState(typeof sp.promo === "string" ? sp.promo : "");
-  useBack("/tg");
+  useBack("/tg/courses");
   const url = `/api/tg/shop/${id}${promo ? `?promo=${encodeURIComponent(promo)}` : ""}`;
   const { state, reload } = useTgJson<Offer>(url, { keepPrevious: true });
   if (state.kind !== "ok") return <LoadScreen state={state} reload={reload} skeleton="page" />;

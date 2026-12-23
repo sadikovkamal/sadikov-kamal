@@ -19,7 +19,7 @@
   "r2_buckets": [{ "binding": "SUBMISSIONS", "bucket_name": "sadikov-kamal-submissions" }],
   // Keep in sync with CRON_ROUTES in worker.ts.
   "triggers": {
-    "crons": ["0 3 * * *", "0 5 * * *", "0 * * * *", "0 14 * * *"]
+    "crons": ["0 3 * * *", "0 5 * * *", "0 * * * *", "*/10 * * * *", "0 14 * * *"]
   },
   // Production domains (DNS + SSL are managed by Cloudflare).
   "routes": [

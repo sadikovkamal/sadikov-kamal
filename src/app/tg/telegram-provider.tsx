@@ -335,6 +335,17 @@ export function PrimaryAction({
   );
 }
 
+/** Send a link to someone: Telegram's own chat picker. */
+export function shareLink(webApp: WebApp | null, url: string, text: string): void {
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  try {
+    if (webApp?.openTelegramLink) return webApp.openTelegramLink(share);
+  } catch {
+    /* old client */
+  }
+  window.open(share, "_blank", "noopener");
+}
+
 /**
  * Ask once to let the bot write to this user (results, new students to
  * check). Someone who came by a link has never pressed /start, so the bot

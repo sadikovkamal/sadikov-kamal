@@ -2,12 +2,55 @@ import { NextResponse } from "next/server";
 import {
   botAccessChange,
   checkWebhookSecret,
+  commandOf,
   paymentOf,
   replyForUpdate,
+  type ReplyData,
   type Update,
 } from "@/lib/telegram/webhook";
 import { ensureStudent, markBotBlocked, markBotStarted } from "@/lib/students/mutations";
+import { formatDue } from "@/lib/courses/due";
+import { listExams } from "@/lib/exams/student";
+import { formatDuration } from "@/lib/exams/rules";
+import { practiceStats, problemOfDay } from "@/lib/practice/bank";
 import { checkPayment, paySupportText, recordPayment } from "@/lib/sales/orders";
+
+/** Register who writes, and load what the asked-for reply shows. */
+async function replyData(update: Update): Promise<ReplyData> {
+  const command = commandOf(update);
+  const from = update.message?.from;
+  const studentId = from?.id && from.first_name ? await ensureStudent(from) : null;
+  await markBotStarted(Number(update.message!.chat!.id));
+  switch (command) {
+    case "paysupport":
+      return { paySupport: await paySupportText() };
+    case "start":
+    case "olimpiadalar": {
+      if (!studentId) return {};
+      const live = (await listExams(studentId)).filter((e) => e.phase !== "ended");
+      const exams = command === "start" ? live.filter((e) => e.kind === "olympiad").slice(0, 1) : live.slice(0, 5);
+      return {
+        exams: exams.map((e) => ({
+          id: e.id,
+          title: e.title,
+          when: [
+            e.phase === "soon" ? `🗓 ${formatDue(e.startsAt!)}` : e.endsAt ? `🟢 Hozir · ${formatDue(e.endsAt)} gacha` : "🟢 Doim ochiq",
+            e.durationMin && `⏱ ${formatDuration(e.durationMin)}`,
+            `${e.questions} savol`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        })),
+      };
+    }
+    case "masala":
+      return { today: await problemOfDay() };
+    case "natijalar":
+      return studentId ? { stats: await practiceStats(studentId) } : {};
+    default:
+      return {};
+  }
+}
 
 /**
  * Telegram bot webhook (registered by scripts/telegram-setup.ts).
@@ -64,23 +107,14 @@ export async function POST(request: Request) {
       await (access.blocked ? markBotBlocked : markBotStarted)(access.telegramId);
       return new Response(null, { status: 200 });
     }
-    const asksPaySupport = update.message?.text?.startsWith("/paysupport");
-    const reply = replyForUpdate(
-      update,
-      process.env.APP_URL,
-      asksPaySupport ? await paySupportText() : ""
-    );
-    if (reply) {
-      // Private /start or /help: the bot can message this user from now on
+    if (commandOf(update)) {
+      // A private message: the bot can write to this user from now on
       // (private chat id = user id). Never let the DB block the reply.
-      const from = update.message?.from;
-      await (async () => {
-        if (from?.id && from.first_name) await ensureStudent(from);
-        await markBotStarted(Number(reply.chat_id));
-      })().catch((err) =>
-        console.error("[telegram webhook] markBotStarted:", err instanceof Error ? err.message : err)
-      );
-      return NextResponse.json({ method: "sendMessage", ...reply });
+      const data = await replyData(update).catch((err) => {
+        console.error("[telegram webhook] reply data:", err instanceof Error ? err.message : err);
+        return {};
+      });
+      return NextResponse.json({ method: "sendMessage", ...replyForUpdate(update, process.env.APP_URL, data) });
     }
   } catch (err) {
     // Message only: never log headers or the raw update (user data).

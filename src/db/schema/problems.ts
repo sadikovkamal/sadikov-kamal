@@ -3,6 +3,7 @@ import {
   uuid,
   text,
   integer,
+  boolean,
   timestamp,
   jsonb,
   primaryKey,
@@ -52,6 +53,8 @@ export const problems = pgTable(
     originalMd: text("original_md"),
     /** BCP-47-ish language tag of `originalMd`, e.g. "ru", "en" (CHECK in 0036). */
     originalLang: text("original_lang"),
+    /** Listed in the Mini App for everyone; off = only inside courses and exams. */
+    isPublic: boolean("is_public").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -60,6 +63,7 @@ export const problems = pgTable(
       .defaultNow(),
   },
   (t) => [
+    index("problems_public_idx").on(t.createdAt.desc(), t.id.desc()).where(sql`${t.isPublic}`),
     index("problems_source_idx").on(t.sourceId),
     // No separate index on code: the UNIQUE constraint's index covers it.
     index("problems_created_by_idx").on(t.createdBy),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TabBar } from "./tab-bar";
 import { TelegramProvider } from "./telegram-provider";
 
 // Telegram Mini App shell. Keep this tree light: no Tiptap, MathLive,
@@ -13,5 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default function TelegramLayout({ children }: { children: React.ReactNode }) {
-  return <TelegramProvider>{children}</TelegramProvider>;
+  return (
+    <TelegramProvider>
+      {children}
+      <TabBar />
+    </TelegramProvider>
+  );
 }

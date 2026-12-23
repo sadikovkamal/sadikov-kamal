@@ -12,6 +12,11 @@ export const PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 const DEFAULT_PAGE_SIZE: PageSize = 25;
 
+/** `visibility=public|private`; anything else means both. */
+export function parseVisibility(v: string | null | undefined): boolean | undefined {
+  return v === "public" ? true : v === "private" ? false : undefined;
+}
+
 function csv(value: string | null | undefined): string[] {
   if (!value) return [];
   return value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -51,6 +56,7 @@ export function parseSearchParams(sp: URLSearchParams): {
     levels: csv(sp.get("level"))
       .filter((v) => /^[0-5]$/.test(v))
       .map(Number),
+    isPublic: parseVisibility(sp.get("visibility")),
     hasSolutions:
       sp.get("solutions") === "yes"
         ? true

@@ -103,6 +103,8 @@ export interface TestListFilters {
   ageCategoryCodes?: string[];
   /** Difficulty 0–5. */
   level?: number;
+  /** true = open to everyone in the Mini App, false = courses and exams only. */
+  isPublic?: boolean;
 }
 
 export interface TestListRow {
@@ -113,15 +115,11 @@ export interface TestListRow {
   createdAt: Date;
   topics: { code: string; name: string }[];
   courseCount: number;
+  isPublic: boolean;
 }
 
-/** Same shape as `listProblems`: owner filter, FTS, EXISTS filters, page. */
-export async function listTests(
-  ownerId: string,
-  filters: TestListFilters,
-  page: number,
-  pageSize: number
-): Promise<{ rows: TestListRow[]; total: number }> {
+/** The filters of `listTests` as one condition over `test_questions`. */
+export async function testsWhere(ownerId: string, filters: TestListFilters): Promise<SQL> {
   const conds: SQL[] = [eq(testQuestions.ownerId, ownerId)];
   const search = filters.search?.trim();
   if (search) {
@@ -135,6 +133,7 @@ export async function listTests(
         : sql`(to_tsvector('simple', ${testQuestions.bodyMd}) @@ websearch_to_tsquery('simple', ${search}) OR ${ext})`
     );
   }
+  if (filters.isPublic !== undefined) conds.push(eq(testQuestions.isPublic, filters.isPublic));
   if (filters.kind) conds.push(eq(testQuestions.kind, filters.kind));
   if (filters.level !== undefined) conds.push(eq(testQuestions.level, filters.level));
   if (filters.ageCategoryCodes?.length) {
@@ -184,7 +183,17 @@ export async function listTests(
         : sql`false`
     );
   }
-  const where = and(...conds);
+  return and(...conds)!;
+}
+
+/** Same shape as `listProblems`: owner filter, FTS, EXISTS filters, page. */
+export async function listTests(
+  ownerId: string,
+  filters: TestListFilters,
+  page: number,
+  pageSize: number
+): Promise<{ rows: TestListRow[]; total: number }> {
+  const where = await testsWhere(ownerId, filters);
 
   const [countRows, rows] = await Promise.all([
     db.select({ count: sql<number>`count(*)::int` }).from(testQuestions).where(where),
@@ -195,6 +204,7 @@ export async function listTests(
         kind: testQuestions.kind,
         bodyMd: testQuestions.bodyMd,
         createdAt: testQuestions.createdAt,
+        isPublic: testQuestions.isPublic,
       })
       .from(testQuestions)
       .where(where)
@@ -230,6 +240,7 @@ export async function listTests(
         .filter((t) => t.questionId === r.id)
         .map(({ code, name }) => ({ code, name })),
       courseCount: usage.get(r.id) ?? 0,
+      isPublic: r.isPublic,
     })),
     total,
   };

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Panel, StatusChip } from "@/components/grafit";
 import { useAction } from "@/components/use-action";
-import { changePasswordAction, saveSettingsAction, updateProfileAction } from "./_actions";
+import { changePasswordAction, saveSettingsAction, setupBotAction, updateProfileAction } from "./_actions";
 
 function Footer({ error, isPending, label }: { error: string | null; isPending: boolean; label: string }) {
   return (
@@ -25,6 +25,27 @@ function Footer({ error, isPending, label }: { error: string | null; isPending: 
 
 const HINT = "font-normal text-ink3";
 const FORM = "flex flex-col gap-4 p-4 sm:p-5";
+
+export function BotPanel() {
+  const { error, isPending, run } = useAction();
+  return (
+    <Panel title="Telegram bot" className="rise d2">
+      <form
+        className={FORM}
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(setupBotAction, null, "Bot yangilandi");
+        }}
+      >
+        <p className="text-[13.5px] text-ink2">
+          Botning «/» buyruqlari, menyu tugmasi va tavsifini Telegram&apos;da yangilaydi. Platforma yangilangandan keyin bir
+          marta bosing; qayta bosish zarar qilmaydi.
+        </p>
+        <Footer error={error} isPending={isPending} label="Botni yangilash" />
+      </form>
+    </Panel>
+  );
+}
 
 export function PaymentForm({
   initial,

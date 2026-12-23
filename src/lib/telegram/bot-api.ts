@@ -87,24 +87,36 @@ async function callApi<T>(
   }
 }
 
+/** An inline button that opens a page of the Mini App. */
+export interface AppButton {
+  text: string;
+  url: string;
+}
+
 export interface SendMessageOptions {
   /** Inline keyboard with one button that opens the Mini App. */
-  webAppButton?: { text: string; url: string };
+  webAppButton?: AppButton;
+  /** …or several rows of them. */
+  buttons?: AppButton[][];
+  /** `text` is HTML: everything typed by people must go through `escapeHtml`. */
+  html?: boolean;
 }
+
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export function sendMessagePayload(
   chatId: number | string,
   text: string,
   opts: SendMessageOptions = {}
 ) {
+  const rows = opts.buttons ?? (opts.webAppButton ? [[opts.webAppButton]] : []);
   return {
     chat_id: chatId,
     text,
-    ...(opts.webAppButton && {
+    ...(opts.html && { parse_mode: "HTML" as const }),
+    ...(rows.length > 0 && {
       reply_markup: {
-        inline_keyboard: [
-          [{ text: opts.webAppButton.text, web_app: { url: opts.webAppButton.url } }],
-        ],
+        inline_keyboard: rows.map((row) => row.map((b) => ({ text: b.text, web_app: { url: b.url } }))),
       },
     }),
   };
@@ -146,7 +158,7 @@ export function refundStarPayment(userId: number, telegramChargeId: string) {
   });
 }
 
-export function setWebhook(params: {
+function setWebhook(params: {
   url: string;
   secret_token: string;
   allowed_updates: string[];
@@ -154,8 +166,60 @@ export function setWebhook(params: {
   return callApi<boolean>("setWebhook", params);
 }
 
-export function setChatMenuButton(text: string, url: string) {
+function setChatMenuButton(text: string, url: string) {
   return callApi<boolean>("setChatMenuButton", {
     menu_button: { type: "web_app", text, web_app: { url } },
   });
+}
+
+/** What the "/" menu of the chat lists. */
+export const BOT_COMMANDS = [
+  { command: "start", description: "Bosh menyu" },
+  { command: "olimpiadalar", description: "Olimpiadalar va testlar" },
+  { command: "masala", description: "Kun masalasi" },
+  { command: "natijalar", description: "Natijalarim va reyting" },
+  { command: "kurslar", description: "Kurslar" },
+  { command: "help", description: "Yordam" },
+  { command: "paysupport", description: "To'lov bo'yicha savollar" },
+];
+
+const DESCRIPTION =
+  "Matematika platformasi: olimpiadalar va vaqtli testlar, masalalar to'plami, reyting va kurslar.\n\n" +
+  "Boshlash uchun «Start» tugmasini bosing.";
+const SHORT_DESCRIPTION = "Matematika: olimpiadalar, masalalar, testlar va kurslar.";
+
+/**
+ * Register everything Telegram keeps about the bot: webhook, menu button,
+ * commands, descriptions. Safe to repeat. Returns what was done; throws
+ * with Telegram's words on the first refusal.
+ */
+export async function setupBot(appUrl: string, webhookSecret: string): Promise<string[]> {
+  // Bot API rule for secret_token.
+  if (!/^[A-Za-z0-9_-]{1,256}$/.test(webhookSecret)) {
+    throw new Error("TELEGRAM_WEBHOOK_SECRET must be 1-256 chars of A-Z a-z 0-9 _ -");
+  }
+  const origin = new URL(appUrl).origin;
+  if (!origin.startsWith("https://")) throw new Error("APP_URL must be https");
+  const steps: [string, () => Promise<BotResult<boolean>>][] = [
+    [
+      "webhook",
+      () =>
+        setWebhook({
+          url: `${origin}/api/telegram/webhook`,
+          secret_token: webhookSecret,
+          // my_chat_member: the user blocked / unblocked the bot;
+          // pre_checkout_query: a course payment is about to go through.
+          allowed_updates: ["message", "my_chat_member", "pre_checkout_query"],
+        }),
+    ],
+    ["menyu tugmasi", () => setChatMenuButton("Ilovani ochish", `${origin}/tg`)],
+    ["buyruqlar", () => callApi<boolean>("setMyCommands", { commands: BOT_COMMANDS })],
+    ["tavsif", () => callApi<boolean>("setMyDescription", { description: DESCRIPTION })],
+    ["qisqa tavsif", () => callApi<boolean>("setMyShortDescription", { short_description: SHORT_DESCRIPTION })],
+  ];
+  for (const [name, run] of steps) {
+    const res = await run();
+    if (!res.ok) throw new Error(`${name}: ${res.description}`);
+  }
+  return steps.map(([name]) => name);
 }

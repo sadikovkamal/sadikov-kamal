@@ -124,6 +124,7 @@ Cron jobs (Cloudflare Cron Triggers in `wrangler.jsonc`, dispatched by `worker.t
 | `/api/cron/cleanup-login-attempts` | `0 5 * * *` | Drop login_attempts older than 24h |
 | `/api/cron/due-reminders` | `0 * * * *` | Remind students about deadlines |
 | `/api/cron/mentor-digest` | `0 14 * * *` | Daily digest for mentors (19:00 Tashkent) |
+| `/api/cron/exams` | `*/10 * * * *` | Close expired exam attempts, send reminders and results |
 
 > Images uploaded in the editor go to `problems/draft/` (new problem) or
 > `problems/{id}/` (edit). Deleting a problem or a solution removes

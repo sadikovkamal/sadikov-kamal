@@ -29,6 +29,12 @@ export const AUDIT_ACTIONS = {
   "submission.grade": "Ball qo'yildi",
   "submission.return": "Masala qaytarildi",
   "test.regrade": "Test javoblari qayta baholandi",
+  "exam.published": "Olimpiada e'lon qilindi",
+  "exam.draft": "Olimpiada qoralamaga qaytarildi",
+  "exam.archived": "Olimpiada arxivlandi",
+  "exam.delete": "Olimpiada o'chirildi",
+  "bank.publish": "Bank: public qilindi",
+  "bank.hide": "Bank: private qilindi",
   "import.undo": "Import bekor qilindi",
   // export (temporary) — see src/lib/export/config.ts
   "export.problems": "Eksport: masalalar rejasi",

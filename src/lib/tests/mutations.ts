@@ -3,6 +3,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  examAnswers,
   submissions,
   testQuestions,
   testOptions,
@@ -13,6 +14,7 @@ import {
 import { audit } from "@/lib/audit";
 import { assertOwnLeaves } from "@/lib/problems/mutations";
 import { usedInCoursesMessage } from "@/lib/courses/usage";
+import { regradeQuestion, usedInExamsMessage } from "@/lib/exams/grading";
 import { checkAnswer, type QuestionForCheck } from "./check-answer";
 import { parseTestInput, TestRuleError, type TestInputRaw } from "./validate";
 
@@ -47,7 +49,12 @@ async function syncOptions(
       .from(submissions)
       .where(inArray(submissions.optionId, removed))
       .limit(1);
-    if (used) {
+    const [inExam] = await tx
+      .select({ id: examAnswers.attemptId })
+      .from(examAnswers)
+      .where(inArray(examAnswers.optionId, removed))
+      .limit(1);
+    if (used || inExam) {
       throw new TestRuleError(
         "O'quvchilar tanlagan variantni o'chirib bo'lmaydi. Uni tahrirlang yoki noto'g'ri deb belgilang."
       );
@@ -369,6 +376,8 @@ export async function updateTestInTx(
       SELECT 1 FROM submissions sub
       JOIN course_steps s ON s.id = sub.step_id
       WHERE s.test_question_id = ${id} AND sub.kind = 'test'
+      UNION ALL SELECT 1 FROM exam_answers WHERE question_id = ${id}
+      UNION ALL SELECT 1 FROM question_practice WHERE question_id = ${id}
       LIMIT 1
     `)) as unknown as unknown[];
     if (answered.length > 0) {
@@ -426,6 +435,7 @@ export async function updateTestInTx(
         }
       : { kind: "open", answers: input.answers }
   );
+  await regradeQuestion(tx, id);
   if (regraded > 0) {
     await audit(tx, {
       actorId: ownerId,
@@ -447,7 +457,8 @@ export async function deleteTestTx(id: string, ownerId: string): Promise<void> {
       .from(testQuestions)
       .where(and(eq(testQuestions.id, id), eq(testQuestions.ownerId, ownerId)));
     if (!own) throw new TestRuleError("Test topilmadi");
-    const used = await usedInCoursesMessage(tx, "test", [id]);
+    const used =
+      (await usedInCoursesMessage(tx, "test", [id])) ?? (await usedInExamsMessage(tx, [id]));
     if (used) throw new TestRuleError(used);
     const deleted = await tx
       .delete(testQuestions)

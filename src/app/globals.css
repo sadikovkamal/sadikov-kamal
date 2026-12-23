@@ -709,11 +709,13 @@
     background: var(--g-ink2);
     transition: transform 0.18s var(--ease-grafit), background 0.15s;
   }
-  .switch[aria-checked="true"] {
+  .switch[aria-checked="true"],
+  [aria-checked="true"] > .switch {
     background: var(--g-acc);
     border-color: transparent;
   }
-  .switch[aria-checked="true"]::after {
+  .switch[aria-checked="true"]::after,
+  [aria-checked="true"] > .switch::after {
     transform: translateX(14px);
     background: #fff;
   }

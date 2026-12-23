@@ -19,6 +19,7 @@ import {
   ageCategories,
   courseEnrollments,
   courses,
+  exams,
   problems,
   rateLimits,
   sources,
@@ -31,6 +32,7 @@ import { createSession, invalidateSession } from "../src/lib/auth/sessions";
 import { SESSION_COOKIE_NAME, signSessionToken } from "../src/lib/auth/tokens";
 import { createProblemTx } from "../src/lib/problems/mutations";
 import { createTestTx } from "../src/lib/tests/mutations";
+import { createExam } from "../src/lib/exams/admin";
 import { addNode, addSteps, createCourse, enrollStudents, updateCourse } from "../src/lib/courses/mutations";
 import { addStudent, ensureStudent } from "../src/lib/students/mutations";
 import { createAgeCategory, createSource, createTopic } from "../src/lib/taxonomy/mutations";
@@ -112,7 +114,7 @@ async function main() {
   const userIds: string[] = [];
   const tgIds: number[] = [];
   const tokens: string[] = [];
-  const made: { course?: string; problem?: string; test?: string } = {};
+  const made: { exam?: string; course?: string; problem?: string; test?: string } = {};
   let failures = 0;
   let checks = 0;
   try {
@@ -138,6 +140,8 @@ async function main() {
       A
     );
     made.test = test.id;
+    const exam = await createExam(A, "test");
+    made.exam = exam;
     const C = await createCourse(A, "Perm kursi");
     made.course = C;
     const point = await addNode(A, "point", await addNode(A, "stage", await addNode(A, "chapter", C, "1"), "s"), "p");
@@ -186,6 +190,9 @@ async function main() {
       "/admin/problems",
       `/admin/problems/${problemRow!.code}`,
       `/admin/tests/${test.code}`,
+      "/admin/exams",
+      `/admin/exams/${exam}`,
+      `/admin/exams/${exam}/results`,
       "/admin/topics",
     ];
     const W: Row[] = [
@@ -199,6 +206,7 @@ async function main() {
       ["/admin/submissions", "login", "deny", "deny"],
       ["/api/cron/due-reminders", 401, 401, 401],
       ["/api/cron/mentor-digest", 401, 401, 401],
+      ["/api/cron/exams", 401, 401, 401],
     ];
     for (const [path, ...exp] of W) {
       const roles = ["guest", "admin", "plain"] as const;
@@ -222,6 +230,17 @@ async function main() {
         [`/api/tg/student/steps/${step}`, 401, "ok", "deny", "deny"],
         ["/api/tg/student/grades", 401, "ok", "ok", "ok"],
         ["/api/tg/mentor", 401, "ok", "ok", "ok"],
+        ["/api/tg/home", 401, "ok", "ok", "ok"],
+        ["/api/tg/exams", 401, "ok", "ok", "ok"],
+        ["/api/tg/bank", 401, "ok", "ok", "ok"],
+        ["/api/tg/bank?kind=test", 401, "ok", "ok", "ok"],
+        ["/api/tg/ranking", 401, "ok", "ok", "ok"],
+        ["/api/tg/profile", 401, "ok", "ok", "ok"],
+        // Private items and a draft exam are nobody's business.
+        [`/api/tg/bank/${problemRow!.code}`, 401, "deny", "deny", "deny"],
+        [`/api/tg/bank/${test.code}`, 401, "deny", "deny", "deny"],
+        [`/api/tg/exams/${exam}`, 401, "deny", "deny", "deny"],
+        [`/api/tg/exams/${exam}/ranking`, 401, "deny", "deny", "deny"],
         // The student must not reach their own answers this way.
         [mentee, 401, "deny", "deny", "ok"],
         [`${mentee}/${step}`, 401, "deny", "deny", "ok"],
@@ -247,6 +266,7 @@ async function main() {
     for (const t of tokens) await invalidateSession(t);
     if (made.course) await db.delete(courses).where(eq(courses.id, made.course));
     if (made.problem) await db.delete(problems).where(eq(problems.id, made.problem));
+    if (made.exam) await db.delete(exams).where(eq(exams.id, made.exam));
     if (made.test) await db.delete(testQuestions).where(eq(testQuestions.id, made.test));
     await db.delete(topics).where(eq(topics.name, `Perm ${TAG}`));
     await db.delete(sources).where(eq(sources.name, `Perm ${TAG}`));

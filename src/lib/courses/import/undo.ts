@@ -91,12 +91,14 @@ export async function planCourseUndo(tx: Exec, batch: ImportBatch): Promise<Cour
 
   const testRows = (await tx.execute(sql`
     SELECT t.id, coalesce(t.external_id, t.code) AS code,
-      (SELECT coalesce(json_agg(DISTINCT c.title), '[]'::json) FROM course_steps s
+      (SELECT coalesce(json_agg(u.title), '[]'::json) FROM (
+        SELECT c.title FROM course_steps s
         JOIN course_points p ON p.id = s.point_id
         JOIN course_stages st ON st.id = p.stage_id
         JOIN course_chapters ch ON ch.id = st.chapter_id
         JOIN courses c ON c.id = ch.course_id
-        WHERE s.test_question_id = t.id AND ch.id NOT IN (${listed(chapterIds)})) AS used
+        WHERE s.test_question_id = t.id AND ch.id NOT IN (${listed(chapterIds)})
+        UNION SELECT e.title FROM exam_questions eq JOIN exams e ON e.id = eq.exam_id WHERE eq.question_id = t.id) u) AS used
     FROM test_questions t WHERE t.import_batch_id = ${batch.id} AND t.owner_id = ${batch.ownerId}
   `)) as unknown as Array<{ id: string; code: string; used: string[] }>;
   const testIds: string[] = [];

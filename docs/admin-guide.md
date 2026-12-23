@@ -60,6 +60,41 @@ DATABASE_URL='<production URL>' NEW_PASSWORD='<kamida 12 belgi>' \
 
 ---
 
+## Public va Private
+
+Har bir masala va test savoli **Private** holatda qo'shiladi: u faqat kurs va
+olimpiadalarda ishlatiladi. **Public** qilinsa, Mini App'dagi "Masalalar"
+bo'limida hamma o'quvchiga ko'rinadi.
+
+- Bittasi: ro'yxatdagi yoki savol sahifasidagi tugmacha.
+- Ko'pi: **Masalalar** yoki **Testlar**da filtrlang, so'ng "Ro'yxatdagi N
+  tasini: **Public qilish**".
+- O'quvchi masalaga son bilan javob yozsa, ilova uni o'zi tekshiradi. Boshqa
+  hollarda o'quvchi o'zini o'zi belgilaydi.
+- Kursda ishlatilgan masalaning javobi public bankda ko'rsatilmaydi.
+
+## Olimpiada va testlar
+
+**Olimpiada va testlar → Yangi olimpiada / Yangi test.**
+
+1. **Savollar**: test bankidan tanlang yoki mavzu va daraja bo'yicha tasodifiy
+   qo'shing. Har savolga ball qo'ying.
+2. **Sozlamalar**: boshlanish va tugash (Toshkent vaqti), davomiyligi, xato
+   uchun jarima, o'tish chegarasi, urinishlar soni, savollarni aralashtirish,
+   javoblar qachon ochilishi, kim ko'rishi (hamma yoki havola orqali).
+3. **E'lon qilish**. Olimpiada uchun ikkala vaqt ham shart.
+
+Birinchi o'quvchi boshlagach, savollar tarkibi o'zgarmaydi. Vaqt tugasa, ish
+o'zi topshiriladi. "Eslatish"ni bosgan o'quvchiga bot boshlanishdan oldin
+yozadi, olimpiada tugagach natijasini yuboradi.
+
+Yangi savollarni olimpiadagacha Private qoldiring.
+
+### Telegram botni yangilash
+
+**Sozlamalar → Telegram bot → Botni yangilash** bot buyruqlari, tavsifi va
+"Ochish" tugmasini yangilaydi. Yangi versiya chiqqanda bir marta bosing.
+
 ## Kurs yozish — bitta sahifada
 
 **Kurslar → kurs → Tuzilma.** Butun kurs bitta hujjat: sarlavhalar — kichik kurs, mavzu va bo'lak, ular orasida qadamlar (matn, video, masala, test). «Saqlash» tugmasi yo'q, o'zgarish o'zi saqlanadi — holati o'ng yuqorida ko'rinadi. Internet uzilsa, o'zgarishlar navbatda kutadi va aloqa qaytganda yuboriladi; **«Aloqa yo'q» turganda sahifani yopmang**.
@@ -375,7 +410,7 @@ you've never restored from might not work.
 
 ## Cron jobs
 
-Cloudflare Cron Triggers (`triggers.crons` in `wrangler.jsonc`) run four
+Cloudflare Cron Triggers (`triggers.crons` in `wrangler.jsonc`) run five
 jobs; `worker.ts` maps each schedule to its route and calls it with
 `Authorization: Bearer $CRON_SECRET` (a Worker secret):
 
@@ -385,6 +420,7 @@ jobs; `worker.ts` maps each schedule to its route and calls it with
 | `/api/cron/cleanup-login-attempts` | `0 5 * * *` | Removes `login_attempts` rows older than 24h |
 | `/api/cron/due-reminders` | `0 * * * *` | Reminds students about deadlines within 24h |
 | `/api/cron/mentor-digest` | `0 14 * * *` | Tells mentors how many solved problems wait (19:00 Tashkent) |
+| `/api/cron/exams` | `*/10 * * * *` | Closes exams whose time ran out, sends reminders and results |
 
 > R2 has no auto-cleanup cron. Single-problem editor uploads under
 > `problems/draft/` are referenced by saved problems' markdown bodies

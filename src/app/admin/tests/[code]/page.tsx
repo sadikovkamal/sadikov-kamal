@@ -7,6 +7,7 @@ import { getR2PublicUrlOrEmpty } from "@/lib/storage/r2";
 import { resolveImageRefs } from "@/lib/storage/image-ref";
 import { Code } from "@/components/grafit";
 import { PageHeader } from "../../_components/page-header";
+import { VisibilityButton } from "../../_components/visibility";
 import { TestForm } from "../test-form";
 import { loadTestTaxonomy } from "../_taxonomy";
 import { TryPanel } from "./try-panel";
@@ -50,7 +51,12 @@ export default async function EditTestPage({
             </span>
           </>
         }
-        actions={<DeleteTestButton code={q.code} />}
+        actions={
+          <>
+            <VisibilityButton kind="test" id={q.id} code={q.code} isPublic={q.isPublic} />
+            <DeleteTestButton code={q.code} />
+          </>
+        }
       />
 
       <div className="rise d1 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
