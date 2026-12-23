@@ -3,7 +3,7 @@ import { getOwnerScope } from "@/lib/auth/scope";
 import { getCourse } from "@/lib/courses/queries";
 import { formatDate } from "@/lib/utils";
 import { PageHeader } from "../../_components/page-header";
-import { CourseTabs, StatusActions, StatusBadge } from "../course-ui";
+import { CourseTabs, CourseTitle, StatusActions, StatusBadge } from "../course-ui";
 
 export default async function CourseLayout({
   children,
@@ -22,7 +22,7 @@ export default async function CourseLayout({
       <div className="flex flex-col gap-4 border-b border-line pb-4">
         <PageHeader
           crumbs={[{ label: "Kurslar", href: "/admin/courses" }, { label: course.title }]}
-          title={<span className="break-words">{course.title}</span>}
+          title={<CourseTitle key={course.title} courseId={course.id} title={course.title} />}
           meta={
             <>
               <StatusBadge status={course.status} />

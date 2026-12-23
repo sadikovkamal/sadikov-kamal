@@ -216,12 +216,26 @@ export async function updateCourse(
 
 // ---- tree nodes ------------------------------------------------------------
 
-/** Append a chapter / stage / point under its parent. */
+/** Where a new or moved node goes: after a sibling, at the start, or (null) at the end. */
+export type Place = string | "start" | null;
+
+function placed(siblings: string[], ids: string[], after: Place): string[] {
+  const at = after === null ? siblings.length : after === "start" ? 0 : siblings.indexOf(after) + 1;
+  if (at === 0 && after !== "start" && after !== null) throw new CourseRuleError("Tartib eskirgan — sahifani yangilang");
+  return [...siblings.slice(0, at), ...ids, ...siblings.slice(at)];
+}
+
+/**
+ * Add a chapter / stage / point under its parent, last unless `after`
+ * says otherwise. The editor names the new row's `id` itself, so a
+ * repeated request finds the row and changes nothing.
+ */
 export async function addNode(
   ownerId: string,
   level: Exclude<NodeLevel, "step">,
   parentId: string,
-  title: string
+  title: string,
+  { id, after = null }: { id?: string; after?: Place } = {}
 ): Promise<string> {
   const { table, parent, parentLevel } = LEVEL[level];
   return db.transaction(async (tx) => {
@@ -229,13 +243,54 @@ export async function addNode(
     // Parallel adds under one parent must not read the same max(position).
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${parentId}, 0))`);
     const rows = (await tx.execute(sql`
-      INSERT INTO ${sql.raw(table)} (${sql.raw(parent)}, title, position)
-      SELECT ${parentId}::uuid, ${title}, coalesce(max(position) + 1, 0)
+      INSERT INTO ${sql.raw(table)} (id, ${sql.raw(parent)}, title, position)
+      SELECT coalesce(${id ?? null}::uuid, gen_random_uuid()), ${parentId}::uuid, ${title}, coalesce(max(position) + 1, 0)
       FROM ${sql.raw(table)} WHERE ${sql.raw(parent)} = ${parentId}
+      ON CONFLICT (id) DO NOTHING
       RETURNING id
     `)) as unknown as Array<{ id: string }>;
-    return rows[0]!.id;
+    if (!rows[0]) {
+      await ownedCourseOf(tx, ownerId, level, id!);
+      return id!;
+    }
+    const added = rows[0].id;
+    if (after !== null) {
+      const siblings = (await childIds(tx, level, parentId)).filter((x) => x !== added);
+      await renumber(tx, table, placed(siblings, [added], after));
+    }
+    return added;
   });
+}
+
+/**
+ * Move a node to a place under `parentId` — its own parent or another one
+ * of the same course. Steps keep their id, so students' results stay.
+ */
+export async function moveNode(
+  ownerId: string,
+  level: NodeLevel,
+  id: string,
+  parentId: string,
+  after: Place
+): Promise<void> {
+  const { table, parent, parentLevel } = LEVEL[level];
+  try {
+    await db.transaction(async (tx) => {
+      const from = await ownedCourseOf(tx, ownerId, level, id);
+      if (from !== (await ownedCourseOf(tx, ownerId, parentLevel, parentId))) {
+        throw new CourseRuleError("Boshqa kursga ko'chirib bo'lmaydi");
+      }
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${parentId}, 0))`);
+      const siblings = (await childIds(tx, level, parentId)).filter((x) => x !== id);
+      await tx.execute(sql`UPDATE ${sql.raw(table)} SET ${sql.raw(parent)} = ${parentId} WHERE id = ${id}`);
+      await renumber(tx, table, placed(siblings, [id], after));
+    });
+  } catch (e) {
+    // Import IDs are unique under one parent.
+    const code = (e as { cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+    if (code === "23505") throw new CourseRuleError("U yerda shu import ID'li element bor");
+    throw e;
+  }
 }
 
 /** What a chapter promises, and whether it is an extra one (progress-rule.ts). */
@@ -316,7 +371,8 @@ export async function reorderChildren(
 
 // ---- steps -----------------------------------------------------------------
 
-export type NewStep =
+export type NewStep = { id?: string } & NewStepContent;
+type NewStepContent =
   | { kind: "text"; bodyMd: string }
   | { kind: "video"; videoUrl: string }
   | { kind: "problem"; problemId: string }
@@ -326,14 +382,14 @@ export type NewStep =
 const DEFAULT_POINTS = { problem: 5, test: 1 } as const;
 
 /**
- * Insert steps into a point — after `afterStepId` (the "+" under a text
- * step) or at the end — and renumber the point's steps. Linked problems
- * and tests must be the owner's.
+ * Insert steps into a point — last unless `after` says otherwise — and
+ * renumber the point's steps. Linked problems and tests must be the
+ * owner's. Steps whose id is already there (a repeated request) are skipped.
  */
 export async function addSteps(
   ownerId: string,
   pointId: string,
-  afterStepId: string | null,
+  after: Place,
   items: NewStep[]
 ): Promise<string[]> {
   if (items.length === 0) return [];
@@ -343,9 +399,6 @@ export async function addSteps(
     // Same lock as addNode: parallel adds must see each other's steps.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${pointId}, 0))`);
     const existing = await childIds(tx, "step", pointId);
-    const at = afterStepId === null ? existing.length : existing.indexOf(afterStepId) + 1;
-    if (at === 0 && afterStepId !== null) throw new CourseRuleError("Step topilmadi");
-
     const inserted = await tx
       .insert(courseSteps)
       .values(
@@ -357,13 +410,10 @@ export async function addSteps(
             item.kind === "problem" || item.kind === "test" ? DEFAULT_POINTS[item.kind] : null,
         }))
       )
+      .onConflictDoNothing({ target: courseSteps.id })
       .returning({ id: courseSteps.id });
     const newIds = inserted.map((r) => r.id);
-    await renumber(tx, "course_steps", [
-      ...existing.slice(0, at),
-      ...newIds,
-      ...existing.slice(at),
-    ]);
+    if (newIds.length) await renumber(tx, "course_steps", placed(existing, newIds, after));
     return newIds;
   });
 }

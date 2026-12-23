@@ -60,6 +60,18 @@ DATABASE_URL='<production URL>' NEW_PASSWORD='<kamida 12 belgi>' \
 
 ---
 
+## Kurs yozish — bitta sahifada
+
+**Kurslar → kurs → Tuzilma.** Butun kurs bitta hujjat: sarlavhalar — kichik kurs, mavzu va bo'lak, ular orasida qadamlar (matn, video, masala, test). «Saqlash» tugmasi yo'q, o'zgarish o'zi saqlanadi — holati o'ng yuqorida ko'rinadi. Internet uzilsa, o'zgarishlar navbatda kutadi va aloqa qaytganda yuboriladi; **«Aloqa yo'q» turganda sahifani yopmang**.
+
+- **Enter** — davom etish: kichik kurs nomi → mavzu → bo'lak → matn.
+- **`/`** — matn ichida blok qo'shish: video, bankdan masala/test, yangi test, yangi masala, bo'lak, mavzu, kichik kurs, formula, rasm. Yozib qidirsa bo'ladi: `/video`.
+- **+** (chap chetda) — shu blokdan keyin qo'shish.
+- **⋮⋮** — suring: ko'chirish (boshqa bo'lak yoki mavzuga ham); bosing: menyu (yuqoriga, pastga, yashirish, o'chirish, bo'lakda — barcha topshiriqlarga muddat). Telefonda surish yo'q, menyudan foydalaning.
+- Matn: `# `, `- `, `1. `, `> `, `**qalin**`, `$x^2$` yozilganda darrov shaklga kiradi; belgilangan matn ustida asboblar chiqadi. Bo'sh qatorga YouTube havolasi qo'yilsa — video bo'ladi. Jadval va kod bloklari Markdown ko'rinishida tahrirlanadi.
+- **Ball** va **muddat** masala/test kartasining tepasida. Test shu yerning o'zida tahrirlanadi va bankda ham o'zgaradi; masala bankda tahrirlanadi (kodini bosing).
+- O'quvchi javob bergan qadam o'chirilmaydi, faqat yashiriladi.
+
 ## Kurslarni ZIP bilan import qilish
 
 Fayl formati: [`course-format.md`](course-format.md). Uni kurs yozadigan
