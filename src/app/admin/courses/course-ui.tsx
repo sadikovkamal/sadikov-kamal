@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Archive, Copy, Download, Plus, Trash2, Undo2 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Archive, Copy, Download, Plus, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/use-action";
 import { useConfirm } from "@/components/confirm-dialog";
 import { StatusChip, type Tone } from "@/components/grafit";
@@ -19,16 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import {
-  addNodeAction,
-  createCourseAction,
-  deleteNodeAction,
-  renameNodeAction,
-  reorderAction,
-  copyCourseAction,
-  setCourseStatusAction,
-  updateChapterAction,
-} from "./_actions";
+import { copyCourseAction, createCourseAction, renameCourseAction, setCourseStatusAction } from "./_actions";
 
 export { useAction };
 
@@ -67,8 +57,7 @@ export function NewCourseButton() {
             <DialogHeader>
               <DialogTitle>Yangi kurs</DialogTitle>
               <DialogDescription>
-                Yaratilgach kurs quruvchisi ochiladi — kichik kurslar va qadamlarni o&apos;sha yerda
-                qo&apos;shasiz.
+                Nomini yozing — kurs sahifasi ochiladi va shu yerning o&apos;zida yozishda davom etasiz.
               </DialogDescription>
             </DialogHeader>
             <form
@@ -187,163 +176,36 @@ export function StatusActions({
   );
 }
 
-type ContainerLevel = "chapter" | "stage" | "point";
-type ParentLevel = "course" | ContainerLevel;
-
-/** Rename form + delete button for a chapter / stage / point. */
-export function NodeHeader({
-  level,
-  id,
-  title,
-  backHref,
-}: {
-  level: ContainerLevel;
-  id: string;
-  title: string;
-  /** Where to go after deleting (the parent's panel). */
-  backHref: string;
-}) {
+/** The course's name in the header: click and type. */
+export function CourseTitle({ courseId, title }: { courseId: string; title: string }) {
   const [value, setValue] = useState(title);
-  const { error, isPending, run } = useAction();
-  const { confirm, confirmDialog } = useConfirm();
-  const router = useRouter();
-  const dirty = value.trim() !== title;
+  const { error, run } = useAction();
+  const save = () => {
+    const next = value.trim();
+    if (!next) setValue(title);
+    else if (next !== title) run(() => renameCourseAction({ courseId, title: next }), null, "Saqlandi");
+  };
   return (
-    <div className="flex flex-col gap-2">
-      <form
-        className="flex flex-wrap gap-2 sm:flex-nowrap"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(() => renameNodeAction({ level, id, title: value }), null, "Saqlandi");
+    <>
+      <textarea
+        aria-label="Kurs nomi"
+        title="Nomini o'zgartirish"
+        rows={1}
+        maxLength={200}
+        value={value}
+        spellCheck={false}
+        onChange={(e) => setValue(e.target.value.replace(/\s*\n\s*/g, " "))}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") setValue(title);
         }}
-      >
-        <Input
-          aria-label="Nomi"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="disp h-11 text-[18px] tracking-[-0.02em] sm:h-10 sm:text-[18px]"
-        />
-        <Button
-          type="submit"
-          variant={dirty ? "default" : "outline"}
-          className="h-11 flex-1 sm:h-10 sm:flex-none"
-          disabled={isPending || !dirty}
-        >
-          Saqlash
-        </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          className="size-11 sm:size-10"
-          aria-label="O'chirish"
-          title="O'chirish"
-          disabled={isPending}
-          onClick={async () => {
-            const ok = await confirm({
-              title: `"${title}" o'chirilsinmi?`,
-              description: "Uning ichidagi hamma narsa ham o'chiriladi.",
-            });
-            if (!ok) return;
-            run(
-              () => deleteNodeAction({ level, id }),
-              () => router.push(backHref),
-              "O'chirildi"
-            );
-          }}
-        >
-          <Trash2 />
-        </Button>
-      </form>
-      {confirmDialog}
+        className="-mx-1.5 field-sizing-content block w-[calc(100%+12px)] resize-none rounded-[8px] bg-transparent px-1.5 text-inherit outline-none hover:bg-s2 focus:bg-s2"
+      />
       <ErrorText error={error} />
-    </div>
-  );
-}
-
-export interface ChildItem {
-  id: string;
-  label: React.ReactNode;
-  href: string;
-  muted?: boolean;
-  /** Extra controls on the row (e.g. "+" bank picker under a text step). */
-  extra?: React.ReactNode;
-}
-
-/** Ordered children with up/down reordering (whole order sent at once). */
-export function ChildrenList({
-  parentLevel,
-  parentId,
-  items,
-  empty,
-}: {
-  parentLevel: ParentLevel;
-  parentId: string;
-  items: ChildItem[];
-  empty: string;
-}) {
-  const { error, isPending, run } = useAction();
-  const ids = items.map((i) => i.id);
-  function move(index: number, delta: -1 | 1) {
-    const next = [...ids];
-    [next[index], next[index + delta]] = [next[index + delta]!, next[index]!];
-    run(() => reorderAction({ parentLevel, parentId, ids: next }));
-  }
-  if (items.length === 0)
-    return (
-      <p className="rounded-[10px] border border-dashed border-line2 px-4 py-6 text-center text-[13px] text-ink3">
-        {empty}
-      </p>
-    );
-  return (
-    <div className="flex flex-col gap-2">
-      <ol
-        className={cn(
-          "overflow-hidden rounded-[10px] border border-line bg-bg transition-opacity",
-          isPending && "opacity-70"
-        )}
-        aria-busy={isPending || undefined}
-      >
-        {items.map((item, i) => (
-          <li
-            key={item.id}
-            className="row-h flex min-h-11 items-center gap-1 border-b border-line py-1 pr-1 pl-3 text-[13.5px] last:border-b-0"
-          >
-            <span className="mono w-6 shrink-0 text-[12px] text-ink3 tabular-nums">{i + 1}</span>
-            <Link
-              href={item.href}
-              className={cn(
-                "flex min-h-9 min-w-0 flex-1 items-center truncate rounded-[6px] text-ink no-underline! hover:text-acc-ink",
-                item.muted && "text-ink3 line-through"
-              )}
-            >
-              <span className="truncate">{item.label}</span>
-            </Link>
-            {item.extra}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="max-sm:size-11"
-              aria-label="Yuqoriga"
-              disabled={isPending || i === 0}
-              onClick={() => move(i, -1)}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="max-sm:size-11"
-              aria-label="Pastga"
-              disabled={isPending || i === items.length - 1}
-              onClick={() => move(i, 1)}
-            >
-              <ArrowDown />
-            </Button>
-          </li>
-        ))}
-      </ol>
-      <ErrorText error={error} />
-    </div>
+    </>
   );
 }
 
@@ -376,99 +238,5 @@ export function CourseTabs({ courseId }: { courseId: string }) {
         })}
       </nav>
     </div>
-  );
-}
-
-/** Outcome + "extra chapter" switch of a chapter. */
-export function ChapterMetaForm({ id, outcome, optional }: { id: string; outcome: string; optional: boolean }) {
-  const [s, setS] = useState({ outcome, optional });
-  const { error, isPending, run } = useAction();
-  const dirty = s.outcome.trim() !== outcome || s.optional !== optional;
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => updateChapterAction({ id, ...s }), null, "Saqlandi");
-      }}
-    >
-      <label className="lbl" htmlFor="chapter-outcome">
-        Natija
-        <Textarea
-          id="chapter-outcome"
-          rows={2}
-          maxLength={1000}
-          placeholder="Kichik kursni tugatgan o'quvchi nima qila oladi?"
-          value={s.outcome}
-          onChange={(e) => setS({ ...s, outcome: e.target.value })}
-        />
-      </label>
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={s.optional}
-          aria-labelledby="chapter-optional"
-          aria-describedby="chapter-optional-hint"
-          className="switch mt-0.5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc-ink"
-          onClick={() => setS({ ...s, optional: !s.optional })}
-        />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-[13.5px]">
-          <span id="chapter-optional" className="font-medium text-ink">
-            Qo&apos;shimcha kichik kurs
-          </span>
-          <span id="chapter-optional-hint" className="text-[12.5px] text-ink3">
-            Kurs foiziga kirmaydi va keyingi kichik kurslarni to&apos;smaydi.
-          </span>
-        </span>
-        <Button
-          type="submit"
-          variant={dirty ? "default" : "outline"}
-          className="max-sm:h-11"
-          disabled={isPending || !dirty}
-        >
-          Saqlash
-        </Button>
-      </div>
-      <ErrorText error={error} />
-    </form>
-  );
-}
-
-/** "Kichik kurs / Mavzu / Bo'lak qo'shish" inline form. */
-export function AddChildForm({
-  level,
-  parentId,
-  label,
-}: {
-  level: ContainerLevel;
-  parentId: string;
-  label: string;
-}) {
-  const [title, setTitle] = useState("");
-  const { error, isPending, run } = useAction();
-  return (
-    <form
-      className="flex flex-col gap-1.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => addNodeAction({ level, parentId, title }), () => setTitle(""));
-      }}
-    >
-      <div className="flex gap-2">
-        <Input
-          aria-label={label}
-          placeholder={label}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="max-sm:h-11"
-        />
-        <Button type="submit" variant="outline" className="max-sm:h-11" disabled={isPending || !title.trim()}>
-          <Plus data-icon="inline-start" />
-          Qo&apos;shish
-        </Button>
-      </div>
-      <ErrorText error={error} />
-    </form>
   );
 }

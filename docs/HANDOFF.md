@@ -78,6 +78,7 @@ Phase 0, 4.1.1 (BotFather) va 9.2.3 (pilot).
   - `/help` o'quvchi uchun qisqa yo'riqnoma bilan javob beradi.
 - **Phase 5 — Kurs konstruktori.**
   - Bob → Stage → Point → Step tuzilmasi.
+  - Tuzilma muharriri — bitta sahifa (`src/app/admin/courses/[id]/_editor`): `store.ts` o'zgarishni darrov ko'rsatadi va navbat bilan `saveDocAction`ga yuboradi; amallar (`DocOp`) `src/lib/courses/doc.ts`da, bazaga yozilishi `doc-ops.ts`da. Matn muharriri — `src/components/rich-editor`. Tekshiruv: `course-doc-smoke`.
   - Kurs sozlamalari, biriktirish, "O'quvchi ko'zi bilan" ko'rish.
   - **Kursdan nusxa olish.**
 - **Phase 6 — O'quvchi Mini App'i.**

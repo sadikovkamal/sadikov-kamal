@@ -1,0 +1,56 @@
+/*
+ * Lesson text looks the same being read (.lesson on MarkdownPreview) and
+ * being written (.lesson on the editor): no jump when a block is clicked.
+ */
+.lesson.prose {
+  font-size: 16px;
+  line-height: 27px;
+  max-width: none;
+}
+.lesson.prose > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.lesson.prose > * + * {
+  margin-top: 10px;
+}
+.lesson.prose :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.lesson.prose :is(h1, h2) {
+  font-size: 20px;
+}
+.lesson.prose :is(h3, h4, h5, h6) {
+  font-size: 17px;
+}
+.lesson.prose > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 20px;
+}
+.lesson.prose :is(ul, ol) {
+  padding-left: 24px;
+}
+.lesson.prose li {
+  margin: 2px 0;
+  padding-left: 2px;
+}
+.lesson.prose li > :is(p, ul, ol) {
+  margin: 0;
+}
+.lesson.prose blockquote {
+  font-style: normal;
+  font-weight: 400;
+}
+.lesson.prose blockquote p::before,
+.lesson.prose blockquote p::after {
+  content: none;
+}
+.lesson.prose hr {
+  margin: 20px 0;
+}
+
+/* An empty line says what can be done on it (text from --ph). */
+.pbe-content.lesson > p:only-child:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: var(--ph);
+}

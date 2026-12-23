@@ -5,27 +5,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getOwnerScope, requireWriteOwner } from "@/lib/auth/scope";
 import {
-  addNode,
-  addSteps,
   copyCourse,
   createCourse,
   CourseRuleError,
-  deleteNode,
   enrollStudents,
-  renameNode,
-  reorderChildren,
-  setPointDueDate,
-  setStepHidden,
   unenrollStudent,
-  updateChapter,
   updateCourse,
-  updateStep,
-  type NewStep,
 } from "@/lib/courses/mutations";
 import { COURSE_ID } from "@/lib/courses/import/format";
 import { MentorError, removeMentor } from "@/lib/courses/mentor";
-import { parseYouTubeId, youTubeWatchUrl } from "@/lib/courses/youtube";
-import { fromDueInput } from "@/lib/courses/due";
 import { listProblems } from "@/lib/problems/queries";
 import { listTests } from "@/lib/tests/queries";
 
@@ -33,16 +21,12 @@ export type ActionResult = { error: string } | { success: true };
 
 const id = z.string().uuid();
 const title = z.string().trim().min(1, "Nomini kiriting").max(200, "Nomi juda uzun");
-const containerLevel = z.enum(["chapter", "stage", "point"]);
-const nodeLevel = z.enum(["chapter", "stage", "point", "step"]);
-const parentLevel = z.enum(["course", "chapter", "stage", "point"]);
 
 /** Parse with zod, run the write with the owner id, map errors, revalidate. */
 async function write<T>(
   schema: z.ZodType<T>,
   raw: unknown,
-  fn: (ownerId: string, input: T) => Promise<unknown>,
-  fallback = "Saqlash muvaffaqiyatsiz tugadi"
+  fn: (ownerId: string, input: T) => Promise<unknown>
 ): Promise<ActionResult> {
   const ownerId = await requireWriteOwner();
   const parsed = schema.safeParse(raw);
@@ -52,7 +36,7 @@ async function write<T>(
   } catch (e) {
     if (e instanceof CourseRuleError || e instanceof MentorError) return { error: e.message };
     console.error("[courses]", e);
-    return { error: fallback };
+    return { error: "Saqlash muvaffaqiyatsiz tugadi" };
   }
   revalidatePath("/admin/courses", "layout");
   return { success: true };
@@ -153,109 +137,9 @@ export async function setCourseStatusAction(raw: unknown) {
   );
 }
 
-export async function addNodeAction(raw: unknown) {
-  return write(
-    z.object({ level: containerLevel, parentId: id, title }),
-    raw,
-    (ownerId, i) => addNode(ownerId, i.level, i.parentId, i.title)
-  );
-}
-
-export async function updateChapterAction(raw: unknown) {
-  return write(z.object({ id, outcome, optional: z.boolean() }), raw, (ownerId, { id: chapterId, ...input }) =>
-    updateChapter(ownerId, chapterId, input)
-  );
-}
-
-export async function renameNodeAction(raw: unknown) {
-  return write(
-    z.object({ level: containerLevel, id, title }),
-    raw,
-    (ownerId, i) => renameNode(ownerId, i.level, i.id, i.title)
-  );
-}
-
-export async function deleteNodeAction(raw: unknown) {
-  return write(
-    z.object({ level: nodeLevel, id }),
-    raw,
-    (ownerId, i) => deleteNode(ownerId, i.level, i.id),
-    "O'chirib bo'lmadi"
-  );
-}
-
-export async function reorderAction(raw: unknown) {
-  return write(
-    z.object({ parentLevel, parentId: id, ids: z.array(id).max(500) }),
-    raw,
-    (ownerId, i) => reorderChildren(ownerId, i.parentLevel, i.parentId, i.ids)
-  );
-}
-
-const videoUrl = z
-  .string()
-  .trim()
-  .transform((s, ctx) => {
-    const vid = parseYouTubeId(s);
-    if (!vid) {
-      ctx.addIssue({ code: "custom", message: "YouTube havolasi noto'g'ri" });
-      return z.NEVER;
-    }
-    return youTubeWatchUrl(vid);
-  });
-
-const newStep = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("text"), bodyMd: z.string().max(100000).default("") }),
-  z.object({ kind: z.literal("video"), videoUrl }),
-  z.object({ kind: z.literal("problem"), problemId: id }),
-  z.object({ kind: z.literal("test"), testQuestionId: id }),
-]);
-
-export async function addStepsAction(raw: unknown) {
-  return write(
-    z.object({
-      pointId: id,
-      afterStepId: id.nullable().default(null),
-      items: z.array(newStep).min(1, "Hech narsa tanlanmagan").max(100),
-    }),
-    raw,
-    (ownerId, i) => addSteps(ownerId, i.pointId, i.afterStepId, i.items as NewStep[])
-  );
-}
-
-const dueAt = z.string().transform((s, ctx) => {
-  const d = fromDueInput(s);
-  if (d === undefined) {
-    ctx.addIssue({ code: "custom", message: "Muddat noto'g'ri" });
-    return z.NEVER;
-  }
-  return d;
-});
-
-export async function updateStepAction(raw: unknown) {
-  return write(
-    z.object({
-      stepId: id,
-      bodyMd: z.string().max(100000).optional(),
-      videoUrl: videoUrl.optional(),
-      maxPoints: z.coerce.number().int().min(0, "Ball manfiy bo'lmaydi").max(1000).optional(),
-      dueAt: dueAt.optional(),
-    }),
-    raw,
-    (ownerId, { stepId, ...patch }) => updateStep(ownerId, stepId, patch)
-  );
-}
-
-export async function setStepHiddenAction(raw: unknown) {
-  return write(z.object({ stepId: id, hidden: z.boolean() }), raw, (ownerId, i) =>
-    setStepHidden(ownerId, i.stepId, i.hidden)
-  );
-}
-
-export async function setPointDueDateAction(raw: unknown) {
-  return write(z.object({ pointId: id, dueAt }), raw, (ownerId, i) =>
-    setPointDueDate(ownerId, i.pointId, i.dueAt)
-  );
+/** The name in the course header. */
+export async function renameCourseAction(raw: unknown) {
+  return write(z.object({ courseId: id, title }), raw, (ownerId, i) => updateCourse(ownerId, i.courseId, { title: i.title }));
 }
 
 export async function enrollStudentsAction(raw: unknown) {
