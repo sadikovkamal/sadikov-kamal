@@ -19,6 +19,7 @@ import type {
 } from "./api-types";
 import {
   ChunkError,
+  loadRun,
   markStopped,
   resumeRun,
   runImportChunk,
@@ -28,7 +29,7 @@ import {
   validateSlice,
   type RunSummary,
 } from "./chunked";
-import { getBatch, parseImportMode, type ImportMode } from "@/lib/imports/batches";
+import { parseImportMode, type ImportMode } from "@/lib/imports/batches";
 
 /**
  * Staging keys live under `imports/` and are random nanoids. The reader
@@ -212,9 +213,9 @@ export async function finishImport(ownerId: string, batchId: string): Promise<Fi
     throw e;
   }
   if (summary.done) {
-    const batch = await getBatch(batchId, ownerId);
+    const batch = await loadRun(batchId, ownerId);
     // Best effort: the `imports/` lifecycle rule sweeps anything left.
-    if (batch?.storageKey) await deleteFile(batch.storageKey).catch(() => {});
+    if (batch.storageKey) await deleteFile(batch.storageKey).catch(() => {});
   }
   return { success: true, batchId, ...summary };
 }

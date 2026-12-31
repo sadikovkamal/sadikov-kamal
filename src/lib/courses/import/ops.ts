@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ChunkError, loadRun, progressOf, resumeRun, sha256Hex } from "@/lib/import/chunked";
+import { ChunkError, loadReport, loadRun, progressOf, resumeRun, sha256Hex } from "@/lib/import/chunked";
 import { readStagedBundle } from "@/lib/import/ops";
 import { deleteFile } from "@/lib/storage/r2";
 import { parseCourseBundle } from "./bundle";
@@ -74,6 +74,6 @@ export const finishCourses = (ownerId: string, batchId: string): Promise<CourseF
       success: true as const,
       batchId,
       ...progress,
-      errors: batch.report.filter((r) => r.status === "skipped").map((r) => `${r.row}: ${r.error ?? ""}`),
+      errors: (await loadReport(batchId)).filter((r) => r.status === "skipped").map((r) => `${r.row}: ${r.error ?? ""}`),
     };
   });

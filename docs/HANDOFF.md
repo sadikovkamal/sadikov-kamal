@@ -53,7 +53,7 @@
 >   `/tg/courses`ga ko'chdi.
 > - Bot buyruqlari va tavsifi: deploydan keyin **Sozlamalar → Telegram bot
 >   → Botni yangilash** (yoki `scripts/telegram-setup.ts`).
-> - Yangi cron: `/api/cron/exams`, har 10 daqiqada.
+> - Yangi cron: `/api/cron/exams`, har 30 daqiqada (baza orada uxlashi uchun).
 > - Tekshiruv: `scripts/exams-smoke.ts`.
 
 Boshqa kompyuterda ishni davom ettirish uchun. To'liq reja:
