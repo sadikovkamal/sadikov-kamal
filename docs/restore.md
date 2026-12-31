@@ -11,7 +11,9 @@ Three layers, smallest scope first:
    plan and up). Use the Neon console. Free tier does not include PITR.
 2. **R2 daily dumps** — `r2://<R2_BACKUP_BUCKET_NAME>/backups/backup-YYYY-MM-DD.sql.gz`,
    produced every day 02:00 UTC by the GitHub Actions workflow
-   `.github/workflows/db-backup.yml` (gzipped `pg_dump`). The newest 30
+   `.github/workflows/db-backup.yml` (gzipped `pg_dump`). A day on which
+   nothing changed gets no new file (`backups/latest.txt` names the backup
+   that is still current). The newest 30
    snapshots are kept; older files are pruned by the same workflow.
 3. **Your local mirror** — pull from R2 to `D:\Backups\sadikov-kamal\` monthly
    (or any cadence you like).

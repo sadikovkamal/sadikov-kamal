@@ -11,8 +11,8 @@ import { BEST_ATTEMPTS, closeOverdue } from "./student";
 const BATCH = 200;
 
 /**
- * Cron (every 10 minutes): hand in attempts whose time is over, remind
- * those who asked half an hour before the start, and tell every
+ * Cron (every 30 minutes): hand in attempts whose time is over, remind
+ * those who asked up to 35 minutes before the start, and tell every
  * participant their place once an exam with an end is over. A message is
  * claimed (marked) before it is sent, so overlapping runs never repeat it.
  */

@@ -360,7 +360,10 @@ Same FK-restrict behavior as topics.
 Daily at 02:00 UTC, the GitHub Actions workflow at
 `.github/workflows/db-backup.yml`:
 
-1. Runs `pg_dump --no-owner --no-privileges` against `PROD_DATABASE_URL`.
+1. Compares a hash of the data (`scripts/db-fingerprint.sql`) with the last
+   backup's; on a scheduled run with no changes it stops here, which saves
+   Neon's transfer quota. Otherwise it runs
+   `pg_dump --no-owner --no-privileges` against `PROD_DATABASE_URL`.
 2. Gzips the dump.
 3. Uploads to `backups/backup-YYYY-MM-DD.sql.gz` in the private backup
    bucket (`R2_BACKUP_BUCKET_NAME`).
@@ -420,7 +423,7 @@ jobs; `worker.ts` maps each schedule to its route and calls it with
 | `/api/cron/cleanup-login-attempts` | `0 5 * * *` | Removes `login_attempts` rows older than 24h |
 | `/api/cron/due-reminders` | `0 * * * *` | Reminds students about deadlines within 24h |
 | `/api/cron/mentor-digest` | `0 14 * * *` | Tells mentors how many solved problems wait (19:00 Tashkent) |
-| `/api/cron/exams` | `*/10 * * * *` | Closes exams whose time ran out, sends reminders and results |
+| `/api/cron/exams` | `*/30 * * * *` | Closes exams whose time ran out, sends reminders and results |
 
 > R2 has no auto-cleanup cron. Single-problem editor uploads under
 > `problems/draft/` are referenced by saved problems' markdown bodies

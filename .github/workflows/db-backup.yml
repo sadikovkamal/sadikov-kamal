@@ -16,6 +16,8 @@ jobs:
       # us-west-2, which fails PutObject with InvalidRegionName.
       AWS_DEFAULT_REGION: auto
     steps:
+      - uses: actions/checkout@v4
+
       - name: Require the private backup bucket
         env:
           BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET_NAME }}
@@ -69,7 +71,35 @@ jobs:
           sudo /tmp/aws/install --update
           aws --version
 
+      # A full dump downloads the whole database, which counts against Neon's
+      # monthly transfer quota. Most days nothing changed, so compare a hash
+      # computed inside the database with the one of the last backup. Any
+      # doubt (hash failed, that backup is gone, manual run) means: dump.
+      - name: Check whether anything changed
+        env:
+          # PRIVATE backup bucket only — never the public uploads bucket.
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BACKUP_BUCKET_NAME }}
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          HASH=$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -f scripts/db-fingerprint.sql) || HASH=""
+          echo "DB_HASH=$HASH" >> "$GITHUB_ENV"
+          LAST_HASH="" LAST_FILE=""
+          if aws s3 cp "s3://$R2_BUCKET_NAME/backups/latest.txt" latest.txt --endpoint-url "$ENDPOINT"; then
+            read -r LAST_HASH LAST_FILE < latest.txt || true
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ -n "$HASH" ] && [ "$HASH" = "$LAST_HASH" ] \
+            && [ -n "$LAST_FILE" ] && aws s3 ls "s3://$R2_BUCKET_NAME/backups/$LAST_FILE" --endpoint-url "$ENDPOINT"; then
+            echo "::notice::Nothing changed since $LAST_FILE, no new dump needed."
+            echo "UNCHANGED=true" >> "$GITHUB_ENV"
+          fi
+
       - name: Dump database
+        if: env.UNCHANGED != 'true'
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
         run: |
@@ -84,6 +114,7 @@ jobs:
           echo "DUMP_DATE=$DATE" >> "$GITHUB_ENV"
 
       - name: Upload to R2
+        if: env.UNCHANGED != 'true'
         env:
           # PRIVATE backup bucket only — never the public uploads bucket.
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
@@ -96,8 +127,14 @@ jobs:
             "s3://$R2_BUCKET_NAME/backups/$DUMP_FILE" \
             --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
           echo "Uploaded backups/$DUMP_FILE"
+          if [ -n "$DB_HASH" ]; then
+            echo "$DB_HASH $DUMP_FILE" > latest.txt
+            aws s3 cp latest.txt "s3://$R2_BUCKET_NAME/backups/latest.txt" \
+              --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          fi
 
       - name: Prune old backups (keep newest 30)
+        if: env.UNCHANGED != 'true'
         env:
           # PRIVATE backup bucket only — never the public uploads bucket.
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}

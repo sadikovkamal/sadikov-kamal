@@ -5,7 +5,7 @@ import { verifyCron } from "../_helpers";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Every 10 minutes: hand in overdue attempts, send reminders and results. */
+/** Every 30 minutes: hand in overdue attempts, send reminders and results. */
 export async function GET(request: Request) {
   const unauthorized = verifyCron(request);
   if (unauthorized) return unauthorized;

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { importBatches, type ImportBatch, type ImportReportRow } from "@/db/schema";
 import { parseBundle, type ParsedBundle } from "./parse";
@@ -112,7 +112,10 @@ export async function startChunkedImport(p: {
   return { batchId: row!.id, total };
 }
 
-export function progressOf(b: ImportBatch): ChunkProgress {
+/** A run without its report, which grows with every chunk (see loadReport). */
+export type ImportRun = Omit<ImportBatch, "report">;
+
+export function progressOf(b: ImportRun): ChunkProgress {
   const total = b.totalCount ?? b.processedCount;
   return {
     processed: b.processedCount,
@@ -127,14 +130,20 @@ export function progressOf(b: ImportBatch): ChunkProgress {
 /** Kinds imported in chunks; the course import reuses this bookkeeping. */
 export type ChunkedKind = "problems" | "courses";
 
+const RUN_COLUMNS = (() => {
+  const { report, ...rest } = getTableColumns(importBatches);
+  void report;
+  return rest;
+})();
+
 export async function loadRun(
   batchId: string,
   ownerId: string,
   kind: ChunkedKind = "problems"
-): Promise<ImportBatch> {
+): Promise<ImportRun> {
   if (!/^[0-9a-f-]{36}$/i.test(batchId)) throw new ChunkError("Import topilmadi");
   const [b] = await db
-    .select()
+    .select(RUN_COLUMNS)
     .from(importBatches)
     .where(and(eq(importBatches.id, batchId), eq(importBatches.ownerId, ownerId)))
     .limit(1);
@@ -143,6 +152,15 @@ export async function loadRun(
   }
   if (b.undoneAt) throw new ChunkError(UNDONE_MESSAGE);
   return b;
+}
+
+/** The per-row report of a run {@link loadRun} returned; read it once, at the end. */
+export async function loadReport(batchId: string): Promise<ImportReportRow[]> {
+  const [b] = await db
+    .select({ report: importBatches.report })
+    .from(importBatches)
+    .where(eq(importBatches.id, batchId));
+  return b?.report ?? [];
 }
 
 /** Mark the run stopped (keeps what was written). */
@@ -294,7 +312,7 @@ export async function resumeRun(
 
 export async function runSummary(batchId: string, ownerId: string): Promise<RunSummary> {
   const b = await loadRun(batchId, ownerId);
-  const rows = b.report ?? [];
+  const rows = await loadReport(b.id);
   return {
     ...progressOf(b),
     createdCodes: rows.filter((r) => r.status === "created").map((r) => r.code!),

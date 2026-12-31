@@ -2,10 +2,10 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { sources, topics, ageCategories, problems } from "@/db/schema";
+import { problems } from "@/db/schema";
 import { buildRefIndex, resolveRef, type RefIndex } from "@/lib/taxonomy/refs";
+import { findRefs, type FoundRef } from "@/lib/taxonomy/ref-lookup";
 import { BUNDLE_LIMITS, problemFrontmatterSchema, type ProblemFrontmatter } from "./schema";
-import { parentIdSet } from "@/lib/taxonomy/hierarchy";
 import { validateBodyMath } from "./validate-math";
 import type { ParsedBundle, ParsedProblem } from "./parse";
 
@@ -67,36 +67,24 @@ export async function validateBundle(
   const imageNames = new Set(bundle.images.keys());
   const imageErrors = bundle.imageErrors ?? new Map<string, string>();
 
-  const [allSources, allTopics, allAgeCategories] = await Promise.all([
-    db
-      .select({
-        id: sources.id,
-        code: sources.code,
-        slug: sources.slug,
-        parentId: sources.parentId,
-      })
-      .from(sources)
-      .where(eq(sources.ownerId, ownerId)),
-    db
-      .select({
-        id: topics.id,
-        code: topics.code,
-        slug: topics.slug,
-        parentId: topics.parentId,
-      })
-      .from(topics)
-      .where(eq(topics.ownerId, ownerId)),
-    db
-      .select({ id: ageCategories.id, code: ageCategories.code, slug: ageCategories.slug })
-      .from(ageCategories)
-      .where(eq(ageCategories.ownerId, ownerId)),
+  // Only the taxonomy rows this slice names (runs once per chunk).
+  // A malformed frontmatter never reaches the lookup step, so it adds none.
+  const named = slice.flatMap((p) => {
+    const r = problemFrontmatterSchema.safeParse(p.rawFrontmatter ?? {});
+    return r.success ? [r.data] : [];
+  });
+  const [foundSources, foundTopics, foundAgeCategories] = await Promise.all([
+    findRefs("sources", ownerId, named.map((f) => f.source)),
+    findRefs("topics", ownerId, named.flatMap((f) => f.topics)),
+    findRefs("age_categories", ownerId, named.flatMap((f) => f.age_categories)),
   ]);
+  const parentIds = (rows: FoundRef[]) => new Set(rows.filter((r) => r.isParent).map((r) => r.id));
   const refs: Refs = {
-    sources: buildRefIndex(allSources),
-    topics: buildRefIndex(allTopics),
-    ageCategories: buildRefIndex(allAgeCategories),
-    sourceParents: parentIdSet(allSources),
-    topicParents: parentIdSet(allTopics),
+    sources: buildRefIndex(foundSources),
+    topics: buildRefIndex(foundTopics),
+    ageCategories: buildRefIndex(foundAgeCategories),
+    sourceParents: parentIds(foundSources),
+    topicParents: parentIds(foundTopics),
   };
 
   // external_id → the owner's existing problem (upsert target).
